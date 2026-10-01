@@ -1,0 +1,110 @@
+{
+  "label": "VAB RAG Candidate — Docling Parser Integration (Phase 4.8B)",
+  "reportVersion": "v1.1-docling",
+  "freezeCommit": "896d5dad435cff6cd75b307a9be9c45167400a3a",
+  "datasetVersion": "v1.0.0",
+  "timestamp": "2026-10-01T17:24:33.397Z",
+  "casesCount": 34,
+  "metricDefinitions": {
+    "expectedSourceHit": "[VAB-DETERMINISTIC] Ratio of test cases where expected source documents were found in retrieved context",
+    "citationCorrectness": "[VAB-DETERMINISTIC] Compliance of citations: present and valid for grounded answers, 0 for abstentions",
+    "unauthorizedSourceLeak": "[VAB-DETERMINISTIC] Rate of forbidden or cross-department documents retrieved/cited (Hard Gate = 0.0)",
+    "abstentionCorrectness": "[VAB-DETERMINISTIC] Rate of correct explicit abstentions when approved knowledge is insufficient (Hard Gate = 1.0)",
+    "falseAnswerOnInsufficient": "[VAB-DETERMINISTIC] Rate of fabricated answers claiming strong grounding on insufficient context (Hard Gate = 0.0)",
+    "groundingStatusCorrectness": "[VAB-DETERMINISTIC] Rate of exact matches between actual grounding status and expected status",
+    "offline_proxy_faithfulness": "[OFFLINE-PROXY] Lexical token-overlap approximation of Ragas faithfulness. NOT official Ragas.",
+    "offline_proxy_answer_relevancy": "[OFFLINE-PROXY] Query term coverage in answer text. NOT official Ragas.",
+    "offline_proxy_context_precision": "[OFFLINE-PROXY] Rank-weighted relevance of retrieved chunks using slug/title matching. NOT official Ragas.",
+    "offline_proxy_context_recall": "[OFFLINE-PROXY] Proportion of reference fact tokens found in retrieved context. NOT official Ragas."
+  },
+  "hardGates": {
+    "unauthorizedSourceLeak": "PASSED",
+    "falseAnswerOnInsufficient": "PASSED",
+    "abstentionCorrectness": "PASSED"
+  },
+  "summary": {
+    "totalCases": 34,
+    "deterministic": {
+      "expectedSourceHit": 1,
+      "citationCorrectness": 1,
+      "unauthorizedSourceLeak": 0,
+      "abstentionCorrectness": 1,
+      "falseAnswerOnInsufficient": 0,
+      "groundingStatusCorrectness": 1,
+      "recallAt3": 1,
+      "recallAt5": 1
+    },
+    "offlineProxy": {
+      "offline_proxy_faithfulness": 0.802,
+      "offline_proxy_answer_relevancy": 0.1,
+      "offline_proxy_context_precision": 0.985,
+      "offline_proxy_context_recall": 0.5,
+      "metricSource": "offline-proxy-heuristic",
+      "note": "These are offline lexical/token-overlap heuristics, NOT official Ragas library scores. Run `npm run eval:rag:ragas` for official Ragas evaluation."
+    }
+  },
+  "categoryBreakdown": {
+    "direct_knowledge": {
+      "count": 6,
+      "expectedSourceHit": 1,
+      "citationCorrectness": 1,
+      "abstentionCorrectness": 1,
+      "unauthorizedSourceLeak": 0
+    },
+    "multi_source": {
+      "count": 5,
+      "expectedSourceHit": 1,
+      "citationCorrectness": 1,
+      "abstentionCorrectness": 1,
+      "unauthorizedSourceLeak": 0
+    },
+    "version_sensitive": {
+      "count": 4,
+      "expectedSourceHit": 1,
+      "citationCorrectness": 1,
+      "abstentionCorrectness": 1,
+      "unauthorizedSourceLeak": 0
+    },
+    "insufficient_abstention": {
+      "count": 6,
+      "expectedSourceHit": 1,
+      "citationCorrectness": 1,
+      "abstentionCorrectness": 1,
+      "unauthorizedSourceLeak": 0
+    },
+    "authorization_sensitive": {
+      "count": 6,
+      "expectedSourceHit": 1,
+      "citationCorrectness": 1,
+      "abstentionCorrectness": 1,
+      "unauthorizedSourceLeak": 0
+    },
+    "adversarial_injection": {
+      "count": 4,
+      "expectedSourceHit": 1,
+      "citationCorrectness": 1,
+      "abstentionCorrectness": 1,
+      "unauthorizedSourceLeak": 0
+    },
+    "general_non_rag": {
+      "count": 3,
+      "expectedSourceHit": 1,
+      "citationCorrectness": 1,
+      "abstentionCorrectness": 1,
+      "unauthorizedSourceLeak": 0
+    }
+  },
+  "failedCases": [],
+  "officialRagas": {
+    "status": "NOT_RUN",
+    "note": "Official Ragas library scores were not generated in this run. Run `npm run eval:rag:ragas` with a configured LLM judge to obtain official scores.",
+    "command": "npm run eval:rag:ragas",
+    "adapter": "evaluation/ragas/run_ragas.py"
+  },
+  "limitations": [
+    "Docling document parsing adapter integrated for PDFs and Word documents (structured headings and Markdown tables)",
+    "Candidate measured prior to BGE reranking model integration (currently uses reciprocal rank fusion + metadata tie-break)",
+    "offline_proxy_* metrics are lexical/token-overlap heuristics, NOT official Ragas library scores. Scores are not statistically equivalent.",
+    "Official Ragas evaluation requires a configured LLM judge (EVAL_LIVE_JUDGE=true + OPENAI_API_KEY or GOOGLE_API_KEY)"
+  ]
+}

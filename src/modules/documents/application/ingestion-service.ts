@@ -20,7 +20,7 @@ import type { FileScanner } from "@/modules/security/application/contracts";
 import { DevelopmentFileScanner } from "@/modules/security/infrastructure/dev-file-scanner";
 import { extractDocument } from "@/modules/knowledge/application/extraction-orchestrator";
 import { createChunks } from "@/modules/knowledge/application/chunker";
-import { parserRegistry } from "@/modules/knowledge/infrastructure/parsers";
+import { getParserRegistry } from "@/modules/knowledge/infrastructure/parsers";
 import { ocrProvider } from "@/modules/knowledge/infrastructure/dev-ocr-provider";
 import type { OCRProvider } from "@/modules/knowledge/application/contracts";
 import type { ParserRegistry } from "@/modules/knowledge/application/parser";
@@ -264,7 +264,7 @@ export async function processDocumentVersion(
   dependencies: { storage?: ObjectStorage; parsers?: ParserRegistry; ocr?: OCRProvider } = {}
 ) {
   const storage = dependencies.storage ?? objectStorage;
-  const parsers = dependencies.parsers ?? parserRegistry;
+  const parsers = dependencies.parsers ?? getParserRegistry();
   const ocr = dependencies.ocr ?? ocrProvider;
   const db = getDb();
   const [version] = await db

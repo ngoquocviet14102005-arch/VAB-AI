@@ -1,0 +1,10 @@
+# VAB Intelligence — Isolated Docling Parsing Adapter (Phase 4.8B)
+# ISOLATION RULE: These dependencies are strictly for document ingestion benchmarking & parsing.
+# Do NOT install into production Node.js or production runtime.
+# Install inside a dedicated virtual environment:
+#   python -m venv .venv-docling
+#   .venv-docling\Scripts\activate  (Windows)
+#   pip install -r scripts/docling/requirements.txt
+
+docling>=2.15.0,<3.0.0
+pydantic>=2.0.0

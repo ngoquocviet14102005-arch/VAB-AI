@@ -3,6 +3,7 @@ import mammoth from "mammoth";
 import ExcelJS from "exceljs";
 import { ParserRegistry, normalizeBlocks, type DocumentParser } from "../application/parser";
 import type { StructuredTextBlock } from "../domain/structured-text";
+import { DoclingParser } from "./docling-parser";
 
 function textBlocks(
   text: string,
@@ -145,9 +146,26 @@ export class XlsxParser implements DocumentParser {
   }
 }
 
-export const parserRegistry = new ParserRegistry([
-  new TxtParser(),
-  new PdfParser(),
-  new DocxParser(),
-  new XlsxParser()
-]);
+export function createLegacyParsers(): DocumentParser[] {
+  return [new TxtParser(), new PdfParser(), new DocxParser(), new XlsxParser()];
+}
+
+export function createDoclingParsers(): DocumentParser[] {
+  return [
+    new TxtParser(),
+    new DoclingParser(),
+    new PdfParser(),
+    new DocxParser(),
+    new XlsxParser()
+  ];
+}
+
+export function getParserRegistry(mode?: "legacy" | "docling"): ParserRegistry {
+  const selectedMode = mode ?? (process.env.DOCUMENT_PARSER === "docling" ? "docling" : "legacy");
+  if (selectedMode === "docling") {
+    return new ParserRegistry(createDoclingParsers());
+  }
+  return new ParserRegistry(createLegacyParsers());
+}
+
+export const parserRegistry = getParserRegistry();

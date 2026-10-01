@@ -14,6 +14,10 @@ export class ParserRegistry {
     if (!parser) throw new Error(`No parser is configured for ${mimeType}`);
     return parser;
   }
+
+  getParsers(): readonly DocumentParser[] {
+    return this.parsers;
+  }
 }
 
 export function normalizeBlocks(blocks: StructuredTextBlock[]): StructuredTextBlock[] {

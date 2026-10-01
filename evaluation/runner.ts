@@ -445,12 +445,22 @@ export async function runEvaluationHarness(
     datasetPath?: string;
     reportsDir?: string;
     liveJudge?: boolean;
+    reportName?: string;
+    reportLabel?: string;
   } = {}
 ) {
   const liveJudge = options.liveJudge ?? process.env.EVAL_LIVE_JUDGE === "true";
   const datasetFile =
     options.datasetPath ?? path.resolve(process.cwd(), "evaluation/dataset/golden-dataset-v1.json");
   const reportsDir = options.reportsDir ?? path.resolve(process.cwd(), "evaluation/reports");
+  const reportName =
+    options.reportName ??
+    (process.env.DOCUMENT_PARSER === "docling" ? "docling-v1" : "baseline-v1.1");
+  const reportLabel =
+    options.reportLabel ??
+    (reportName.startsWith("docling")
+      ? "VAB RAG Candidate — Docling Parser Integration (Phase 4.8B)"
+      : REPORT_LABEL);
 
   const rawJson = await fs.readFile(datasetFile, "utf-8");
   const parsedData = JSON.parse(rawJson);
@@ -754,8 +764,8 @@ export async function runEvaluationHarness(
     }));
 
   const reportJson = {
-    label: REPORT_LABEL,
-    reportVersion: "v1.1",
+    label: reportLabel,
+    reportVersion: reportName.startsWith("docling") ? "v1.1-docling" : "v1.1",
     freezeCommit: FREEZE_COMMIT,
     datasetVersion: dataset.version,
     timestamp: new Date().toISOString(),
@@ -801,34 +811,43 @@ export async function runEvaluationHarness(
       command: "npm run eval:rag:ragas",
       adapter: "evaluation/ragas/run_ragas.py"
     },
-    limitations: [
-      "Baseline measured prior to Docling chunking improvements (complex tables currently treated as plain text)",
-      "Baseline measured prior to BGE reranking model integration (currently uses reciprocal rank fusion + metadata tie-break)",
-      "offline_proxy_* metrics are lexical/token-overlap heuristics, NOT official Ragas library scores. Scores are not statistically equivalent.",
-      "Official Ragas evaluation requires a configured LLM judge (EVAL_LIVE_JUDGE=true + OPENAI_API_KEY or GOOGLE_API_KEY)"
-    ]
+    limitations: reportName.startsWith("docling")
+      ? [
+          "Docling document parsing adapter integrated for PDFs and Word documents (structured headings and Markdown tables)",
+          "Candidate measured prior to BGE reranking model integration (currently uses reciprocal rank fusion + metadata tie-break)",
+          "offline_proxy_* metrics are lexical/token-overlap heuristics, NOT official Ragas library scores. Scores are not statistically equivalent.",
+          "Official Ragas evaluation requires a configured LLM judge (EVAL_LIVE_JUDGE=true + OPENAI_API_KEY or GOOGLE_API_KEY)"
+        ]
+      : [
+          "Baseline measured prior to Docling chunking improvements (complex tables currently treated as plain text)",
+          "Baseline measured prior to BGE reranking model integration (currently uses reciprocal rank fusion + metadata tie-break)",
+          "offline_proxy_* metrics are lexical/token-overlap heuristics, NOT official Ragas library scores. Scores are not statistically equivalent.",
+          "Official Ragas evaluation requires a configured LLM judge (EVAL_LIVE_JUDGE=true + OPENAI_API_KEY or GOOGLE_API_KEY)"
+        ]
   };
 
   await fs.mkdir(reportsDir, { recursive: true });
 
-  // Write v1.1 (corrected metadata with explicit proxy labeling)
+  // Write report JSON
   await fs.writeFile(
-    path.join(reportsDir, "baseline-v1.1.json"),
+    path.join(reportsDir, `${reportName}.json`),
     JSON.stringify(reportJson, null, 2),
     "utf-8"
   );
 
-  // Write evaluation samples for isolated Python Ragas adapter
-  await fs.writeFile(
-    path.join(reportsDir, "evaluation-samples.json"),
-    JSON.stringify(exportedSamples, null, 2),
-    "utf-8"
-  );
+  // Write evaluation samples for isolated Python Ragas adapter (if baseline)
+  if (reportName.startsWith("baseline")) {
+    await fs.writeFile(
+      path.join(reportsDir, "evaluation-samples.json"),
+      JSON.stringify(exportedSamples, null, 2),
+      "utf-8"
+    );
+  }
 
-  // Generate Markdown report (v1.1 with corrected metric labeling)
-  const markdownContent = `# ${REPORT_LABEL}
+  // Generate Markdown report
+  const markdownContent = `# ${reportLabel}
 
-**Report Version**: v1.1 (corrected metric labeling — offline proxies now distinguished from official Ragas)  
+**Report Version**: ${reportJson.reportVersion}  
 **Freeze Commit**: \`${FREEZE_COMMIT}\`  
 **Dataset Version**: \`${dataset.version}\`  
 **Total Evaluation Cases**: ${totalCases}  
@@ -931,7 +950,7 @@ ${
 4. **Offline Proxy Scores Only**: \`offline_proxy_*\` values are NOT official Ragas library outputs. They underestimate answer_relevancy (10% typical due to JSON-format answer text) and contextRecall (50% typical due to diacritic normalization gaps). Official Ragas requires \`npm run eval:rag:ragas\`.
 `;
 
-  await fs.writeFile(path.join(reportsDir, "baseline-v1.1.md"), markdownContent, "utf-8");
+  await fs.writeFile(path.join(reportsDir, `${reportName}.md`), markdownContent, "utf-8");
 
   return { reportJson, markdownContent };
 }
@@ -943,12 +962,24 @@ const isDirectExecution =
   process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
 
 if (isDirectExecution) {
+  const reportArg = process.argv.find((a) => a.startsWith("--report="));
+  const customReport = reportArg ? reportArg.split("=")[1] : undefined;
+  const isDocling =
+    process.env.DOCUMENT_PARSER === "docling" ||
+    process.argv.includes("--docling") ||
+    Boolean(customReport?.includes("docling"));
+
+  const reportName = customReport || (isDocling ? "docling-v1" : "baseline-v1.1");
+  const reportLabel = isDocling
+    ? "VAB RAG Candidate — Docling Parser Integration (Phase 4.8B)"
+    : "VAB RAG Baseline v1 — pre-Docling / pre-Reranker";
+
   console.log(`\n======================================================`);
-  console.log(`Running VAB RAG Evaluation Harness (Phase 4.8A Baseline)`);
+  console.log(`Running VAB RAG Evaluation Harness (${reportLabel})`);
   console.log(`======================================================\n`);
-  runEvaluationHarness()
+  runEvaluationHarness({ reportName, reportLabel })
     .then(({ reportJson }) => {
-      console.log(`Baseline report generated successfully!`);
+      console.log(`Report '${reportName}' generated successfully!`);
       console.log(`Total Cases: ${reportJson.casesCount}`);
       console.log(
         `Unauthorized Source Leakage: ${(reportJson.summary.deterministic.unauthorizedSourceLeak * 100).toFixed(2)}% [${reportJson.hardGates.unauthorizedSourceLeak}]`
@@ -975,14 +1006,16 @@ if (isDirectExecution) {
         `offline_proxy_context_recall: ${(reportJson.summary.offlineProxy.offline_proxy_context_recall * 100).toFixed(1)}% (NOT official Ragas)`
       );
       console.log(`\nReports written to:`);
-      console.log(`- evaluation/reports/baseline-v1.1.json  (corrected metric labels)`);
-      console.log(`- evaluation/reports/baseline-v1.1.md   (corrected metric labels)`);
-      console.log(
-        `- evaluation/reports/evaluation-samples.json (input for official Ragas adapter)`
-      );
-      console.log(
-        `\nNote: evaluation/reports/baseline-v1.{json,md} (v1) preserved unchanged for historical reproducibility.`
-      );
+      console.log(`- evaluation/reports/${reportName}.json`);
+      console.log(`- evaluation/reports/${reportName}.md`);
+      if (reportName.startsWith("baseline")) {
+        console.log(
+          `- evaluation/reports/evaluation-samples.json (input for official Ragas adapter)`
+        );
+        console.log(
+          `\nNote: evaluation/reports/baseline-v1.{json,md} (v1) preserved unchanged for historical reproducibility.`
+        );
+      }
       console.log(`Run 'npm run eval:rag:ragas' for official Ragas evaluation.`);
       process.exit(0);
     })
