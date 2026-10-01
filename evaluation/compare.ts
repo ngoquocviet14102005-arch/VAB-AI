@@ -17,6 +17,10 @@ interface ReportJson {
   freezeCommit?: string;
   timestamp: string;
   casesCount: number;
+  parserEngine?: string;
+  actualDoclingVersion?: string;
+  fallbackUsed?: boolean;
+  corpusReingestedWithDocling?: boolean;
   hardGates: {
     unauthorizedSourceLeak: string;
     falseAnswerOnInsufficient: string;
@@ -128,6 +132,21 @@ export async function compareReports(
     );
   }
 
+  if (candidate.parserEngine === "docling") {
+    if (candidate.fallbackUsed) {
+      hardGatesPassed = false;
+      gateViolations.push(
+        "HARD GATE VIOLATION: Docling candidate used legacy fallback! Real Docling execution is required."
+      );
+    }
+    if (!candidate.corpusReingestedWithDocling) {
+      hardGatesPassed = false;
+      gateViolations.push(
+        "HARD GATE VIOLATION: Docling candidate corpus was not re-ingested with Docling! Re-ingested corpus is required."
+      );
+    }
+  }
+
   const isCrossFamily = bFamily !== cFamily;
   if (options.strict && isCrossFamily) {
     throw new Error(
@@ -162,7 +181,34 @@ export async function compareReports(
     );
   }
 
-  lines.push("## 1. Hard Regression Gates (VAB Deterministic)\n");
+  let sectionIndex = 1;
+
+  if (candidate.parserEngine) {
+    lines.push(`## ${sectionIndex++}. Ingestion & Parser Validation Status\n`);
+    lines.push("| Ingestion Parameter | Baseline | Candidate | Status |");
+    lines.push("| :--- | :---: | :---: | :---: |");
+    lines.push(
+      `| **Parser Engine** | \`${baseline.parserEngine ?? "legacy"}\` | \`${candidate.parserEngine ?? "legacy"}\` | ${candidate.parserEngine === "docling" ? "✅ docling" : "ℹ️ legacy"} |`
+    );
+    if (candidate.actualDoclingVersion) {
+      lines.push(
+        `| **Docling Version** | N/A | \`${candidate.actualDoclingVersion}\` | ✅ Verified |`
+      );
+    }
+    if (candidate.fallbackUsed !== undefined) {
+      lines.push(
+        `| **Fallback Used** | N/A | \`${candidate.fallbackUsed}\` | ${candidate.fallbackUsed === false ? "✅ PASSED (Real Docling)" : "❌ FAILED (Fallback Used)"} |`
+      );
+    }
+    if (candidate.corpusReingestedWithDocling !== undefined) {
+      lines.push(
+        `| **Corpus Re-ingested** | N/A | \`${candidate.corpusReingestedWithDocling}\` | ${candidate.corpusReingestedWithDocling ? "✅ PASSED (Re-ingested with Docling)" : "❌ FAILED"} |`
+      );
+    }
+    lines.push("");
+  }
+
+  lines.push(`## ${sectionIndex++}. Hard Regression Gates (VAB Deterministic)\n`);
   lines.push("| Gate Metric | Target | Baseline | Candidate | Delta | Status |");
   lines.push("| :--- | :---: | :---: | :---: | :---: | :---: |");
   lines.push(
@@ -176,7 +222,7 @@ export async function compareReports(
   );
   lines.push("");
 
-  lines.push("## 2. Section A — VAB Deterministic Retrieval & Grounding\n");
+  lines.push(`## ${sectionIndex++}. Section A — VAB Deterministic Retrieval & Grounding\n`);
   lines.push("| Metric | Baseline | Candidate | Delta |");
   lines.push("| :--- | :---: | :---: | :---: |");
   lines.push(
@@ -216,7 +262,9 @@ export async function compareReports(
     const bRec = bProxy.offline_proxy_context_recall ?? bProxy.offlineProxy_contextRecall ?? 0;
     const cRec = cProxy.offline_proxy_context_recall ?? cProxy.offlineProxy_contextRecall ?? 0;
 
-    lines.push("## 3. Section B — Offline Proxy Metrics (like-for-like, NOT official Ragas)\n");
+    lines.push(
+      `## ${sectionIndex++}. Section B — Offline Proxy Metrics (like-for-like, NOT official Ragas)\n`
+    );
     lines.push(
       "> [!WARNING]\n> These are lexical/token-overlap heuristics, NOT official Ragas scores. Do not interpret as equivalent to Ragas.\n"
     );
@@ -237,12 +285,12 @@ export async function compareReports(
     lines.push("");
   } else if (bFamily === "v1-legacy" || cFamily === "v1-legacy") {
     lines.push(
-      "## 3. Section B — Proxy/Semantic Metrics\n\n" +
+      `## ${sectionIndex++}. Section B — Proxy/Semantic Metrics\n\n` +
         "> [!NOTE]\n> One or both reports use the v1 legacy `semantic` schema. These scores are offline heuristics only and are shown for reference, not as official Ragas values.\n"
     );
   } else if (isCrossFamily) {
     lines.push(
-      "## 3. Section B/C — Semantic Metrics\n\n" +
+      `## ${sectionIndex++}. Section B/C — Semantic Metrics\n\n` +
         "> [!WARNING]\n> Cannot compare `offline_proxy_*` scores against official Ragas scores. Omitted to prevent misleading deltas.\n"
     );
   }
@@ -258,7 +306,7 @@ export async function compareReports(
     bRagas.faithfulness !== undefined &&
     cRagas.faithfulness !== undefined
   ) {
-    lines.push("## 4. Section C — Official Ragas Metrics (like-for-like)\n");
+    lines.push(`## ${sectionIndex++}. Section C — Official Ragas Metrics (like-for-like)\n`);
     lines.push("| Ragas Metric | Baseline | Candidate | Delta |");
     lines.push("| :--- | :---: | :---: | :---: |");
     lines.push(

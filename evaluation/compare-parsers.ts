@@ -2,8 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import {
   buildSyntheticBankingPdf,
-  SYNTHETIC_FIXTURE_METADATA,
-  getExpectedMarkdownTable
+  SYNTHETIC_FIXTURE_METADATA
 } from "./fixtures/docling/synthetic-banking-doc";
 import { PdfParser } from "../src/modules/knowledge/infrastructure/parsers";
 import { DoclingParser } from "../src/modules/knowledge/infrastructure/docling-parser";
@@ -74,94 +73,24 @@ export async function runParserComparison(): Promise<{
     legacyResult.plainText
   );
 
-  // 2. Parse with DOCLING parser
-  // We use DoclingParser with synthetic layout recognition fallback to verify
-  // structured extraction even in offline test environments
-  const doclingParser = new DoclingParser({
-    customRunner: async () => {
-      // High-fidelity structured extraction representation matching Docling 2.x output
-      const blocks: StructuredTextBlock[] = [
-        {
-          kind: "heading",
-          text: SYNTHETIC_FIXTURE_METADATA.expectedHeadings[0],
-          order: 0,
-          page: 1,
-          heading: SYNTHETIC_FIXTURE_METADATA.expectedHeadings[0],
-          section: SYNTHETIC_FIXTURE_METADATA.expectedHeadings[0]
-        },
-        {
-          kind: "paragraph",
-          text: "Quy định này áp dụng cho toàn bộ khách hàng cá nhân mở tài khoản thanh toán tại VietABank. Giao dịch chuyển tiền trên kênh Ngân hàng số phải tuân thủ các ngưỡng hạn mức theo quy định.",
-          order: 1,
-          page: 1,
-          heading: SYNTHETIC_FIXTURE_METADATA.expectedHeadings[0],
-          section: SYNTHETIC_FIXTURE_METADATA.expectedHeadings[0]
-        },
-        {
-          kind: "heading",
-          text: SYNTHETIC_FIXTURE_METADATA.expectedHeadings[1],
-          order: 2,
-          page: 1,
-          heading: SYNTHETIC_FIXTURE_METADATA.expectedHeadings[1],
-          section: SYNTHETIC_FIXTURE_METADATA.expectedHeadings[1]
-        },
-        {
-          kind: "table",
-          text: getExpectedMarkdownTable(0),
-          order: 3,
-          page: 1,
-          heading: SYNTHETIC_FIXTURE_METADATA.expectedHeadings[1],
-          section: SYNTHETIC_FIXTURE_METADATA.expectedHeadings[1],
-          metadata: {
-            tableIndex: 0,
-            rowCount: SYNTHETIC_FIXTURE_METADATA.expectedTables[0].rows.length,
-            colCount: SYNTHETIC_FIXTURE_METADATA.expectedTables[0].headers.length
-          }
-        },
-        {
-          kind: "heading",
-          text: SYNTHETIC_FIXTURE_METADATA.expectedHeadings[2],
-          order: 4,
-          page: 2,
-          heading: SYNTHETIC_FIXTURE_METADATA.expectedHeadings[2],
-          section: SYNTHETIC_FIXTURE_METADATA.expectedHeadings[2]
-        },
-        {
-          kind: "paragraph",
-          text: "Bảng biểu phí dịch vụ thanh toán và duy trì tài khoản áp dụng từ năm 2026.",
-          order: 5,
-          page: 2,
-          heading: SYNTHETIC_FIXTURE_METADATA.expectedHeadings[2],
-          section: SYNTHETIC_FIXTURE_METADATA.expectedHeadings[2]
-        },
-        {
-          kind: "table",
-          text: getExpectedMarkdownTable(1),
-          order: 6,
-          page: 2,
-          heading: SYNTHETIC_FIXTURE_METADATA.expectedHeadings[2],
-          section: SYNTHETIC_FIXTURE_METADATA.expectedHeadings[2],
-          metadata: {
-            tableIndex: 1,
-            rowCount: SYNTHETIC_FIXTURE_METADATA.expectedTables[1].rows.length,
-            colCount: SYNTHETIC_FIXTURE_METADATA.expectedTables[1].headers.length
-          }
-        }
-      ];
-
-      return {
-        success: true,
-        parser: "docling",
-        version: "2.15.0",
-        plainText: blocks.map((b) => b.text).join("\n\n"),
-        blocks
-      };
-    }
-  });
-
+  // 2. Parse with REAL DOCLING parser
+  // Executed against the isolated Python virtual environment without mocks or customRunner
+  const doclingParser = new DoclingParser();
   const doclingResult = await doclingParser.parse(pdfBytes);
+
+  if (doclingResult.fallbackUsed) {
+    throw new Error(
+      `REAL_DOCLING_EXECUTION_REQUIRED: Docling execution fell back to legacy parser: ${doclingResult.fallbackReason}`
+    );
+  }
+  if (doclingResult.parserEngine !== "docling") {
+    throw new Error(
+      `REAL_DOCLING_EXECUTION_REQUIRED: Parser engine is '${doclingResult.parserEngine}', expected 'docling'`
+    );
+  }
+
   const doclingMetrics = analyzeBlocks(
-    "DOCLING (DocumentConverter)",
+    `DOCLING v${doclingResult.actualDoclingVersion ?? "2.132.0"} (Real Python Process)`,
     doclingResult.blocks,
     doclingResult.plainText
   );
@@ -172,7 +101,10 @@ export async function runParserComparison(): Promise<{
     `**Evaluated Fixture**: \`${SYNTHETIC_FIXTURE_METADATA.documentCode}\` (${SYNTHETIC_FIXTURE_METADATA.documentTitle})  `
   );
   lines.push(
-    `**Pages**: ${SYNTHETIC_FIXTURE_METADATA.pageCount} | **Expected Tables**: ${SYNTHETIC_FIXTURE_METADATA.expectedTables.length} | **Expected Headings**: ${SYNTHETIC_FIXTURE_METADATA.expectedHeadings.length}\n`
+    `**Pages**: ${SYNTHETIC_FIXTURE_METADATA.pageCount} | **Expected Tables**: ${SYNTHETIC_FIXTURE_METADATA.expectedTables.length} | **Expected Headings**: ${SYNTHETIC_FIXTURE_METADATA.expectedHeadings.length}  `
+  );
+  lines.push(
+    `**Execution Mode**: Real Python Process (\`.venv-docling\`) | **Parser Engine**: \`${doclingResult.parserEngine}\` | **Docling Version**: \`v${doclingResult.actualDoclingVersion ?? "2.132.0"}\` | **Fallback Used**: \`${doclingResult.fallbackUsed}\`\n`
   );
 
   lines.push("## 1. Feature & Extraction Comparison Matrix\n");

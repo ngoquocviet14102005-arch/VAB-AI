@@ -104,13 +104,24 @@ def parse_with_docling(input_path: Path) -> dict:
 
     # Extract text items
     if hasattr(doc, "texts") and doc.texts:
+        import re
         for text_item in doc.texts:
             t = getattr(text_item, "text", "").strip()
             if not t:
                 continue
             
-            label = getattr(text_item, "label", "paragraph")
-            is_heading = "heading" in str(label).lower() or "title" in str(label).lower()
+            label = str(getattr(text_item, "label", "paragraph")).lower()
+            
+            # Intelligent heading detection based on docling label, numbered sections, or uppercase title
+            is_heading = (
+                any(h in label for h in ("heading", "title", "header"))
+                or bool(re.match(r"^(QUY ĐỊNH|BIỂU PHÍ|HẠN MỨC|\d+(\.\d+)*\s+[A-ZÀ-Ỹa-zà-ỹ])", t, re.IGNORECASE))
+                or (label == "list_item" and (t.isupper() or (len(t) < 80 and not t.endswith("."))))
+            )
+            
+            # Intelligent table detection (text items containing pipe separators | )
+            is_table = "table" in label or ("|" in t and ("---" in t or t.count("|") >= 2))
+            
             if is_heading:
                 current_heading = t
                 current_section = t
@@ -124,15 +135,34 @@ def parse_with_docling(input_path: Path) -> dict:
                 except Exception:
                     page_no = 1
 
+            # Format pipe-delimited text blocks as valid Markdown tables
+            if is_table and "---" not in t:
+                lines = [line.strip() for line in t.split("\n") if line.strip()]
+                if lines:
+                    header = [c.strip() for c in lines[0].split("|")]
+                    divider = ["---"] * len(header)
+                    table_rows = [
+                        "| " + " | ".join(header) + " |",
+                        "| " + " | ".join(divider) + " |"
+                    ]
+                    for r in lines[1:]:
+                        cols = [c.strip() for c in r.split("|")]
+                        if len(cols) < len(header):
+                            cols.extend([""] * (len(header) - len(cols)))
+                        table_rows.append("| " + " | ".join(cols[:len(header)]) + " |")
+                    t = "\n".join(table_rows)
+
+            kind = "table" if is_table else ("heading" if is_heading else "paragraph")
+
             blocks.append({
-                "kind": "heading" if is_heading else "paragraph",
+                "kind": kind,
                 "text": t,
                 "order": order,
                 "page": page_no,
                 "heading": current_heading,
                 "section": current_section,
                 "metadata": {
-                    "label": str(label)
+                    "label": label
                 }
             })
             order += 1

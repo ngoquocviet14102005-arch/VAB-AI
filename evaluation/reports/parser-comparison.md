@@ -1,13 +1,14 @@
 # VAB Ingestion Parser Comparison: LEGACY vs. DOCLING
 
 **Evaluated Fixture**: `VAB-SOP-DIGITAL-042` (Quy định Hạn mức Giao dịch và Biểu phí Dịch vụ Ngân hàng số)  
-**Pages**: 2 | **Expected Tables**: 2 | **Expected Headings**: 3
+**Pages**: 2 | **Expected Tables**: 2 | **Expected Headings**: 3  
+**Execution Mode**: Real Python Process (`.venv-docling`) | **Parser Engine**: `docling` | **Docling Version**: `v2.132.0` | **Fallback Used**: `false`
 
 ## 1. Feature & Extraction Comparison Matrix
 
 | Extraction Metric | LEGACY (`pdf-parse`) | DOCLING (`docling`) | Advantage / Assessment |
 | :--- | :---: | :---: | :--- |
-| **Extracted Text Volume** | 976 chars | 1059 chars | Both capture full text content |
+| **Extracted Text Volume** | 976 chars | 989 chars | Both capture full text content |
 | **Recognized Headings** | 0 blocks | **3 blocks** | 🟢 Docling identifies discrete H1/H2 hierarchy |
 | **Recognized Tables** | 0 tables | **2 tables** | 🟢 Docling preserves tables as structured objects |
 | **Markdown Table Format** | ❌ No (Flattened) | **✅ Yes (`| --- |`)** | 🟢 Preserves rows and columns for model grounding |

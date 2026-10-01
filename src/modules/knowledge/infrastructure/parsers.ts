@@ -43,21 +43,35 @@ export class PdfParser implements DocumentParser {
   }
   async parse(bytes: Uint8Array) {
     const pages: string[] = [];
-    const result = await pdfParse(Buffer.from(bytes), {
-      pagerender: async (rawPage: unknown) => {
-        const page = rawPage as {
-          getTextContent(): Promise<{ items: Array<{ str?: string; transform?: number[] }> }>;
-        };
-        const content = await page.getTextContent();
-        const text = content.items
-          .map((item) => item.str ?? "")
-          .join(" ")
-          .replace(/\s+/g, " ")
-          .trim();
-        pages.push(text);
-        return text;
-      }
-    });
+    const run = async () =>
+      pdfParse(Buffer.from(bytes), {
+        pagerender: async (rawPage: unknown) => {
+          const page = rawPage as {
+            getTextContent(): Promise<{ items: Array<{ str?: string; transform?: number[] }> }>;
+          };
+          const content = await page.getTextContent();
+          const text = content.items
+            .map((item) => item.str ?? "")
+            .join(" ")
+            .replace(/\s+/g, " ")
+            .trim();
+          pages.push(text);
+          return text;
+        }
+      });
+
+    let result;
+    try {
+      result = await run();
+    } catch {
+      pages.length = 0;
+      result = await run().catch(async () => {
+        const fallbackRes = await pdfParse(Buffer.from(bytes));
+        pages.push(fallbackRes.text);
+        return fallbackRes;
+      });
+    }
+
     const blocks = normalizeBlocks(
       pages.flatMap((pageText, index) => textBlocks(pageText, { page: index + 1 }))
     );

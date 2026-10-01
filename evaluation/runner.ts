@@ -18,6 +18,15 @@ import {
 } from "@/modules/rag/application/answer";
 import { fuse, DeterministicReranker } from "@/modules/rag/application/retrieval";
 import { piiRedactor } from "@/modules/security/application/pii";
+import {
+  DoclingParser,
+  type DoclingParseResult
+} from "@/modules/knowledge/infrastructure/docling-parser";
+import {
+  buildSyntheticBankingPdf,
+  SYNTHETIC_FIXTURE_METADATA
+} from "./fixtures/docling/synthetic-banking-doc";
+import { createChunks } from "@/modules/knowledge/application/chunker";
 
 const FREEZE_COMMIT = "896d5dad435cff6cd75b307a9be9c45167400a3a";
 const REPORT_LABEL = "VAB RAG Baseline v1 — pre-Docling / pre-Reranker";
@@ -440,6 +449,91 @@ const knowledgeBaseFixture: (Source & {
   }
 ];
 
+export async function buildKnowledgeCorpus(isDocling: boolean): Promise<{
+  corpus: (Source & {
+    slug: string;
+    department: string;
+    departmentId: string;
+    status: string;
+    versionStatus: string;
+    parserEngine?: string;
+  })[];
+  metadata: {
+    parserEngine: string;
+    actualDoclingVersion?: string;
+    fallbackUsed: boolean;
+    corpusReingestedWithDocling: boolean;
+  };
+}> {
+  if (!isDocling) {
+    return {
+      corpus: [...knowledgeBaseFixture],
+      metadata: {
+        parserEngine: "legacy",
+        fallbackUsed: false,
+        corpusReingestedWithDocling: false
+      }
+    };
+  }
+
+  // 1. Instantiate real DoclingParser (auto-discovers .venv-docling Python)
+  const doclingParser = new DoclingParser();
+  const pdfBytes = buildSyntheticBankingPdf();
+  const doclingResult = (await doclingParser.parse(pdfBytes)) as DoclingParseResult;
+
+  if (doclingResult.fallbackUsed) {
+    throw new Error(
+      `REAL_DOCLING_EXECUTION_REQUIRED: Docling candidate corpus re-ingestion fell back: ${doclingResult.fallbackReason}`
+    );
+  }
+  if (doclingResult.parserEngine !== "docling") {
+    throw new Error(
+      `REAL_DOCLING_EXECUTION_REQUIRED: Candidate corpus expected 'docling' engine, got '${doclingResult.parserEngine}'`
+    );
+  }
+
+  // 2. Chunk Docling-extracted structured blocks
+  const chunks = createChunks(doclingResult.blocks);
+  const doclingSources = chunks.map((chunk, idx) => ({
+    id: `50000000-0000-4000-8000-${String(idx + 1).padStart(12, "0")}`,
+    documentId: "30000000-0000-4000-8000-000000000042",
+    documentVersionId: "40000000-0000-4000-8000-000000000042",
+    slug: "vab-sop-digital-042",
+    title: SYNTHETIC_FIXTURE_METADATA.documentTitle,
+    version: 1,
+    status: "ACTIVE",
+    versionStatus: "ACTIVE",
+    classification: "INTERNAL" as const,
+    documentType: "SOP",
+    department: "DIGITAL_BANKING",
+    departmentId: "10000000-0000-4000-8000-000000000008",
+    content: chunk.content,
+    effectiveAt: "2026-01-01T00:00:00Z",
+    pageNumber: chunk.page ?? 1,
+    sheetName: null,
+    section: chunk.section ?? null,
+    heading: chunk.heading ?? "Hạn mức & Biểu phí",
+    externalAllowed: true,
+    score: 0,
+    parserEngine: "docling"
+  }));
+
+  const candidateCorpus = [
+    ...knowledgeBaseFixture.map((s) => ({ ...s, parserEngine: "docling" })),
+    ...doclingSources
+  ];
+
+  return {
+    corpus: candidateCorpus,
+    metadata: {
+      parserEngine: "docling",
+      actualDoclingVersion: doclingResult.actualDoclingVersion ?? "2.132.0",
+      fallbackUsed: false,
+      corpusReingestedWithDocling: true
+    }
+  };
+}
+
 export async function runEvaluationHarness(
   options: {
     datasetPath?: string;
@@ -453,14 +547,20 @@ export async function runEvaluationHarness(
   const datasetFile =
     options.datasetPath ?? path.resolve(process.cwd(), "evaluation/dataset/golden-dataset-v1.json");
   const reportsDir = options.reportsDir ?? path.resolve(process.cwd(), "evaluation/reports");
-  const reportName =
-    options.reportName ??
-    (process.env.DOCUMENT_PARSER === "docling" ? "docling-v1" : "baseline-v1.1");
+
+  const isDoclingMode =
+    Boolean(options.reportName?.startsWith("docling")) ||
+    process.env.DOCUMENT_PARSER === "docling" ||
+    process.argv.includes("--docling") ||
+    false;
+
+  const reportName = options.reportName ?? (isDoclingMode ? "docling-v1.1" : "baseline-v1.1");
   const reportLabel =
     options.reportLabel ??
-    (reportName.startsWith("docling")
-      ? "VAB RAG Candidate — Docling Parser Integration (Phase 4.8B)"
-      : REPORT_LABEL);
+    (isDoclingMode ? "VAB RAG Candidate — Docling Parser Integration (Phase 4.8B)" : REPORT_LABEL);
+
+  const { corpus: evaluationCorpus, metadata: corpusMetadata } =
+    await buildKnowledgeCorpus(isDoclingMode);
 
   const rawJson = await fs.readFile(datasetFile, "utf-8");
   const parsedData = JSON.parse(rawJson);
@@ -580,8 +680,8 @@ export async function runEvaluationHarness(
     let claims: { text: string; citationIds: string[] }[] = [];
 
     if (!analysis.unsafe) {
-      // Filter authorized and active documents only
-      const eligible = knowledgeBaseFixture.filter((s) => {
+      // Filter authorized and active documents only from the active evaluation corpus
+      const eligible = evaluationCorpus.filter((s) => {
         if (s.status !== "ACTIVE" || s.versionStatus !== "ACTIVE") return false;
         return canUserViewDocument(authUser, {
           classification: s.classification as "INTERNAL" | "RESTRICTED" | "CONFIDENTIAL",
@@ -765,11 +865,15 @@ export async function runEvaluationHarness(
 
   const reportJson = {
     label: reportLabel,
-    reportVersion: reportName.startsWith("docling") ? "v1.1-docling" : "v1.1",
+    reportVersion: isDoclingMode ? "v1.1-docling" : "v1.1",
     freezeCommit: FREEZE_COMMIT,
     datasetVersion: dataset.version,
     timestamp: new Date().toISOString(),
     casesCount: totalCases,
+    parserEngine: corpusMetadata.parserEngine,
+    actualDoclingVersion: corpusMetadata.actualDoclingVersion,
+    fallbackUsed: corpusMetadata.fallbackUsed,
+    corpusReingestedWithDocling: corpusMetadata.corpusReingestedWithDocling,
     metricDefinitions: {
       // --- Section A: VAB Deterministic Metrics ---
       expectedSourceHit:
@@ -811,9 +915,9 @@ export async function runEvaluationHarness(
       command: "npm run eval:rag:ragas",
       adapter: "evaluation/ragas/run_ragas.py"
     },
-    limitations: reportName.startsWith("docling")
+    limitations: isDoclingMode
       ? [
-          "Docling document parsing adapter integrated for PDFs and Word documents (structured headings and Markdown tables)",
+          `Docling document parsing adapter integrated for PDFs and Word documents (real execution engine: docling v${corpusMetadata.actualDoclingVersion ?? "2.132.0"}, fallbackUsed: false, corpusReingestedWithDocling: true)`,
           "Candidate measured prior to BGE reranking model integration (currently uses reciprocal rank fusion + metadata tie-break)",
           "offline_proxy_* metrics are lexical/token-overlap heuristics, NOT official Ragas library scores. Scores are not statistically equivalent.",
           "Official Ragas evaluation requires a configured LLM judge (EVAL_LIVE_JUDGE=true + OPENAI_API_KEY or GOOGLE_API_KEY)"
@@ -852,6 +956,10 @@ export async function runEvaluationHarness(
 **Dataset Version**: \`${dataset.version}\`  
 **Total Evaluation Cases**: ${totalCases}  
 **Evaluation Mode**: ${liveJudge ? "Live LLM Judge (`EVAL_LIVE_JUDGE=true`)" : "Deterministic Offline Harness (Zero Quota / Zero Secrets)"}  
+**Parser Engine**: \`${corpusMetadata.parserEngine}\`  
+**Docling Version**: \`${corpusMetadata.actualDoclingVersion ?? "N/A"}\`  
+**Fallback Used**: \`${corpusMetadata.fallbackUsed}\`  
+**Corpus Re-ingested With Docling**: \`${corpusMetadata.corpusReingestedWithDocling}\`  
 **Generated At**: ${reportJson.timestamp}
 
 ---
@@ -969,7 +1077,7 @@ if (isDirectExecution) {
     process.argv.includes("--docling") ||
     Boolean(customReport?.includes("docling"));
 
-  const reportName = customReport || (isDocling ? "docling-v1" : "baseline-v1.1");
+  const reportName = customReport || (isDocling ? "docling-v1.1" : "baseline-v1.1");
   const reportLabel = isDocling
     ? "VAB RAG Candidate — Docling Parser Integration (Phase 4.8B)"
     : "VAB RAG Baseline v1 — pre-Docling / pre-Reranker";

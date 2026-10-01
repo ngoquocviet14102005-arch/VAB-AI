@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -35,18 +36,44 @@ export interface DoclingParserOptions {
   customRunner?: (inputPath: string, mimeType: string) => Promise<DoclingOutput | null>;
 }
 
+export interface DoclingParseResult extends Omit<ParsedDocument, "ocr"> {
+  parserEngine: "docling" | "legacy-fallback";
+  fallbackUsed: boolean;
+  actualDoclingVersion?: string;
+  fallbackReason?: string;
+}
+
+/**
+ * Resolves the default Python executable, prioritizing explicit environment variable,
+ * then the local isolated virtual environment (.venv-docling), then system python.
+ */
+export function resolveDefaultPython(): string {
+  if (process.env.DOCLING_PYTHON_PATH) {
+    return process.env.DOCLING_PYTHON_PATH;
+  }
+  const venvPythonWindows = path.resolve(process.cwd(), ".venv-docling", "Scripts", "python.exe");
+  if (fsSync.existsSync(venvPythonWindows)) {
+    return venvPythonWindows;
+  }
+  const venvPythonUnix = path.resolve(process.cwd(), ".venv-docling", "bin", "python");
+  if (fsSync.existsSync(venvPythonUnix)) {
+    return venvPythonUnix;
+  }
+  return "python";
+}
+
 /**
  * Checks whether the Docling Python environment is installed and functional.
  */
 export async function isDoclingAvailable(
-  pythonExec = process.env.DOCLING_PYTHON_PATH || "python",
+  pythonExec = resolveDefaultPython(),
   scriptPath?: string
 ): Promise<{ available: boolean; version?: string; reason?: string }> {
   const resolvedScript =
     scriptPath ?? path.resolve(process.cwd(), "scripts/docling/parse_document.py");
   try {
     const { stdout } = await execFileAsync(pythonExec, [resolvedScript, "--check"], {
-      timeout: 5000
+      timeout: 10000
     });
     const parsed = JSON.parse(stdout);
     return {
@@ -79,10 +106,10 @@ export class DoclingParser implements DocumentParser {
   ) => Promise<DoclingOutput | null>;
 
   constructor(options: DoclingParserOptions = {}) {
-    this.pythonExec = options.pythonExecutable ?? process.env.DOCLING_PYTHON_PATH ?? "python";
+    this.pythonExec = options.pythonExecutable ?? resolveDefaultPython();
     this.scriptPath =
       options.adapterScriptPath ?? path.resolve(process.cwd(), "scripts/docling/parse_document.py");
-    this.timeoutMs = options.timeoutMs ?? 30000;
+    this.timeoutMs = options.timeoutMs ?? 60000;
     this.customRunner = options.customRunner;
   }
 
@@ -93,10 +120,7 @@ export class DoclingParser implements DocumentParser {
     );
   }
 
-  async parse(
-    bytes: Uint8Array,
-    mimeType = "application/pdf"
-  ): Promise<Omit<ParsedDocument, "ocr">> {
+  async parse(bytes: Uint8Array, mimeType = "application/pdf"): Promise<DoclingParseResult> {
     // 1. Check custom test runner first if injected
     if (this.customRunner) {
       try {
@@ -119,7 +143,10 @@ export class DoclingParser implements DocumentParser {
           return {
             blocks,
             plainText: customRes.plainText ?? blocks.map((b) => b.text).join("\n\n"),
-            parser: this.name
+            parser: this.name,
+            parserEngine: "docling",
+            fallbackUsed: false,
+            actualDoclingVersion: customRes.version
           };
         }
         return this.fallbackParse(
@@ -187,7 +214,10 @@ export class DoclingParser implements DocumentParser {
       return {
         blocks,
         plainText,
-        parser: this.name
+        parser: this.name,
+        parserEngine: "docling",
+        fallbackUsed: false,
+        actualDoclingVersion: output.version
       };
     } catch (execError) {
       return this.fallbackParse(
@@ -205,27 +235,55 @@ export class DoclingParser implements DocumentParser {
     bytes: Uint8Array,
     mimeType: string,
     reason: string
-  ): Promise<Omit<ParsedDocument, "ocr">> {
+  ): Promise<DoclingParseResult> {
     if (mimeType === "application/pdf") {
-      const res = await this.fallbackPdf.parse(bytes);
+      try {
+        const res = await this.fallbackPdf.parse(bytes);
+        return {
+          ...res,
+          parser: `${this.fallbackPdf.name}-fallback`,
+          parserEngine: "legacy-fallback",
+          fallbackUsed: true,
+          fallbackReason: reason,
+          blocks: res.blocks.map((b) => ({
+            ...b,
+            metadata: { ...b.metadata, fallbackReason: reason }
+          }))
+        };
+      } catch (fallbackErr) {
+        return {
+          parser: `${this.fallbackPdf.name}-fallback`,
+          parserEngine: "legacy-fallback",
+          fallbackUsed: true,
+          fallbackReason: `${reason}; Fallback parse error: ${fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr)}`,
+          plainText: "",
+          blocks: []
+        };
+      }
+    }
+
+    try {
+      const res = await this.fallbackDocx.parse(bytes);
       return {
         ...res,
-        parser: `${this.fallbackPdf.name}-fallback`,
+        parser: `${this.fallbackDocx.name}-fallback`,
+        parserEngine: "legacy-fallback",
+        fallbackUsed: true,
+        fallbackReason: reason,
         blocks: res.blocks.map((b) => ({
           ...b,
           metadata: { ...b.metadata, fallbackReason: reason }
         }))
       };
+    } catch (fallbackErr) {
+      return {
+        parser: `${this.fallbackDocx.name}-fallback`,
+        parserEngine: "legacy-fallback",
+        fallbackUsed: true,
+        fallbackReason: `${reason}; Fallback parse error: ${fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr)}`,
+        plainText: "",
+        blocks: []
+      };
     }
-
-    const res = await this.fallbackDocx.parse(bytes);
-    return {
-      ...res,
-      parser: `${this.fallbackDocx.name}-fallback`,
-      blocks: res.blocks.map((b) => ({
-        ...b,
-        metadata: { ...b.metadata, fallbackReason: reason }
-      }))
-    };
   }
 }
