@@ -1,0 +1,210 @@
+import "server-only";
+import { sql } from "drizzle-orm";
+import { getDb } from "@/modules/database/client";
+import type { AuthenticatedUser } from "@/modules/auth/domain/types";
+import { authorizedScope } from "./scope";
+import { analyzeQuery, type Source } from "./answer";
+import { providers, validateVector } from "@/modules/ai/infrastructure/providers";
+import { aiConfig } from "@/modules/ai/application/config";
+import { piiRedactor } from "@/modules/security/application/pii";
+import type { EmbeddingProvider } from "./contracts";
+import { embeddingFingerprint } from "./embeddings";
+
+const PRIORITY = [
+  "REGULATION",
+  "INTERNAL_POLICY",
+  "SOP",
+  "MANUAL",
+  "CHECKLIST",
+  "TRAINING_MATERIAL",
+  "FAQ",
+  "APPROVED_HISTORICAL_CASE"
+];
+export interface Reranker {
+  rank(sources: Source[]): Source[];
+}
+export class DeterministicReranker implements Reranker {
+  rank(sources: Source[]) {
+    return sources.sort(
+      (a, b) =>
+        b.score - a.score ||
+        (PRIORITY.indexOf(a.documentType) < 0 ? 99 : PRIORITY.indexOf(a.documentType)) -
+          (PRIORITY.indexOf(b.documentType) < 0 ? 99 : PRIORITY.indexOf(b.documentType)) ||
+        b.version - a.version ||
+        a.id.localeCompare(b.id)
+    );
+  }
+}
+export function minimumVectorSimilarity(providerName: string) {
+  if (providerName === "fake") return 0.12;
+  if (providerName === "gemini") return 0.7;
+  return 0.35;
+}
+export function fuse(lexical: Source[], vector: Source[], k = 60): Source[] {
+  const map = new Map<string, Source>();
+  for (const list of [lexical, vector])
+    list.forEach((source, rank) => {
+      const existing = map.get(source.id);
+      map.set(source.id, { ...source, score: (existing?.score ?? 0) + 1 / (k + rank + 1) });
+    });
+  return new DeterministicReranker().rank([...map.values()]);
+}
+export function scopedChunks(user: AuthenticatedUser, external: boolean) {
+  return sql`select c.id,c.document_id as "documentId",c.document_version_id as "documentVersionId",
+    d.title,v.version,c.content,d.classification,d.type as "documentType",d.status,v.status as "versionStatus",d.effective_at as "effectiveAt",
+    c.page_number as "pageNumber",c.sheet_name as "sheetName",c.section,c.heading,
+    d.owner_department_id as "departmentId",dep.name as department,d.tags,
+    d.external_ai_processing_allowed as "externalAllowed",c.embedding,c.embedding_status,c.embedding_model,c.embedding_provider,c.embedding_hash
+    from documents d join document_versions v on v.document_id=d.id
+    join document_chunks c on c.document_version_id=v.id and c.document_id=d.id
+    left join departments dep on dep.id=d.owner_department_id
+    where ${authorizedScope(user)} and c.document_status='ACTIVE'
+      and (${!external} or d.external_ai_processing_allowed)`;
+}
+export async function retrieve(
+  user: AuthenticatedUser,
+  query: string,
+  options: {
+    external?: boolean;
+    provider?: EmbeddingProvider;
+    signal?: AbortSignal;
+    mode?: "lexical" | "vector" | "hybrid";
+  } = {}
+) {
+  const config = aiConfig();
+  const hints = analyzeQuery(query);
+  if (hints.unsafe || !hints.terms.length)
+    return {
+      sources: [] as Source[],
+      vectorFailed: false,
+      embeddingTokens: undefined as number | undefined
+    };
+  const safe = (await piiRedactor.redact(query)).text;
+  const words = analyzeQuery(safe).terms;
+  if (!words.length)
+    return {
+      sources: [] as Source[],
+      vectorFailed: false,
+      embeddingTokens: undefined as number | undefined
+    };
+  const queryText = words.join(" | ");
+  const base = scopedChunks(user, Boolean(options.external));
+  const lexical =
+    options.mode === "vector"
+      ? []
+      : await getDb().execute<Source & Record<string, unknown>>(sql`
+    with eligible as materialized (${base})
+    select *,ts_rank_cd(to_tsvector('simple',title || ' ' || content),to_tsquery('simple',${queryText})) as score
+    from eligible where to_tsvector('simple',title || ' ' || content) @@ to_tsquery('simple',${queryText})
+    order by score desc,id limit ${config.candidates}`);
+  let vector: Source[] = [];
+  let vectorFailed = false;
+  let embeddingTokens: number | undefined;
+  if (options.mode !== "lexical")
+    try {
+      const provider: EmbeddingProvider = options.provider ?? providers().embedding;
+      const result = await provider.embed([safe], options.signal, { purpose: "query" });
+      embeddingTokens = result.tokens;
+      const values = validateVector(result.vectors[0]);
+      const providerName = provider.name ?? "custom";
+      const rows = await getDb().execute<Source & { embedding_hash: string }>(sql`
+      with eligible as materialized (${base})
+      select *,1-(embedding <=> ${JSON.stringify(values)}::vector) as score from eligible
+      where embedding_status='READY' and embedding_model=${result.model} and embedding_provider=${providerName}
+      and 1-(embedding <=> ${JSON.stringify(values)}::vector) >= ${minimumVectorSimilarity(providerName)}
+      order by embedding <=> ${JSON.stringify(values)}::vector,id limit ${config.candidates}`);
+      vector = rows.filter(
+        (row) =>
+          row.embedding_hash ===
+          embeddingFingerprint(row.content, providerName, result.model, row.title)
+      );
+    } catch {
+      vectorFailed = true;
+    }
+  const ranked = fuse(lexical, vector);
+  const lexicalIds = new Set(lexical.map((source) => source.id));
+  const vectorIds = new Set(vector.map((source) => source.id));
+  const hasCrossChannelEvidence = ranked.some(
+    (source) => lexicalIds.has(source.id) && vectorIds.has(source.id)
+  );
+  const contextRanked = hasCrossChannelEvidence
+    ? ranked.filter((source) => source.score >= ranked[0].score * 0.75)
+    : ranked;
+  let remaining = config.contextCharacters;
+  const sources: Source[] = [];
+  for (const source of contextRanked.slice(0, config.contextChunks)) {
+    if (remaining < 100) break;
+    const content = source.content.slice(0, Math.min(2000, remaining));
+    remaining -= content.length;
+    // Explicit projection prevents embeddings/internal fields entering prompts or API responses.
+    sources.push({
+      id: source.id,
+      documentId: source.documentId,
+      documentVersionId: source.documentVersionId,
+      title: source.title,
+      version: source.version,
+      content,
+      classification: source.classification,
+      documentType: source.documentType,
+      effectiveAt: source.effectiveAt,
+      pageNumber: source.pageNumber,
+      sheetName: source.sheetName,
+      section: source.section,
+      heading: source.heading,
+      externalAllowed: source.externalAllowed,
+      score: source.score,
+      label: `${source.title} v${source.version}${source.section ? " §" + source.section : ""}`
+    });
+  }
+  return { sources, vectorFailed, embeddingTokens };
+}
+export async function revalidateSources(
+  user: AuthenticatedUser,
+  sources: Source[],
+  external: boolean
+) {
+  if (!sources.length) return true;
+  if (sources.some((source) => !source.id)) return false;
+  const rows = await getDb().execute<{
+    id: string;
+    documentId: string;
+    content: string;
+    documentVersionId: string;
+    title: string;
+    version: number;
+    classification: string;
+    documentType: string;
+    effectiveAt: string | null;
+    pageNumber: number | null;
+    sheetName: string | null;
+    section: string | null;
+    heading: string | null;
+    externalAllowed: boolean;
+  }>(sql`
+    with eligible as materialized (${scopedChunks(user, external)})
+    select id,"documentId",content,"documentVersionId",title,version,classification,"documentType",
+      "effectiveAt","pageNumber","sheetName",section,heading,"externalAllowed"
+    from eligible where id in (${sql.join(
+      sources.map((s) => sql`${s.id}::uuid`),
+      sql`,`
+    )})`);
+  return sources.every((s) =>
+    rows.some(
+      (row) =>
+        row.id === s.id &&
+        row.documentId === s.documentId &&
+        row.documentVersionId === s.documentVersionId &&
+        row.title === s.title &&
+        row.version === s.version &&
+        row.classification === s.classification &&
+        row.documentType === s.documentType &&
+        new Date(row.effectiveAt ?? 0).getTime() === new Date(s.effectiveAt ?? 0).getTime() &&
+        row.pageNumber === s.pageNumber &&
+        row.sheetName === s.sheetName &&
+        row.section === s.section &&
+        row.heading === s.heading &&
+        row.externalAllowed === s.externalAllowed &&
+        row.content.startsWith(s.content)
+    )
+  );
+}

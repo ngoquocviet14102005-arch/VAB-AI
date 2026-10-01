@@ -1,0 +1,71 @@
+{
+  "name": "vab-intelligence",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "overrides": {
+    "uuid": "^11.1.1"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "tsc --noEmit",
+    "test": "node --env-file-if-exists=.env --env-file-if-exists=.env.local ./node_modules/vitest/vitest.mjs run --testTimeout=30000 --hookTimeout=30000",
+    "test:watch": "node --env-file-if-exists=.env --env-file-if-exists=.env.local ./node_modules/vitest/vitest.mjs",
+    "test:db": "node --env-file-if-exists=.env --env-file-if-exists=.env.local ./node_modules/vitest/vitest.mjs run src/modules/documents/integration/phase2-database.test.ts --testTimeout=30000 --hookTimeout=30000",
+    "test:e2e": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/run-e2e.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:check": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/check-database.mjs",
+    "embed:backfill": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import ./scripts/node-os-userinfo-shim.mjs --import ./scripts/server-boundary.mjs --import tsx scripts/embed-backfill.ts",
+    "ai:smoke": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import ./scripts/node-os-userinfo-shim.mjs --import ./scripts/server-boundary.mjs --import tsx scripts/provider-smoke.ts",
+    "test:live-ai": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import ./scripts/node-os-userinfo-shim.mjs --import ./scripts/server-boundary.mjs --import tsx scripts/live-ai-smoke.ts",
+    "test:live-gemini": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import ./scripts/node-os-userinfo-shim.mjs --import ./scripts/server-boundary.mjs --import tsx scripts/live-ai-smoke.ts",
+    "eval:rag": "node ./node_modules/vitest/vitest.mjs run src/modules/rag/evaluation/rag-evaluation.test.ts",
+    "test:phase3": "node --env-file-if-exists=.env --env-file-if-exists=.env.local ./node_modules/vitest/vitest.mjs run src/modules/rag src/modules/ai src/modules/conversations --testTimeout=60000 --hookTimeout=60000",
+    "test:phase4": "node --env-file-if-exists=.env --env-file-if-exists=.env.local ./node_modules/vitest/vitest.mjs run src/modules/cases src/modules/knowledge --testTimeout=60000 --hookTimeout=60000",
+    "db:generate": "node --import ./scripts/node-os-userinfo-shim.mjs ./node_modules/drizzle-kit/bin.cjs generate",
+    "db:migrate": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/migrate.mjs",
+    "db:seed": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/seed.ts"
+  },
+  "dependencies": {
+    "bcryptjs": "latest",
+    "clsx": "latest",
+    "drizzle-orm": "latest",
+    "exceljs": "^4.4.0",
+    "file-type": "^21.3.2",
+    "framer-motion": "latest",
+    "jose": "latest",
+    "lucide-react": "latest",
+    "mammoth": "^1.11.0",
+    "next": "16.3.6",
+    "pdf-parse": "^1.1.1",
+    "postgres": "latest",
+    "react": "latest",
+    "react-dom": "latest",
+    "tailwind-merge": "latest",
+    "zod": "latest"
+  },
+  "devDependencies": {
+    "@playwright/test": "latest",
+    "@tailwindcss/postcss": "latest",
+    "@testing-library/jest-dom": "latest",
+    "@testing-library/react": "latest",
+    "@types/node": "latest",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "drizzle-kit": "latest",
+    "eslint": "latest",
+    "eslint-config-next": "16.3.6",
+    "jsdom": "latest",
+    "prettier": "latest",
+    "tailwindcss": "latest",
+    "tsx": "latest",
+    "typescript": "latest",
+    "vitest": "latest"
+  }
+}

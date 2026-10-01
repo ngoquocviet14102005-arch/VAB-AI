@@ -1,0 +1,203 @@
+import { CheckCircle2, CircleAlert, FileText } from "lucide-react";
+import type { AssistantResponse } from "@/modules/conversations/application/response";
+import type { Source } from "@/modules/rag/application/answer";
+import { formatMessageTime } from "@/lib/date-utils";
+import { AIOrb } from "./ai-orb";
+
+export function AssistantResponseView({
+  response,
+  sources = [],
+  createdAt,
+  onSource
+}: {
+  response: AssistantResponse;
+  sources?: Source[];
+  createdAt?: string | Date;
+  onSource?: (source: Source) => void;
+}) {
+  const timeStr = createdAt ? formatMessageTime(createdAt) : "";
+
+  if (response.kind === "CHAT") {
+    return (
+      <div data-testid="chat-response">
+        <div className="mb-2 flex items-center gap-2">
+          <AIOrb state="success" size="sm" className="h-6 w-6 shadow-none" />
+          <span className="text-xs font-semibold text-[#102D5C]">Trợ lý VAB</span>
+          {timeStr && (
+            <span data-testid="message-timestamp" className="text-[11px] text-[#98A2B3]">
+              {timeStr}
+            </span>
+          )}
+        </div>
+        <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-[#14213D]">
+          {response.text}
+        </p>
+        {response.notice && (
+          <p className="mt-2 flex items-center gap-1.5 text-xs text-[#667085]">
+            <span aria-hidden="true" className="text-[#98A2B3]">
+              ⓘ
+            </span>
+            <span>{response.notice}</span>
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  if (response.groundingStatus === "INSUFFICIENT") {
+    return (
+      <div data-testid="grounded-insufficient" data-grounding-status="INSUFFICIENT">
+        <div className="mb-2 flex items-center gap-2">
+          <AIOrb state="success" size="sm" className="h-6 w-6 shadow-none" />
+          <span className="text-xs font-semibold text-[#102D5C]">Trợ lý VAB</span>
+          {timeStr && (
+            <span data-testid="message-timestamp" className="text-[11px] text-[#98A2B3]">
+              {timeStr}
+            </span>
+          )}
+        </div>
+        <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-[#14213D]">
+          {response.text}
+        </p>
+        {response.warnings.length > 0 && (
+          <ul className="mt-2.5 space-y-1 text-xs text-amber-900">
+            {response.warnings.map((warning, index) => (
+              <li key={index} className="flex gap-2">
+                <CircleAlert size={14} className="mt-0.5 shrink-0 text-amber-600" />
+                <span>{warning}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div
+          className="mt-2.5 inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-700"
+          data-testid="grounding"
+          data-grounding-status="INSUFFICIENT"
+        >
+          <CircleAlert size={13} aria-hidden="true" />
+          <span>Chưa đủ nguồn nội bộ để xác minh</span>
+        </div>
+        {response.escalation && (
+          <p className="mt-3 text-xs leading-5 text-[#667085]">{response.escalation}</p>
+        )}
+      </div>
+    );
+  }
+
+  const compact = response.presentation === "COMPACT";
+  const groundingLabel =
+    response.groundingStatus === "STRONG" ? "Đã đối chiếu nguồn nội bộ" : "Đã đối chiếu một phần";
+
+  return (
+    <div data-testid={compact ? "grounded-compact" : "grounded-detailed"}>
+      {/* Assistant Header */}
+      <div className="mb-2 flex items-center gap-2">
+        <AIOrb state="success" size="sm" className="h-6 w-6 shadow-none" />
+        <span className="text-xs font-semibold text-[#102D5C]">Trợ lý VAB</span>
+        {timeStr && (
+          <span data-testid="message-timestamp" className="text-[11px] text-[#98A2B3]">
+            {timeStr}
+          </span>
+        )}
+      </div>
+
+      {/* Main Text */}
+      <div className="whitespace-pre-wrap text-[15px] leading-relaxed text-[#14213D]">
+        {response.text}
+      </div>
+
+      {/* Recommended Handling / Steps */}
+      {response.recommendedHandling.length > 0 && (
+        <div className="mt-3 space-y-2">
+          {response.recommendedHandling.map((item, index) => (
+            <div key={index} className="text-[14px] leading-relaxed text-[#14213D]">
+              <span className="font-semibold text-[#102D5C]">{index + 1}. </span>
+              <span className="whitespace-pre-wrap">{item.text}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Secondary grounding status */}
+      <div
+        className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-700"
+        data-testid="grounding"
+        data-grounding-status={response.groundingStatus}
+      >
+        <CheckCircle2 size={13} aria-hidden="true" />
+        <span>{groundingLabel}</span>
+      </div>
+
+      {/* Citations Chips */}
+      {sources.length > 0 && (
+        <div className="mt-2.5">
+          <p className="mb-1.5 text-[11px] font-medium text-[#667085]">Nguồn trích dẫn</p>
+          <div className="flex flex-wrap gap-1.5">
+            {sources.map((source) => {
+              const fullTitle = source.label ?? source.title ?? "Nguồn tài liệu";
+              return (
+                <button
+                  key={source.id}
+                  type="button"
+                  title={fullTitle}
+                  aria-label={`Xem nguồn: ${fullTitle}`}
+                  className="group inline-flex h-7 max-w-[280px] sm:max-w-[360px] items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 text-left text-[12px] font-medium text-[#475467] transition-colors hover:border-[#2588E8]/50 hover:bg-[#F0F6FE] hover:text-[#102D5C] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#2588E8]"
+                  onClick={() => onSource?.(source)}
+                  data-testid="citation"
+                  data-citation-id={source.citationId}
+                >
+                  <FileText size={13} className="shrink-0 text-[#2588E8]" aria-hidden="true" />
+                  <span className="truncate">{fullTitle}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Warnings & Missing Info */}
+      {(
+        [
+          ["Thông tin còn thiếu", response.missingInformation],
+          ["Cảnh báo", response.warnings]
+        ] as const
+      ).map(
+        ([label, items]) =>
+          items.length > 0 && (
+            <div
+              key={label}
+              className="mt-3 rounded-lg border border-amber-200/80 bg-amber-50/70 p-3"
+            >
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-950">
+                <CircleAlert size={14} className="text-amber-600" />
+                {label}
+              </p>
+              <ul className="mt-1 space-y-0.5 text-xs text-amber-900">
+                {items.map((text, index) => (
+                  <li key={index}>• {text}</li>
+                ))}
+              </ul>
+            </div>
+          )
+      )}
+
+      {/* Conflict State */}
+      {response.conflictState.detected && (
+        <p
+          role="alert"
+          className="mt-3 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-800"
+        >
+          Phát hiện hướng dẫn mâu thuẫn · {response.conflictState.reason}
+        </p>
+      )}
+
+      {/* Escalation */}
+      {response.escalation && (
+        <div className="mt-3 rounded-lg border border-blue-100 bg-[#F5F8FC] p-2.5">
+          <p className="text-xs font-semibold text-[#102D5C]">Cần xác minh thêm</p>
+          <p className="mt-0.5 text-xs text-[#667085]">{response.escalation}</p>
+        </div>
+      )}
+    </div>
+  );
+}

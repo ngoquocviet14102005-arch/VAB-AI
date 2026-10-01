@@ -1,0 +1,24 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: vab_intelligence
+      POSTGRES_USER: vab
+      POSTGRES_PASSWORD: vab_dev_only
+    ports: ["5432:5432"]
+    volumes: ["vab_postgres:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vab -d vab_intelligence"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  app:
+    build: .
+    profiles: ["full"]
+    env_file: .env.local
+    ports: ["3000:3000"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+volumes:
+  vab_postgres:
