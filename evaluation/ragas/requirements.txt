@@ -1,0 +1,13 @@
+# VAB Intelligence — Official Ragas Evaluation Dependencies (Phase 4.8A.1)
+# ISOLATION RULE: These dependencies are strictly for evaluation benchmarking.
+# Do NOT install into production Node.js or production runtime.
+# Install inside a dedicated virtual environment:
+#   python -m venv .venv-ragas
+#   .venv-ragas\Scripts\activate  (Windows)
+#   pip install -r evaluation/ragas/requirements.txt
+
+ragas>=0.1.0,<0.3.0
+datasets>=2.14.0
+langchain-openai>=0.0.5
+langchain-core>=0.1.0
+pandas>=2.0.0

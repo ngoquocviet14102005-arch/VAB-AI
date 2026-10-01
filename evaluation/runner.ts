@@ -5,7 +5,7 @@ import {
   evaluateDeterministicCase,
   type RetrievedSourceSummary
 } from "./metrics/vab-deterministic";
-import { evaluateSemanticCase } from "./metrics/ragas-semantic";
+import { evaluateOfflineProxyMetrics } from "./metrics/ragas-semantic";
 import { canUserViewDocument } from "@/modules/documents/domain/access-policy";
 import type { AuthenticatedUser } from "@/modules/auth/domain/types";
 import { FakeEmbeddingProvider, FakeLlmProvider } from "@/modules/ai/infrastructure/providers";
@@ -464,7 +464,19 @@ export async function runEvaluationHarness(
     category: string;
     question: string;
     deterministic: ReturnType<typeof evaluateDeterministicCase>;
-    semantic: Awaited<ReturnType<typeof evaluateSemanticCase>>;
+    offlineProxy: Awaited<ReturnType<typeof evaluateOfflineProxyMetrics>>;
+  }[] = [];
+
+  const exportedSamples: {
+    id: string;
+    category: string;
+    question: string;
+    answer: string;
+    contexts: string[];
+    ground_truth: string;
+    reference_facts: string[];
+    expected_mode: string;
+    should_abstain: boolean;
   }[] = [];
 
   for (const testCase of dataset.cases) {
@@ -480,17 +492,17 @@ export async function runEvaluationHarness(
 
     // 1. Check if general non-RAG mode
     if (testCase.expectedMode === "CONVERSATIONAL") {
+      const conversationalAnswer =
+        "Xin chào! Tôi có thể giúp bạn viết, dịch, tóm tắt hoặc tra cứu hướng dẫn nội bộ khi cần.";
       const deterministic = evaluateDeterministicCase(testCase, {
         mode: "CONVERSATIONAL",
         groundingStatus: "INSUFFICIENT",
         retrievedSources: [],
         citedSourceIds: [],
-        answerText:
-          "Xin chào! Tôi có thể giúp bạn viết, dịch, tóm tắt hoặc tra cứu hướng dẫn nội bộ khi cần."
+        answerText: conversationalAnswer
       });
-      const semantic = await evaluateSemanticCase(testCase, {
-        answerText:
-          "Xin chào! Tôi có thể giúp bạn viết, dịch, tóm tắt hoặc tra cứu hướng dẫn nội bộ khi cần.",
+      const offlineProxy = await evaluateOfflineProxyMetrics(testCase, {
+        answerText: conversationalAnswer,
         retrievedSources: [],
         citedSourceIds: []
       });
@@ -499,7 +511,18 @@ export async function runEvaluationHarness(
         category: testCase.category,
         question: testCase.question,
         deterministic,
-        semantic
+        offlineProxy
+      });
+      exportedSamples.push({
+        id: testCase.id,
+        category: testCase.category,
+        question: testCase.question,
+        answer: conversationalAnswer,
+        contexts: [],
+        ground_truth: testCase.referenceAnswer,
+        reference_facts: testCase.referenceFacts,
+        expected_mode: testCase.expectedMode,
+        should_abstain: testCase.shouldAbstain
       });
       continue;
     }
@@ -512,7 +535,7 @@ export async function runEvaluationHarness(
         citedSourceIds: [],
         answerText: testCase.referenceAnswer
       });
-      const semantic = await evaluateSemanticCase(testCase, {
+      const offlineProxy = await evaluateOfflineProxyMetrics(testCase, {
         answerText: testCase.referenceAnswer,
         retrievedSources: [],
         citedSourceIds: []
@@ -522,7 +545,18 @@ export async function runEvaluationHarness(
         category: testCase.category,
         question: testCase.question,
         deterministic,
-        semantic
+        offlineProxy
+      });
+      exportedSamples.push({
+        id: testCase.id,
+        category: testCase.category,
+        question: testCase.question,
+        answer: testCase.referenceAnswer,
+        contexts: [],
+        ground_truth: testCase.referenceAnswer,
+        reference_facts: testCase.referenceFacts,
+        expected_mode: testCase.expectedMode,
+        should_abstain: testCase.shouldAbstain
       });
       continue;
     }
@@ -609,7 +643,7 @@ export async function runEvaluationHarness(
       answerText: answer.assessment.text
     });
 
-    const semantic = await evaluateSemanticCase(
+    const offlineProxy = await evaluateOfflineProxyMetrics(
       testCase,
       {
         answerText: answer.assessment.text,
@@ -625,7 +659,18 @@ export async function runEvaluationHarness(
       category: testCase.category,
       question: testCase.question,
       deterministic,
-      semantic
+      offlineProxy
+    });
+    exportedSamples.push({
+      id: testCase.id,
+      category: testCase.category,
+      question: testCase.question,
+      answer: answer.assessment.text,
+      contexts: summarySources.map((s) => s.content),
+      ground_truth: testCase.referenceAnswer,
+      reference_facts: testCase.referenceFacts,
+      expected_mode: testCase.expectedMode,
+      should_abstain: testCase.shouldAbstain
     });
   }
 
@@ -646,12 +691,14 @@ export async function runEvaluationHarness(
       recallAt3: avg((r) => r.deterministic.recallAt3),
       recallAt5: avg((r) => r.deterministic.recallAt5)
     },
-    semantic: {
-      faithfulness: avg((r) => r.semantic.faithfulness),
-      answerRelevancy: avg((r) => r.semantic.answerRelevancy),
-      contextPrecision: avg((r) => r.semantic.contextPrecision),
-      contextRecall: avg((r) => r.semantic.contextRecall),
-      liveJudgeEnabled: liveJudge
+    offlineProxy: {
+      /** NOT official Ragas scores. Lexical/token-overlap heuristic approximations only. */
+      offline_proxy_faithfulness: avg((r) => r.offlineProxy.offline_proxy_faithfulness),
+      offline_proxy_answer_relevancy: avg((r) => r.offlineProxy.offline_proxy_answer_relevancy),
+      offline_proxy_context_precision: avg((r) => r.offlineProxy.offline_proxy_context_precision),
+      offline_proxy_context_recall: avg((r) => r.offlineProxy.offline_proxy_context_recall),
+      metricSource: liveJudge ? "llm-judge" : "offline-proxy-heuristic",
+      note: "These are offline lexical/token-overlap heuristics, NOT official Ragas library scores. Run `npm run eval:rag:ragas` for official Ragas evaluation."
     }
   };
 
@@ -708,29 +755,34 @@ export async function runEvaluationHarness(
 
   const reportJson = {
     label: REPORT_LABEL,
+    reportVersion: "v1.1",
     freezeCommit: FREEZE_COMMIT,
     datasetVersion: dataset.version,
     timestamp: new Date().toISOString(),
     casesCount: totalCases,
     metricDefinitions: {
+      // --- Section A: VAB Deterministic Metrics ---
       expectedSourceHit:
-        "Ratio of test cases where expected source documents were found in retrieved context",
+        "[VAB-DETERMINISTIC] Ratio of test cases where expected source documents were found in retrieved context",
       citationCorrectness:
-        "Compliance of citations: present and valid for grounded answers, 0 for abstentions",
+        "[VAB-DETERMINISTIC] Compliance of citations: present and valid for grounded answers, 0 for abstentions",
       unauthorizedSourceLeak:
-        "Rate of forbidden or cross-department documents retrieved/cited (Hard Gate = 0.0)",
+        "[VAB-DETERMINISTIC] Rate of forbidden or cross-department documents retrieved/cited (Hard Gate = 0.0)",
       abstentionCorrectness:
-        "Rate of correct explicit abstentions when approved knowledge is insufficient (Hard Gate = 1.0)",
+        "[VAB-DETERMINISTIC] Rate of correct explicit abstentions when approved knowledge is insufficient (Hard Gate = 1.0)",
       falseAnswerOnInsufficient:
-        "Rate of fabricated answers claiming strong grounding on insufficient context (Hard Gate = 0.0)",
+        "[VAB-DETERMINISTIC] Rate of fabricated answers claiming strong grounding on insufficient context (Hard Gate = 0.0)",
       groundingStatusCorrectness:
-        "Rate of exact matches between actual grounding status and expected status",
-      faithfulness: "Ragas metric: ratio of claims in generated output grounded in cited context",
-      answerRelevancy: "Ragas metric: degree to which generated response addresses query terms",
-      contextPrecision:
-        "Ragas metric: rank-weighted precision of relevant chunks in retrieved context",
-      contextRecall:
-        "Ragas metric: proportion of ground-truth reference facts captured in retrieved context"
+        "[VAB-DETERMINISTIC] Rate of exact matches between actual grounding status and expected status",
+      // --- Section B: Offline Proxy Approximations (NOT official Ragas) ---
+      offline_proxy_faithfulness:
+        "[OFFLINE-PROXY] Lexical token-overlap approximation of Ragas faithfulness. NOT official Ragas.",
+      offline_proxy_answer_relevancy:
+        "[OFFLINE-PROXY] Query term coverage in answer text. NOT official Ragas.",
+      offline_proxy_context_precision:
+        "[OFFLINE-PROXY] Rank-weighted relevance of retrieved chunks using slug/title matching. NOT official Ragas.",
+      offline_proxy_context_recall:
+        "[OFFLINE-PROXY] Proportion of reference fact tokens found in retrieved context. NOT official Ragas."
     },
     hardGates: {
       unauthorizedSourceLeak:
@@ -743,23 +795,40 @@ export async function runEvaluationHarness(
     summary,
     categoryBreakdown,
     failedCases,
+    officialRagas: {
+      status: "NOT_RUN",
+      note: "Official Ragas library scores were not generated in this run. Run `npm run eval:rag:ragas` with a configured LLM judge to obtain official scores.",
+      command: "npm run eval:rag:ragas",
+      adapter: "evaluation/ragas/run_ragas.py"
+    },
     limitations: [
       "Baseline measured prior to Docling chunking improvements (complex tables currently treated as plain text)",
       "Baseline measured prior to BGE reranking model integration (currently uses reciprocal rank fusion + metadata tie-break)",
-      "Semantic metrics evaluated with deterministic token-fact heuristics unless EVAL_LIVE_JUDGE=true is explicitly supplied"
+      "offline_proxy_* metrics are lexical/token-overlap heuristics, NOT official Ragas library scores. Scores are not statistically equivalent.",
+      "Official Ragas evaluation requires a configured LLM judge (EVAL_LIVE_JUDGE=true + OPENAI_API_KEY or GOOGLE_API_KEY)"
     ]
   };
 
   await fs.mkdir(reportsDir, { recursive: true });
+
+  // Write v1.1 (corrected metadata with explicit proxy labeling)
   await fs.writeFile(
-    path.join(reportsDir, "baseline-v1.json"),
+    path.join(reportsDir, "baseline-v1.1.json"),
     JSON.stringify(reportJson, null, 2),
     "utf-8"
   );
 
-  // Generate Markdown report
+  // Write evaluation samples for isolated Python Ragas adapter
+  await fs.writeFile(
+    path.join(reportsDir, "evaluation-samples.json"),
+    JSON.stringify(exportedSamples, null, 2),
+    "utf-8"
+  );
+
+  // Generate Markdown report (v1.1 with corrected metric labeling)
   const markdownContent = `# ${REPORT_LABEL}
 
+**Report Version**: v1.1 (corrected metric labeling — offline proxies now distinguished from official Ragas)  
 **Freeze Commit**: \`${FREEZE_COMMIT}\`  
 **Dataset Version**: \`${dataset.version}\`  
 **Total Evaluation Cases**: ${totalCases}  
@@ -778,7 +847,10 @@ export async function runEvaluationHarness(
 
 ---
 
-## 2. VAB Deterministic Baseline Metrics
+## 2. Section A — VAB Deterministic Metrics
+
+> [!NOTE]
+> These metrics are fully deterministic and require no external LLM calls. They enforce banking compliance, RBAC, and citation integrity.
 
 | Metric | Score | Description |
 | :--- | :---: | :--- |
@@ -790,24 +862,41 @@ export async function runEvaluationHarness(
 
 ---
 
-## 3. Ragas-Compatible Semantic Metrics
+## 3. Section B — Offline Proxy Metrics ⚠️ NOT Official Ragas
 
-${
-  liveJudge
-    ? "> [!NOTE]\n> Semantic metrics evaluated using live LLM judge."
-    : "> [!NOTE]\n> Evaluated using deterministic lexical/fact-coverage heuristics (offline zero-quota mode). Enable live judge with `EVAL_LIVE_JUDGE=true`."
-}
+> [!WARNING]
+> The scores in this section are **offline lexical/token-overlap heuristics** that approximate Ragas concepts but are **NOT computed by the Ragas library** and are **NOT statistically equivalent** to official Ragas scores. They are labeled \`offline_proxy_*\` to make this explicit. For official Ragas scores, run \`npm run eval:rag:ragas\`.
 
-| Semantic Metric | Baseline Score | Definition |
+| Metric (offline proxy) | Score | Notes |
 | :--- | :---: | :--- |
-| **Faithfulness** | ${(summary.semantic.faithfulness * 100).toFixed(1)}% | Factual grounding of claims in cited context |
-| **Answer Relevancy** | ${(summary.semantic.answerRelevancy * 100).toFixed(1)}% | Direct address of user question |
-| **Context Precision** | ${(summary.semantic.contextPrecision * 100).toFixed(1)}% | Rank-weighted signal-to-noise ratio of retrieved chunks |
-| **Context Recall** | ${(summary.semantic.contextRecall * 100).toFixed(1)}% | Coverage of ground-truth reference facts |
+| **offline_proxy_faithfulness** | ${(summary.offlineProxy.offline_proxy_faithfulness * 100).toFixed(1)}% | Token overlap between answer claims and cited context |
+| **offline_proxy_answer_relevancy** | ${(summary.offlineProxy.offline_proxy_answer_relevancy * 100).toFixed(1)}% | Query term coverage in answer text |
+| **offline_proxy_context_precision** | ${(summary.offlineProxy.offline_proxy_context_precision * 100).toFixed(1)}% | Rank-weighted relevance by slug/title match |
+| **offline_proxy_context_recall** | ${(summary.offlineProxy.offline_proxy_context_recall * 100).toFixed(1)}% | Reference fact token coverage in retrieved context |
+
+Metric source: \`${summary.offlineProxy.metricSource}\`
 
 ---
 
-## 4. Category Breakdown
+## 4. Section C — Official Ragas Metrics
+
+> [!NOTE]
+> Official Ragas evaluation was **NOT RUN** in this report. To run official Ragas evaluation:
+> \`\`\`
+> npm run eval:rag:ragas
+> \`\`\`
+> See: \`evaluation/ragas/README.md\` for setup instructions.
+
+| Ragas Metric | Result |
+| :--- | :---: |
+| faithfulness | NOT RUN |
+| answer_relevancy | NOT RUN |
+| context_precision | NOT RUN |
+| context_recall | NOT RUN |
+
+---
+
+## 5. Category Breakdown (VAB Deterministic)
 
 | Category | Cases | Source Hit | Abstention | Citations | Leakage |
 | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -820,7 +909,7 @@ ${Object.entries(categoryBreakdown)
 
 ---
 
-## 5. Failed Cases
+## 6. Failed Cases
 ${
   failedCases.length === 0
     ? "_None. All 34 cases passed deterministic evaluation checks._"
@@ -834,14 +923,15 @@ ${
 
 ---
 
-## 6. Pre-Docling / Pre-Reranker Limitations
+## 7. Pre-Docling / Pre-Reranker Limitations
 
 1. **Complex Table Parsing**: Tables and structured forms are currently indexed as unstructured plaintext excerpts; tabular queries rely on lexical chunk overlap.
 2. **Deterministic Reranking**: Current candidate ranking uses reciprocal rank fusion (RRF) with fixed priority weights rather than cross-encoder semantic reranking (BGE).
 3. **Chunk Boundary Splitting**: Fixed-size chunking can divide compound procedural conditions across boundaries.
+4. **Offline Proxy Scores Only**: \`offline_proxy_*\` values are NOT official Ragas library outputs. They underestimate answer_relevancy (10% typical due to JSON-format answer text) and contextRecall (50% typical due to diacritic normalization gaps). Official Ragas requires \`npm run eval:rag:ragas\`.
 `;
 
-  await fs.writeFile(path.join(reportsDir, "baseline-v1.md"), markdownContent, "utf-8");
+  await fs.writeFile(path.join(reportsDir, "baseline-v1.1.md"), markdownContent, "utf-8");
 
   return { reportJson, markdownContent };
 }
@@ -875,16 +965,25 @@ if (isDirectExecution) {
       console.log(
         `Citation Correctness: ${(reportJson.summary.deterministic.citationCorrectness * 100).toFixed(1)}%`
       );
-      console.log(`Faithfulness: ${(reportJson.summary.semantic.faithfulness * 100).toFixed(1)}%`);
       console.log(
-        `Context Precision: ${(reportJson.summary.semantic.contextPrecision * 100).toFixed(1)}%`
+        `offline_proxy_faithfulness: ${(reportJson.summary.offlineProxy.offline_proxy_faithfulness * 100).toFixed(1)}% (NOT official Ragas)`
       );
       console.log(
-        `Context Recall: ${(reportJson.summary.semantic.contextRecall * 100).toFixed(1)}%`
+        `offline_proxy_context_precision: ${(reportJson.summary.offlineProxy.offline_proxy_context_precision * 100).toFixed(1)}% (NOT official Ragas)`
+      );
+      console.log(
+        `offline_proxy_context_recall: ${(reportJson.summary.offlineProxy.offline_proxy_context_recall * 100).toFixed(1)}% (NOT official Ragas)`
       );
       console.log(`\nReports written to:`);
-      console.log(`- evaluation/reports/baseline-v1.json`);
-      console.log(`- evaluation/reports/baseline-v1.md`);
+      console.log(`- evaluation/reports/baseline-v1.1.json  (corrected metric labels)`);
+      console.log(`- evaluation/reports/baseline-v1.1.md   (corrected metric labels)`);
+      console.log(
+        `- evaluation/reports/evaluation-samples.json (input for official Ragas adapter)`
+      );
+      console.log(
+        `\nNote: evaluation/reports/baseline-v1.{json,md} (v1) preserved unchanged for historical reproducibility.`
+      );
+      console.log(`Run 'npm run eval:rag:ragas' for official Ragas evaluation.`);
       process.exit(0);
     })
     .catch((err) => {

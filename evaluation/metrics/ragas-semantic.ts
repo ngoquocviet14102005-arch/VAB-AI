@@ -1,21 +1,38 @@
 import type { GoldenCase } from "../dataset/schema";
 import type { RetrievedSourceSummary } from "./vab-deterministic";
 
-export interface SemanticCaseResult {
-  faithfulness: number;
-  answerRelevancy: number;
-  contextPrecision: number;
-  contextRecall: number;
+/**
+ * IMPORTANT: These metrics are OFFLINE PROXY approximations that use lexical/token-overlap
+ * heuristics. They share conceptual definitions with the official Ragas library but are NOT
+ * computed by Ragas and are NOT statistically equivalent to official Ragas scores.
+ *
+ * Field names are strictly prefixed `offline_proxy_` to make this distinction explicit.
+ *
+ * For official Ragas evaluation, run: npm run eval:rag:ragas
+ * See: evaluation/ragas/README.md
+ */
+export interface OfflineProxyResult {
+  /** Offline proxy for faithfulness: token overlap between answer claims and cited context. NOT official Ragas. */
+  offline_proxy_faithfulness: number;
+  /** Offline proxy for answer relevancy: query term coverage in generated answer. NOT official Ragas. */
+  offline_proxy_answer_relevancy: number;
+  /** Offline proxy for context precision: rank-weighted relevance of retrieved chunks. NOT official Ragas. */
+  offline_proxy_context_precision: number;
+  /** Offline proxy for context recall: reference fact token coverage in retrieved context. NOT official Ragas. */
+  offline_proxy_context_recall: number;
+  /** Always false when run by the offline harness. True only when an LLM judge was explicitly invoked. */
   judgeUsed: boolean;
-  notes?: string;
+  /** Source label: "offline-proxy-heuristic" | "llm-judge" | "offline-proxy-fallback" */
+  metricSource: "offline-proxy-heuristic" | "llm-judge" | "offline-proxy-fallback";
 }
 
 /**
- * Computes Ragas-compatible semantic metrics.
- * By default, uses deterministic lexical/token coverage and citation validation heuristics.
- * If liveJudge is provided, performs semantic grading with the LLM judge.
+ * Computes offline proxy approximations of Ragas-style semantic metrics.
+ * These are deterministic, quota-free lexical heuristics — NOT the Ragas library.
+ *
+ * For official Ragas scores, use the Python adapter at evaluation/ragas/run_ragas.py
  */
-export async function evaluateSemanticCase(
+export async function evaluateOfflineProxyMetrics(
   testCase: GoldenCase,
   actual: {
     answerText: string;
@@ -27,10 +44,10 @@ export async function evaluateSemanticCase(
     liveJudge?: boolean;
     judgeLlm?: (prompt: string) => Promise<string>;
   } = {}
-): Promise<SemanticCaseResult> {
+): Promise<OfflineProxyResult> {
   const isNonRag = testCase.expectedMode !== "INTERNAL_KNOWLEDGE" || testCase.shouldAbstain;
 
-  // 1. Context Recall: Proportion of reference facts present in retrieved context
+  // 1. Context Recall proxy: proportion of reference fact tokens found in retrieved context
   let contextRecall = 1.0;
   if (testCase.referenceFacts.length > 0 && !isNonRag) {
     const combinedContext = actual.retrievedSources.map((s) => s.content.toLowerCase()).join(" ");
@@ -50,7 +67,7 @@ export async function evaluateSemanticCase(
       testCase.referenceFacts.length > 0 ? factsFound / testCase.referenceFacts.length : 1.0;
   }
 
-  // 2. Context Precision: Rank-weighted relevance of retrieved chunks
+  // 2. Context Precision proxy: rank-weighted relevance of retrieved chunks
   let contextPrecision = 1.0;
   if (actual.retrievedSources.length > 0 && !isNonRag && testCase.expectedSources.length > 0) {
     let relevantCount = 0;
@@ -72,10 +89,10 @@ export async function evaluateSemanticCase(
     contextPrecision = relevantCount > 0 ? precisionSum / relevantCount : 0.0;
   }
 
-  // 3. Faithfulness: Are claims in the response grounded in the cited/retrieved context?
+  // 3. Faithfulness proxy: claim-to-context token overlap
   let faithfulness = 1.0;
   if (isNonRag) {
-    faithfulness = 1.0; // Non-RAG / abstention responses do not make ungrounded policy claims
+    faithfulness = 1.0; // abstentions/non-RAG do not make ungrounded policy claims
   } else if (actual.claims && actual.claims.length > 0) {
     let supportedClaims = 0;
     const sourcesById = new Map(
@@ -102,7 +119,7 @@ export async function evaluateSemanticCase(
     faithfulness = 0.0;
   }
 
-  // 4. Answer Relevancy: Does the answer address the question?
+  // 4. Answer Relevancy proxy: query term overlap in answer
   let answerRelevancy = 1.0;
   if (actual.answerText.trim().length > 0) {
     const questionTerms = testCase.question
@@ -118,10 +135,10 @@ export async function evaluateSemanticCase(
     answerRelevancy = 0.0;
   }
 
-  // Optional Live Judge via EVAL_LIVE_JUDGE
   let judgeUsed = false;
-  let notes = "deterministic-heuristic";
+  let metricSource: OfflineProxyResult["metricSource"] = "offline-proxy-heuristic";
 
+  // Optional live LLM judge (replaces proxy scores only for faithfulness + relevancy)
   if (options.liveJudge && options.judgeLlm && !isNonRag) {
     try {
       const prompt = `You are a RAG evaluation judge. Grade the following response against the retrieved context on Faithfulness (0.0 to 1.0) and Answer Relevancy (0.0 to 1.0).
@@ -137,20 +154,20 @@ Return exactly a JSON object in this format: {"faithfulness": 0.95, "relevancy":
         faithfulness = Math.max(0, Math.min(1, parsed.faithfulness));
         answerRelevancy = Math.max(0, Math.min(1, parsed.relevancy));
         judgeUsed = true;
-        notes = "llm-judge";
+        metricSource = "llm-judge";
       }
     } catch {
-      // Degrades safely to deterministic heuristics
-      notes = "deterministic-fallback";
+      // Degrades safely to heuristic proxy
+      metricSource = "offline-proxy-fallback";
     }
   }
 
   return {
-    faithfulness: Math.round(faithfulness * 100) / 100,
-    answerRelevancy: Math.round(answerRelevancy * 100) / 100,
-    contextPrecision: Math.round(contextPrecision * 100) / 100,
-    contextRecall: Math.round(contextRecall * 100) / 100,
+    offline_proxy_faithfulness: Math.round(faithfulness * 100) / 100,
+    offline_proxy_answer_relevancy: Math.round(answerRelevancy * 100) / 100,
+    offline_proxy_context_precision: Math.round(contextPrecision * 100) / 100,
+    offline_proxy_context_recall: Math.round(contextRecall * 100) / 100,
     judgeUsed,
-    notes
+    metricSource
   };
 }

@@ -26,6 +26,7 @@
     "test:live-ai": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import ./scripts/node-os-userinfo-shim.mjs --import ./scripts/server-boundary.mjs --import tsx scripts/live-ai-smoke.ts",
     "eval:rag": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import ./scripts/node-os-userinfo-shim.mjs --import ./scripts/server-boundary.mjs --import tsx evaluation/runner.ts",
     "eval:rag:test": "node ./node_modules/vitest/vitest.mjs run src/modules/rag/evaluation/rag-evaluation.test.ts evaluation/evaluation.test.ts",
+    "eval:rag:ragas": "python evaluation/ragas/run_ragas.py",
     "test:phase3": "node --env-file-if-exists=.env --env-file-if-exists=.env.local ./node_modules/vitest/vitest.mjs run src/modules/rag src/modules/ai src/modules/conversations --testTimeout=60000 --hookTimeout=60000",
     "test:phase4": "node --env-file-if-exists=.env --env-file-if-exists=.env.local ./node_modules/vitest/vitest.mjs run src/modules/cases src/modules/knowledge --testTimeout=60000 --hookTimeout=60000",
     "db:generate": "node --import ./scripts/node-os-userinfo-shim.mjs ./node_modules/drizzle-kit/bin.cjs generate",

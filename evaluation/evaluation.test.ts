@@ -2,10 +2,14 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { goldenDatasetSchema, type GoldenCase, type GoldenDataset } from "./dataset/schema";
 import { evaluateDeterministicCase } from "./metrics/vab-deterministic";
-import { evaluateSemanticCase } from "./metrics/ragas-semantic";
+import { evaluateOfflineProxyMetrics } from "./metrics/ragas-semantic";
 import { compareReports } from "./compare";
+
+const execFileAsync = promisify(execFile);
 
 describe("Evaluation Harness Unit Tests", () => {
   describe("Golden Dataset Schema Validation", () => {
@@ -194,31 +198,31 @@ describe("Evaluation Harness Unit Tests", () => {
     });
   });
 
-  describe("Ragas Semantic Metric Calculation (Offline Heuristics)", () => {
-    it("computes semantic metrics deterministically without external LLM calls", async () => {
-      const testCase: GoldenCase = {
-        id: "SEM-01",
-        category: "direct_knowledge",
-        question: "Quy trình xác minh",
-        user: {
-          id: "u1",
-          email: "u1@demo.local",
-          name: "User",
-          role: "EMPLOYEE",
-          department: "OPERATIONS",
-          departmentId: "d1"
-        },
-        expectedMode: "INTERNAL_KNOWLEDGE",
-        referenceAnswer: "Xác minh căn cước công dân và đối chiếu thông tin khách hàng.",
-        referenceFacts: ["Xác minh căn cước công dân", "Đối chiếu thông tin khách hàng"],
-        expectedSources: ["demo-sop-identity"],
-        forbiddenSources: [],
-        expectedGrounding: "STRONG",
-        shouldAbstain: false,
-        notes: ""
-      };
+  describe("Offline Proxy Metrics & Labeling", () => {
+    const testCase: GoldenCase = {
+      id: "PROXY-01",
+      category: "direct_knowledge",
+      question: "Quy trình xác minh",
+      user: {
+        id: "u1",
+        email: "u1@demo.local",
+        name: "User",
+        role: "EMPLOYEE",
+        department: "OPERATIONS",
+        departmentId: "d1"
+      },
+      expectedMode: "INTERNAL_KNOWLEDGE",
+      referenceAnswer: "Xác minh căn cước công dân và đối chiếu thông tin khách hàng.",
+      referenceFacts: ["Xác minh căn cước công dân", "Đối chiếu thông tin khách hàng"],
+      expectedSources: ["demo-sop-identity"],
+      forbiddenSources: [],
+      expectedGrounding: "STRONG",
+      shouldAbstain: false,
+      notes: ""
+    };
 
-      const semantic = await evaluateSemanticCase(
+    it("computes offline proxy metrics with explicit offline_proxy_* keys and no live judge", async () => {
+      const proxy = await evaluateOfflineProxyMetrics(
         testCase,
         {
           answerText: "Xác minh căn cước công dân và đối chiếu thông tin khách hàng đầy đủ.",
@@ -240,22 +244,143 @@ describe("Evaluation Harness Unit Tests", () => {
         }
       );
 
-      expect(semantic.faithfulness).toBeGreaterThanOrEqual(0.7);
-      expect(semantic.contextPrecision).toBeGreaterThanOrEqual(0.7);
-      expect(semantic.contextRecall).toBeGreaterThanOrEqual(0.5);
-      expect(semantic.judgeUsed).toBe(false);
+      // Verify exact naming convention: offline_proxy_*
+      expect(proxy.offline_proxy_faithfulness).toBeGreaterThanOrEqual(0.7);
+      expect(proxy.offline_proxy_context_precision).toBeGreaterThanOrEqual(0.7);
+      expect(proxy.offline_proxy_context_recall).toBeGreaterThanOrEqual(0.5);
+      expect(proxy.offline_proxy_answer_relevancy).toBeDefined();
+
+      // Verify safety metadata: live judge is NOT used by default
+      expect(proxy.judgeUsed).toBe(false);
+      expect(proxy.metricSource).toBe("offline-proxy-heuristic");
     });
   });
 
-  describe("Comparison Utility", () => {
-    it("compares baseline report against itself with 0% delta and passing status", async () => {
-      const baselineFile = path.resolve(process.cwd(), "evaluation/reports/baseline-v1.json");
+  describe("Report Schema & Metric Separation", () => {
+    it("confirms baseline-v1 is preserved and baseline-v1.1 has separated metric sections", async () => {
+      const v1Path = path.resolve(process.cwd(), "evaluation/reports/baseline-v1.json");
+      const v11Path = path.resolve(process.cwd(), "evaluation/reports/baseline-v1.1.json");
+
+      const v1Raw = await fs.readFile(v1Path, "utf-8");
+      const v11Raw = await fs.readFile(v11Path, "utf-8");
+
+      const v1 = JSON.parse(v1Raw);
+      const v11 = JSON.parse(v11Raw);
+
+      // baseline-v1 remains historically intact
+      expect(v1.casesCount).toBe(34);
+      expect(v1.summary.deterministic).toBeDefined();
+
+      // baseline-v1.1 contains explicit reportVersion and separated sections
+      expect(v11.reportVersion).toBe("v1.1");
+      expect(v11.summary.offlineProxy).toBeDefined();
+      expect(v11.summary.offlineProxy.offline_proxy_faithfulness).toBeDefined();
+      expect(v11.summary.offlineProxy.note).toContain("NOT official Ragas library scores");
+
+      // metricDefinitions clearly marks metric families
+      expect(v11.metricDefinitions.expectedSourceHit).toContain("[VAB-DETERMINISTIC]");
+      expect(v11.metricDefinitions.offline_proxy_faithfulness).toContain("[OFFLINE-PROXY]");
+
+      // officialRagas is explicitly NOT_RUN in offline baseline
+      expect(v11.officialRagas).toBeDefined();
+      expect(v11.officialRagas.status).toBe("NOT_RUN");
+    });
+  });
+
+  describe("Official Ragas Safety & Opt-In Guard", () => {
+    it("exits safely with code 0 and reports disabled when EVAL_LIVE_JUDGE is not set", async () => {
+      const adapterScript = path.resolve(process.cwd(), "evaluation/ragas/run_ragas.py");
+      const { stdout } = await execFileAsync("python", [adapterScript], {
+        env: { ...process.env, EVAL_LIVE_JUDGE: "false" }
+      });
+
+      expect(stdout).toContain("Live evaluation is DISABLED by default");
+      expect(stdout).toContain("Zero API quota was consumed");
+      expect(stdout).toContain("Exiting safely with code 0");
+    });
+
+    it("exits safely with code 0 and setup instructions when EVAL_LIVE_JUDGE=true but ragas not installed", async () => {
+      const adapterScript = path.resolve(process.cwd(), "evaluation/ragas/run_ragas.py");
+      const { stdout } = await execFileAsync("python", [adapterScript], {
+        env: { ...process.env, EVAL_LIVE_JUDGE: "true" }
+      });
+
+      // Ragas is not installed in the standard global python environment
+      expect(stdout).toContain("EVAL_LIVE_JUDGE=true detected");
+      expect(stdout).toMatch(/package is not installed|Exiting safely with code 0/);
+    });
+  });
+
+  describe("Comparison Utility & Cross-Family Protection", () => {
+    it("compares baseline report against itself cleanly with like-for-like offline proxy scores", async () => {
+      const baselineFile = path.resolve(process.cwd(), "evaluation/reports/baseline-v1.1.json");
       const result = await compareReports(baselineFile, baselineFile);
 
       expect(result.hardGatesPassed).toBe(true);
       expect(result.gateViolations.length).toBe(0);
+      expect(result.baselineFamily).toBe("offline-proxy");
+      expect(result.candidateFamily).toBe("offline-proxy");
+      expect(result.crossFamilyWarning).toBe(false);
       expect(result.markdown).toContain("✅ PASSED");
-      expect(result.markdown).toContain("Candidate PASSED all hard regression gates");
+      expect(result.markdown).toContain("offline_proxy_faithfulness");
+    });
+
+    it("flags cross-family warning when comparing offline-proxy against an official-ragas report", async () => {
+      const baselineFile = path.resolve(process.cwd(), "evaluation/reports/baseline-v1.1.json");
+
+      // Create a temporary mock official-ragas candidate report
+      const mockCandidatePath = path.resolve(
+        process.cwd(),
+        "evaluation/reports/mock-candidate-official-ragas.json"
+      );
+      const mockCandidateReport = {
+        label: "Candidate with Official Ragas",
+        timestamp: new Date().toISOString(),
+        casesCount: 34,
+        hardGates: {
+          unauthorizedSourceLeak: "PASSED",
+          falseAnswerOnInsufficient: "PASSED",
+          abstentionCorrectness: "PASSED"
+        },
+        summary: {
+          totalCases: 34,
+          deterministic: {
+            expectedSourceHit: 1.0,
+            citationCorrectness: 1.0,
+            unauthorizedSourceLeak: 0.0,
+            abstentionCorrectness: 1.0,
+            falseAnswerOnInsufficient: 0.0,
+            groundingStatusCorrectness: 1.0,
+            recallAt3: 1.0,
+            recallAt5: 1.0
+          }
+        },
+        officialRagas: {
+          status: "RUN",
+          faithfulness: 0.88,
+          answer_relevancy: 0.85,
+          context_precision: 0.95,
+          context_recall: 0.82
+        }
+      };
+
+      await fs.writeFile(mockCandidatePath, JSON.stringify(mockCandidateReport, null, 2), "utf-8");
+
+      try {
+        const result = await compareReports(baselineFile, mockCandidatePath);
+        expect(result.crossFamilyWarning).toBe(true);
+        expect(result.markdown).toContain("Cross-Family Metric Comparison Rejected");
+        expect(result.markdown).toContain(
+          "Cannot compare `offline_proxy_*` scores against official Ragas scores"
+        );
+
+        // When strict: true, an error is thrown
+        await expect(
+          compareReports(baselineFile, mockCandidatePath, { strict: true })
+        ).rejects.toThrow("CROSS_FAMILY_COMPARISON_REJECTED");
+      } finally {
+        await fs.unlink(mockCandidatePath).catch(() => {});
+      }
     });
   });
 });
