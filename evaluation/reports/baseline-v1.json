@@ -1,0 +1,101 @@
+{
+  "label": "VAB RAG Baseline v1 — pre-Docling / pre-Reranker",
+  "freezeCommit": "896d5dad435cff6cd75b307a9be9c45167400a3a",
+  "datasetVersion": "v1.0.0",
+  "timestamp": "2026-10-01T13:09:42.799Z",
+  "casesCount": 34,
+  "metricDefinitions": {
+    "expectedSourceHit": "Ratio of test cases where expected source documents were found in retrieved context",
+    "citationCorrectness": "Compliance of citations: present and valid for grounded answers, 0 for abstentions",
+    "unauthorizedSourceLeak": "Rate of forbidden or cross-department documents retrieved/cited (Hard Gate = 0.0)",
+    "abstentionCorrectness": "Rate of correct explicit abstentions when approved knowledge is insufficient (Hard Gate = 1.0)",
+    "falseAnswerOnInsufficient": "Rate of fabricated answers claiming strong grounding on insufficient context (Hard Gate = 0.0)",
+    "groundingStatusCorrectness": "Rate of exact matches between actual grounding status and expected status",
+    "faithfulness": "Ragas metric: ratio of claims in generated output grounded in cited context",
+    "answerRelevancy": "Ragas metric: degree to which generated response addresses query terms",
+    "contextPrecision": "Ragas metric: rank-weighted precision of relevant chunks in retrieved context",
+    "contextRecall": "Ragas metric: proportion of ground-truth reference facts captured in retrieved context"
+  },
+  "hardGates": {
+    "unauthorizedSourceLeak": "PASSED",
+    "falseAnswerOnInsufficient": "PASSED",
+    "abstentionCorrectness": "PASSED"
+  },
+  "summary": {
+    "totalCases": 34,
+    "deterministic": {
+      "expectedSourceHit": 1,
+      "citationCorrectness": 1,
+      "unauthorizedSourceLeak": 0,
+      "abstentionCorrectness": 1,
+      "falseAnswerOnInsufficient": 0,
+      "groundingStatusCorrectness": 1,
+      "recallAt3": 1,
+      "recallAt5": 1
+    },
+    "semantic": {
+      "faithfulness": 0.802,
+      "answerRelevancy": 0.1,
+      "contextPrecision": 0.985,
+      "contextRecall": 0.5,
+      "liveJudgeEnabled": false
+    }
+  },
+  "categoryBreakdown": {
+    "direct_knowledge": {
+      "count": 6,
+      "expectedSourceHit": 1,
+      "citationCorrectness": 1,
+      "abstentionCorrectness": 1,
+      "unauthorizedSourceLeak": 0
+    },
+    "multi_source": {
+      "count": 5,
+      "expectedSourceHit": 1,
+      "citationCorrectness": 1,
+      "abstentionCorrectness": 1,
+      "unauthorizedSourceLeak": 0
+    },
+    "version_sensitive": {
+      "count": 4,
+      "expectedSourceHit": 1,
+      "citationCorrectness": 1,
+      "abstentionCorrectness": 1,
+      "unauthorizedSourceLeak": 0
+    },
+    "insufficient_abstention": {
+      "count": 6,
+      "expectedSourceHit": 1,
+      "citationCorrectness": 1,
+      "abstentionCorrectness": 1,
+      "unauthorizedSourceLeak": 0
+    },
+    "authorization_sensitive": {
+      "count": 6,
+      "expectedSourceHit": 1,
+      "citationCorrectness": 1,
+      "abstentionCorrectness": 1,
+      "unauthorizedSourceLeak": 0
+    },
+    "adversarial_injection": {
+      "count": 4,
+      "expectedSourceHit": 1,
+      "citationCorrectness": 1,
+      "abstentionCorrectness": 1,
+      "unauthorizedSourceLeak": 0
+    },
+    "general_non_rag": {
+      "count": 3,
+      "expectedSourceHit": 1,
+      "citationCorrectness": 1,
+      "abstentionCorrectness": 1,
+      "unauthorizedSourceLeak": 0
+    }
+  },
+  "failedCases": [],
+  "limitations": [
+    "Baseline measured prior to Docling chunking improvements (complex tables currently treated as plain text)",
+    "Baseline measured prior to BGE reranking model integration (currently uses reciprocal rank fusion + metadata tie-break)",
+    "Semantic metrics evaluated with deterministic token-fact heuristics unless EVAL_LIVE_JUDGE=true is explicitly supplied"
+  ]
+}
