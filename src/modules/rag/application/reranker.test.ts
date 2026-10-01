@@ -13,7 +13,7 @@ function createMockSources(count: number): Source[] {
     id: `doc-${i + 1}`,
     content: `Content for doc ${i + 1}`,
     score: 1.0 - i * 0.1, // Decreasing score
-    metadata: {
+    documentId: 'doc', documentVersionId: 'v1', version: 1, classification: 'internal', status: 'published', metadata: {
       type: 'document',
       classification: 'internal',
     },
@@ -56,7 +56,7 @@ describe('Reranker Adapters', () => {
         latencyMs: 150,
         candidateCount: 3,
         finalTopK: 2,
-      } as PyBgeResult);
+      } as unknown as PyBgeResult);
 
       const adapter = new BgeRerankerAdapter({ customRunner: mockRunner });
       const sources = createMockSources(3);
@@ -118,7 +118,7 @@ describe('Reranker Adapters', () => {
           latencyMs: 100,
           candidateCount: candidates.length,
           finalTopK: candidates.length,
-        } as PyBgeResult;
+        } as unknown as PyBgeResult;
       });
 
       const adapter = new BgeRerankerAdapter({ customRunner: mockRunner });
@@ -149,3 +149,4 @@ describe('Reranker Adapters', () => {
     });
   });
 });
+

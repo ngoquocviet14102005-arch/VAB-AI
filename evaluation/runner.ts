@@ -1,3 +1,4 @@
+import { getRerankerAdapter } from '../src/modules/rag/infrastructure/bge-reranker';
 import fs from "node:fs/promises";
 import path from "node:path";
 import { goldenDatasetSchema, type GoldenDataset } from "./dataset/schema";
@@ -1132,3 +1133,4 @@ if (isDirectExecution) {
       process.exit(1);
     });
 }
+

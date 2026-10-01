@@ -11,7 +11,7 @@ function mockSourceFromCandidate(candidate: any): Source {
     id: candidate.id,
     content: candidate.content,
     score: 0.5, // Dummy score
-    metadata: {
+    documentId: 'doc', documentVersionId: 'v1', version: 1, classification: 'internal', status: 'published', metadata: {
       type: candidate.documentType,
       classification: 'internal',
     },
@@ -173,3 +173,4 @@ async function runBenchmark() {
 }
 
 runBenchmark().catch(console.error);
+

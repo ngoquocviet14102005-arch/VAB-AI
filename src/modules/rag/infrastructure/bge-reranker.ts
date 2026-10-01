@@ -184,7 +184,7 @@ export class BgeRerankerAdapter implements RerankerAdapter {
           {
             input,
             timeout: timeoutMs,
-            maxBuffer: 4 * 1024 * 1024 // 4MB
+            maxBuffer: 4 * 1024 * 1024, input: input as any
           }
         );
         pyResult = JSON.parse(stdout.trim()) as PyBgeResult;
@@ -272,3 +272,4 @@ export async function isBgeAvailable(
     };
   }
 }
+
