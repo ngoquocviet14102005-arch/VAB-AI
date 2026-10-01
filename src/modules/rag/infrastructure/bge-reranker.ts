@@ -11,17 +11,121 @@
  *
  * Pipeline: query → SQL retrieval (RBAC) → authorized Source[] → BGERerankerAdapter → top-K
  */
-import { execFile } from "node:child_process";
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { promisify } from "node:util";
 import type { Source } from "../application/answer";
 import { DeterministicReranker } from "../application/retrieval";
 
-const execFileAsync = promisify(execFile);
+class PythonProcessError extends Error {
+  stdout?: string;
+  code?: number | null;
 
-const RERANKER_TIMEOUT_MS = 30_000;
+  constructor(message: string, code?: number | null, stdout?: string) {
+    super(message);
+    this.name = "PythonProcessError";
+    this.code = code;
+    this.stdout = stdout;
+  }
+}
+
+/** Invokes a Python script with args, writing stdinData to its stdin, returning stdout. */
+function runPythonScript(
+  pythonExecutable: string,
+  args: string[],
+  stdinData?: string,
+  timeoutMs = RERANKER_TIMEOUT_MS
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(pythonExecutable, args, {
+      stdio: ["pipe", "pipe", "pipe"],
+      windowsHide: true,
+      env: {
+        ...process.env,
+        PYTHONIOENCODING: "utf-8",
+        PYTHONUTF8: "1"
+      }
+    });
+    const chunks: Buffer[] = [];
+    const errChunks: Buffer[] = [];
+    let totalStdoutLen = 0;
+    let totalStderrLen = 0;
+    const MAX_BUFFER = 10 * 1024 * 1024; // 10MB safety cap
+
+    child.stdout.on("data", (chunk: Buffer) => {
+      totalStdoutLen += chunk.length;
+      if (totalStdoutLen <= MAX_BUFFER) {
+        chunks.push(chunk);
+      }
+    });
+
+    child.stderr.on("data", (chunk: Buffer) => {
+      totalStderrLen += chunk.length;
+      if (totalStderrLen <= MAX_BUFFER) {
+        errChunks.push(chunk);
+      }
+    });
+
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      try {
+        child.kill("SIGTERM");
+      } catch {
+        // ignore
+      }
+      const fallbackTimer = setTimeout(() => {
+        try {
+          if (!child.killed) {
+            child.kill("SIGKILL");
+          }
+        } catch {
+          // ignore
+        }
+      }, 1000);
+      fallbackTimer.unref();
+
+      reject(new Error(`ETIMEDOUT: BGE reranker process exceeded timeout of ${timeoutMs}ms`));
+    }, timeoutMs);
+
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (timedOut) return;
+      const stdoutStr = Buffer.concat(chunks).toString("utf-8");
+      if (code === 0) {
+        resolve(stdoutStr);
+      } else {
+        const errText = Buffer.concat(errChunks).toString("utf-8");
+        const err = new PythonProcessError(
+          `BGE process exited with code ${code}: ${errText.slice(0, 200)}`,
+          code,
+          stdoutStr
+        );
+        reject(err);
+      }
+    });
+
+    child.on("error", (err) => {
+      clearTimeout(timer);
+      if (timedOut) return;
+      reject(err);
+    });
+
+    if (stdinData !== undefined) {
+      child.stdin.on("error", () => {
+        // Ignore EPIPE if child exited early
+      });
+      child.stdin.write(stdinData, "utf-8", () => {
+        child.stdin.end();
+      });
+    } else {
+      child.stdin.end();
+    }
+  });
+}
+
+const RERANKER_TIMEOUT_MS = 60_000;
 
 export interface RerankerResult {
   id: string;
@@ -115,7 +219,13 @@ export interface PyBgeResult {
   modelName: string;
   libraryVersion?: string;
   fallbackUsed: boolean;
-  results: Array<{ id: string; originalRank: number; originalScore: number; rerankerScore: number; finalRank: number }>;
+  results: Array<{
+    id: string;
+    originalRank: number;
+    originalScore: number;
+    rerankerScore: number;
+    finalRank: number;
+  }>;
   latencyMs: number;
   candidateCount: number;
   finalTopK: number;
@@ -130,7 +240,7 @@ export interface BgeRerankerAdapterOptions {
   timeoutMs?: number;
   customRunner?: (
     query: string,
-    candidates: Array<{id: string; content: string; originalRank: number; originalScore: number}>,
+    candidates: Array<{ id: string; content: string; originalRank: number; originalScore: number }>,
     topK: number
   ) => Promise<PyBgeResult>;
 }
@@ -142,7 +252,7 @@ export class BgeRerankerAdapter implements RerankerAdapter {
   private readonly timeoutMs: number;
   private readonly customRunner?: (
     query: string,
-    candidates: Array<{id: string; content: string; originalRank: number; originalScore: number}>,
+    candidates: Array<{ id: string; content: string; originalRank: number; originalScore: number }>,
     topK: number
   ) => Promise<PyBgeResult>;
 
@@ -161,6 +271,19 @@ export class BgeRerankerAdapter implements RerankerAdapter {
     const topK = options.topK ?? authorizedSources.length;
     const timeoutMs = options.timeoutMs ?? this.timeoutMs;
 
+    if (authorizedSources.length === 0) {
+      return {
+        rerankerEngine: "bge-reranker-v2-m3",
+        modelName: "BAAI/bge-reranker-v2-m3",
+        fallbackUsed: false,
+        results: [],
+        latencyMs: 0,
+        candidateCount: 0,
+        finalTopK: 0,
+        rankedSources: []
+      };
+    }
+
     // SECURITY: authorizedSources MUST already be filtered by SQL authorization.
     // We assert non-empty content and id for each source, but do NOT re-check RBAC here.
     // RBAC is enforced at the SQL layer in scopedChunks() before retrieve() returns.
@@ -173,19 +296,16 @@ export class BgeRerankerAdapter implements RerankerAdapter {
 
     try {
       let pyResult: PyBgeResult;
-      
+
       if (this.customRunner) {
         pyResult = await this.customRunner(query, candidates, topK);
       } else {
         const input = JSON.stringify({ query, candidates, topK });
-        const { stdout } = await execFileAsync(
+        const stdout = await runPythonScript(
           this.pythonExecutable,
           [this.scriptPath],
-          {
-            input,
-            timeout: timeoutMs,
-            maxBuffer: 4 * 1024 * 1024, input: input as any
-          }
+          input,
+          timeoutMs
         );
         pyResult = JSON.parse(stdout.trim()) as PyBgeResult;
       }
@@ -220,7 +340,7 @@ export class BgeRerankerAdapter implements RerankerAdapter {
 
       const fallbackResults: RerankerResult[] = sliced.map((source, finalRank) => ({
         id: source.id,
-        originalRank: authorizedSources.findIndex((s) => s.id === source.id),
+        originalRank: authorizedSources.findIndex((s) => s.id === source.id) + 1,
         originalScore: source.score,
         rerankerScore: source.score,
         finalRank: finalRank + 1
@@ -230,8 +350,7 @@ export class BgeRerankerAdapter implements RerankerAdapter {
         rerankerEngine: "legacy",
         modelName: "deterministic-rrf-fallback",
         fallbackUsed: true,
-        fallbackReason:
-          err instanceof Error ? err.message : String(err),
+        fallbackReason: err instanceof Error ? err.message : String(err),
         results: fallbackResults,
         latencyMs: 0,
         candidateCount: authorizedSources.length,
@@ -256,20 +375,27 @@ export async function isBgeAvailable(
 ): Promise<{ available: boolean; version?: string; reason?: string }> {
   const python = pythonExecutable ?? resolveDefaultPython();
   try {
-    const { stdout } = await execFileAsync(python, [RERANKER_SCRIPT, "--check"], {
-      timeout: 15_000
-    });
+    const stdout = await runPythonScript(python, [RERANKER_SCRIPT, "--check"], undefined, 15_000);
     const result = JSON.parse(stdout.trim()) as {
       available: boolean;
       version?: string;
       reason?: string;
     };
     return result;
-  } catch (err) {
+  } catch (err: unknown) {
+    if (err instanceof PythonProcessError && err.stdout) {
+      try {
+        const parsed = JSON.parse(err.stdout.trim());
+        if (typeof parsed.available === "boolean") {
+          return parsed;
+        }
+      } catch {
+        // ignore parse error
+      }
+    }
     return {
       available: false,
       reason: err instanceof Error ? err.message : String(err)
     };
   }
 }
-

@@ -21,6 +21,10 @@ interface ReportJson {
   actualDoclingVersion?: string;
   fallbackUsed?: boolean;
   corpusReingestedWithDocling?: boolean;
+  rerankerEngine?: string;
+  rerankerFallbackUsed?: boolean;
+  avgRerankerLatencyMs?: number;
+  p95RerankerLatencyMs?: number;
   hardGates: {
     unauthorizedSourceLeak: string;
     falseAnswerOnInsufficient: string;
@@ -147,6 +151,15 @@ export async function compareReports(
     }
   }
 
+  if (candidate.rerankerEngine === "bge-reranker-v2-m3") {
+    if (candidate.rerankerFallbackUsed) {
+      hardGatesPassed = false;
+      gateViolations.push(
+        "HARD GATE VIOLATION: BGE candidate used fallback! Real BGE execution is required."
+      );
+    }
+  }
+
   const isCrossFamily = bFamily !== cFamily;
   if (options.strict && isCrossFamily) {
     throw new Error(
@@ -203,6 +216,31 @@ export async function compareReports(
     if (candidate.corpusReingestedWithDocling !== undefined) {
       lines.push(
         `| **Corpus Re-ingested** | N/A | \`${candidate.corpusReingestedWithDocling}\` | ${candidate.corpusReingestedWithDocling ? "✅ PASSED (Re-ingested with Docling)" : "❌ FAILED"} |`
+      );
+    }
+    lines.push("");
+  }
+
+  if (candidate.rerankerEngine) {
+    lines.push(`## ${sectionIndex++}. Reranker Validation Status\n`);
+    lines.push("| Reranker Parameter | Baseline | Candidate | Status |");
+    lines.push("| :--- | :---: | :---: | :---: |");
+    lines.push(
+      `| **Reranker Engine** | \`${baseline.rerankerEngine ?? "legacy"}\` | \`${candidate.rerankerEngine}\` | ${candidate.rerankerEngine === "bge-reranker-v2-m3" ? "✅ bge-reranker-v2-m3" : "ℹ️ legacy"} |`
+    );
+    if (candidate.rerankerFallbackUsed !== undefined) {
+      lines.push(
+        `| **Fallback Used** | N/A | \`${candidate.rerankerFallbackUsed}\` | ${candidate.rerankerFallbackUsed === false ? "✅ PASSED (Real BGE)" : "❌ FAILED (Fallback Used)"} |`
+      );
+    }
+    if (candidate.avgRerankerLatencyMs !== undefined) {
+      lines.push(
+        `| **Avg Latency** | N/A | \`${candidate.avgRerankerLatencyMs} ms\` | ℹ️ Average latency |`
+      );
+    }
+    if (candidate.p95RerankerLatencyMs !== undefined) {
+      lines.push(
+        `| **P95 Latency** | N/A | \`${candidate.p95RerankerLatencyMs} ms\` | ℹ️ P95 latency |`
       );
     }
     lines.push("");

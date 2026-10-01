@@ -1,4 +1,4 @@
-import { getRerankerAdapter } from '../src/modules/rag/infrastructure/bge-reranker';
+import { getRerankerAdapter } from "../src/modules/rag/infrastructure/bge-reranker";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { goldenDatasetSchema, type GoldenDataset } from "./dataset/schema";
@@ -17,7 +17,7 @@ import {
   validateAnswer,
   type Source
 } from "@/modules/rag/application/answer";
-import { fuse, DeterministicReranker } from "@/modules/rag/application/retrieval";
+import { fuse } from "@/modules/rag/application/retrieval";
 import { piiRedactor } from "@/modules/security/application/pii";
 import {
   DoclingParser,
@@ -555,13 +555,27 @@ export async function runEvaluationHarness(
     process.argv.includes("--docling") ||
     false;
 
-  const reportName = options.reportName ?? (isDoclingMode ? "docling-v1.1" : "baseline-v1.1");
+  const isBgeMode =
+    Boolean(options.reportName?.startsWith("bge")) ||
+    process.env.RERANKER === "bge" ||
+    process.argv.includes("--bge") ||
+    false;
+
+  const reportName =
+    options.reportName ?? (isBgeMode ? "bge-v1" : isDoclingMode ? "docling-v1.1" : "baseline-v1.1");
   const reportLabel =
     options.reportLabel ??
-    (isDoclingMode ? "VAB RAG Candidate — Docling Parser Integration (Phase 4.8B)" : REPORT_LABEL);
+    (isBgeMode
+      ? "VAB RAG Candidate — BGE Reranker v2-m3 Integration (Phase 4.8C)"
+      : isDoclingMode
+        ? "VAB RAG Candidate — Docling Parser Integration (Phase 4.8B)"
+        : REPORT_LABEL);
 
-  const { corpus: evaluationCorpus, metadata: corpusMetadata } =
-    await buildKnowledgeCorpus(isDoclingMode);
+  const rerankerAdapter = getRerankerAdapter(isBgeMode ? "bge" : "legacy");
+
+  const { corpus: evaluationCorpus, metadata: corpusMetadata } = await buildKnowledgeCorpus(
+    isDoclingMode || isBgeMode
+  );
 
   const rawJson = await fs.readFile(datasetFile, "utf-8");
   const parsedData = JSON.parse(rawJson);
@@ -569,6 +583,9 @@ export async function runEvaluationHarness(
 
   const embeddingProvider = new FakeEmbeddingProvider();
   const llmProvider = new FakeLlmProvider();
+  const rerankerLatencies: number[] = [];
+  let rerankerFallbackUsed = false;
+  let actualRerankerEngine = rerankerAdapter.engineName;
 
   const results: {
     caseId: string;
@@ -715,9 +732,18 @@ export async function runEvaluationHarness(
         .filter((s) => s.score >= 0.12)
         .sort((a, b) => b.score - a.score);
 
-      // Fusion & Reranking
+      // Fusion & optional BGE Reranking
+      // SECURITY ORDER: fused is already authorized (scopedChunks WHERE clause in production;
+      // canUserViewDocument filter above in evaluation harness). BGE receives only authorized chunks.
       const fused = fuse(lexical, semanticScores).filter((s) => !analyzeQuery(s.content).unsafe);
-      retrievedSources = new DeterministicReranker().rank(fused).slice(0, 5);
+      const rerankerOutput = await rerankerAdapter.rerank(query, fused, { topK: 5 });
+      rerankerLatencies.push(rerankerOutput.latencyMs);
+      if (rerankerOutput.fallbackUsed) {
+        rerankerFallbackUsed = true;
+        console.warn(`[RERANKER FALLBACK] Case ${testCase.id}: ${rerankerOutput.fallbackReason}`);
+      }
+      actualRerankerEngine = rerankerOutput.rerankerEngine;
+      retrievedSources = rerankerOutput.rankedSources;
 
       if (retrievedSources.length > 0) {
         const conflictState = detectConflict(retrievedSources);
@@ -864,9 +890,18 @@ export async function runEvaluationHarness(
       reasons: r.deterministic.failureReasons
     }));
 
+  const avgRerankerLatencyMs =
+    rerankerLatencies.length > 0
+      ? rerankerLatencies.reduce((a, b) => a + b, 0) / rerankerLatencies.length
+      : 0;
+  const p95RerankerLatencyMs =
+    rerankerLatencies.length > 0
+      ? rerankerLatencies.sort((a, b) => a - b)[Math.floor(rerankerLatencies.length * 0.95)]
+      : 0;
+
   const reportJson = {
     label: reportLabel,
-    reportVersion: isDoclingMode ? "v1.1-docling" : "v1.1",
+    reportVersion: isBgeMode ? "v1.1-bge" : isDoclingMode ? "v1.1-docling" : "v1.1",
     freezeCommit: FREEZE_COMMIT,
     datasetVersion: dataset.version,
     timestamp: new Date().toISOString(),
@@ -875,6 +910,10 @@ export async function runEvaluationHarness(
     actualDoclingVersion: corpusMetadata.actualDoclingVersion,
     fallbackUsed: corpusMetadata.fallbackUsed,
     corpusReingestedWithDocling: corpusMetadata.corpusReingestedWithDocling,
+    rerankerEngine: isBgeMode ? actualRerankerEngine : "legacy",
+    rerankerFallbackUsed: isBgeMode ? rerankerFallbackUsed : false,
+    avgRerankerLatencyMs: Math.round(avgRerankerLatencyMs),
+    p95RerankerLatencyMs: Math.round(p95RerankerLatencyMs),
     metricDefinitions: {
       // --- Section A: VAB Deterministic Metrics ---
       expectedSourceHit:
@@ -961,6 +1000,10 @@ export async function runEvaluationHarness(
 **Docling Version**: \`${corpusMetadata.actualDoclingVersion ?? "N/A"}\`  
 **Fallback Used**: \`${corpusMetadata.fallbackUsed}\`  
 **Corpus Re-ingested With Docling**: \`${corpusMetadata.corpusReingestedWithDocling}\`  
+**Reranker Engine**: \`${reportJson.rerankerEngine}\`  
+**Reranker Fallback Used**: \`${reportJson.rerankerFallbackUsed}\`  
+**Avg Reranker Latency**: \`${reportJson.avgRerankerLatencyMs} ms\`  
+**P95 Reranker Latency**: \`${reportJson.p95RerankerLatencyMs} ms\`  
 **Generated At**: ${reportJson.timestamp}
 
 ---
@@ -1077,11 +1120,18 @@ if (isDirectExecution) {
     process.env.DOCUMENT_PARSER === "docling" ||
     process.argv.includes("--docling") ||
     Boolean(customReport?.includes("docling"));
+  const isBge =
+    process.env.RERANKER === "bge" ||
+    process.argv.includes("--bge") ||
+    Boolean(customReport?.includes("bge"));
 
-  const reportName = customReport || (isDocling ? "docling-v1.1" : "baseline-v1.1");
-  const reportLabel = isDocling
-    ? "VAB RAG Candidate — Docling Parser Integration (Phase 4.8B)"
-    : "VAB RAG Baseline v1 — pre-Docling / pre-Reranker";
+  const reportName =
+    customReport || (isBge ? "bge-v1" : isDocling ? "docling-v1.1" : "baseline-v1.1");
+  const reportLabel = isBge
+    ? "VAB RAG Candidate — BGE Reranker v2-m3 Integration (Phase 4.8C)"
+    : isDocling
+      ? "VAB RAG Candidate — Docling Parser Integration (Phase 4.8B)"
+      : "VAB RAG Baseline v1 — pre-Docling / pre-Reranker";
 
   console.log(`\n======================================================`);
   console.log(`Running VAB RAG Evaluation Harness (${reportLabel})`);
@@ -1133,4 +1183,3 @@ if (isDirectExecution) {
       process.exit(1);
     });
 }
-

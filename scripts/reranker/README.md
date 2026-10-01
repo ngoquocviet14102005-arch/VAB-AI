@@ -47,9 +47,11 @@ The model (`BAAI/bge-reranker-v2-m3`, ~560MB) is downloaded from Hugging Face Hu
 inference. It is cached at `~/.cache/huggingface/hub/` and not re-downloaded on subsequent runs.
 
 Internet access is required for the first download. To pre-provision:
+
 ```bash
 python scripts/reranker/rerank.py --check
 ```
+
 This loads the model and warms the cache without processing any documents.
 
 ## Deployment Limitations
@@ -71,6 +73,7 @@ This loads the model and warms the cache without processing any documents.
 ## Fallback Behavior
 
 If the BGE runtime or model is unavailable:
+
 1. The adapter catches the error
 2. Falls back to the existing `DeterministicReranker` ordering
 3. Records `fallbackUsed: true` and `fallbackReason` in metadata
@@ -79,8 +82,10 @@ If the BGE runtime or model is unavailable:
 ## Rollback
 
 To instantly disable BGE and restore legacy ranking:
+
 ```bash
 # In .env.local:
 RERANKER=legacy  # or remove RERANKER entirely
 ```
+
 No code changes required. Default is legacy.
