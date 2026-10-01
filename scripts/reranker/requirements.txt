@@ -1,0 +1,20 @@
+# VAB Intelligence — Isolated BGE Reranker (Phase 4.8C)
+# ISOLATION RULE: Keep these ML dependencies strictly outside the Next.js production runtime.
+# Install inside a dedicated virtual environment:
+#   python -m venv .venv-reranker
+#   .venv-reranker\Scripts\activate  (Windows)
+#   pip install -r scripts/reranker/requirements.txt
+#
+# MODEL PROVISIONING:
+#   The BGE model (BAAI/bge-reranker-v2-m3) is downloaded automatically on first use
+#   via Hugging Face Hub cache (~/.cache/huggingface/hub/).
+#   To provision in advance: python scripts/reranker/rerank.py --check
+#   Internet access required on first run.
+#
+# CPU/GPU:
+#   use_fp16=True requires CUDA GPU. This config uses use_fp16=False for CPU-only.
+#   GPU variant: set USE_FP16=true env variable (not implemented yet for safety).
+
+FlagEmbedding>=1.2.9,<2.0.0
+sentence-transformers>=2.7.0,<4.0.0
+torch>=2.1.0
