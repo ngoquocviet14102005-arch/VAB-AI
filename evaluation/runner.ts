@@ -20,6 +20,10 @@ import {
 import { fuse } from "@/modules/rag/application/retrieval";
 import { piiRedactor } from "@/modules/security/application/pii";
 import {
+  getPiiGuardAdapter,
+  maskOutboundPayload
+} from "../src/modules/security/application/pii-guard";
+import {
   DoclingParser,
   type DoclingParseResult
 } from "@/modules/knowledge/infrastructure/docling-parser";
@@ -747,9 +751,25 @@ export async function runEvaluationHarness(
 
       if (retrievedSources.length > 0) {
         const conflictState = detectConflict(retrievedSources);
+        let outboundQuery = query;
+        let outboundSources = retrievedSources;
+
+        if (process.env.PII_GUARD === "presidio") {
+          const piiGuard = getPiiGuardAdapter("presidio");
+          const masked = await maskOutboundPayload(piiGuard, {
+            query,
+            sources: retrievedSources
+          });
+          outboundQuery = masked.query;
+          outboundSources = masked.sources;
+        }
+
         const completion = await llmProvider.complete({
           messages: [
-            { role: "user", content: JSON.stringify({ query, sources: retrievedSources }) }
+            {
+              role: "user",
+              content: JSON.stringify({ query: outboundQuery, sources: outboundSources })
+            }
           ]
         });
         const parsedAnswer = JSON.parse(completion.text);

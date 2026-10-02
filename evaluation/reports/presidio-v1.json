@@ -1,0 +1,373 @@
+{
+  "label": "VAB Intelligence — Presidio PII Guard Evaluation (Phase 4.8D)",
+  "reportVersion": "v1.0-presidio",
+  "timestamp": "2026-10-02T08:57:48.071Z",
+  "guardEngine": "presidio",
+  "analyzerVersion": "2.2.364",
+  "anonymizerVersion": "2.2.364",
+  "fallbackUsed": false,
+  "totalCases": 24,
+  "hardGates": {
+    "rawPiiSentToExternalProvider": 0,
+    "rawPiiInDiagnostics": 0,
+    "failClosedOnFailure": "PASSED",
+    "canonicalStorageUnchanged": "PASSED"
+  },
+  "summaryMetrics": {
+    "truePositives": 21,
+    "falsePositives": 0,
+    "falseNegatives": 0,
+    "precision": 1,
+    "recall": 1,
+    "f1Score": 1,
+    "maskingAccuracy": 1,
+    "avgLatencyMs": 2431.4,
+    "p95LatencyMs": 2688.2
+  },
+  "entityBreakdown": [
+    {
+      "entityType": "EMAIL_ADDRESS",
+      "truePositives": 3,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1Score": 1
+    },
+    {
+      "entityType": "VN_PHONE",
+      "truePositives": 5,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1Score": 1
+    },
+    {
+      "entityType": "VN_CCCD",
+      "truePositives": 4,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1Score": 1
+    },
+    {
+      "entityType": "VN_BANK_ACCOUNT",
+      "truePositives": 3,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1Score": 1
+    },
+    {
+      "entityType": "CREDIT_CARD",
+      "truePositives": 3,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1Score": 1
+    },
+    {
+      "entityType": "VN_TAX_ID",
+      "truePositives": 2,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1Score": 1
+    },
+    {
+      "entityType": "IP_ADDRESS",
+      "truePositives": 1,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1Score": 1
+    }
+  ],
+  "cases": [
+    {
+      "id": "case-email-1",
+      "category": "email",
+      "maskingMatches": true,
+      "detectedTypes": [
+        "EMAIL_ADDRESS"
+      ],
+      "truePositives": 1,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "latencyMs": 2983
+    },
+    {
+      "id": "case-email-2",
+      "category": "email",
+      "maskingMatches": true,
+      "detectedTypes": [
+        "EMAIL_ADDRESS"
+      ],
+      "truePositives": 1,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "latencyMs": 2663.85
+    },
+    {
+      "id": "case-phone-1",
+      "category": "phone",
+      "maskingMatches": true,
+      "detectedTypes": [
+        "VN_PHONE"
+      ],
+      "truePositives": 1,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "latencyMs": 2314.83
+    },
+    {
+      "id": "case-phone-2",
+      "category": "phone",
+      "maskingMatches": true,
+      "detectedTypes": [
+        "VN_PHONE"
+      ],
+      "truePositives": 1,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "latencyMs": 2336.07
+    },
+    {
+      "id": "case-phone-3",
+      "category": "phone",
+      "maskingMatches": true,
+      "detectedTypes": [
+        "VN_PHONE"
+      ],
+      "truePositives": 1,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "latencyMs": 2391.8
+    },
+    {
+      "id": "case-phone-4",
+      "category": "phone",
+      "maskingMatches": true,
+      "detectedTypes": [
+        "VN_PHONE"
+      ],
+      "truePositives": 1,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "latencyMs": 2501.94
+    },
+    {
+      "id": "case-cccd-1",
+      "category": "cccd",
+      "maskingMatches": true,
+      "detectedTypes": [
+        "VN_CCCD"
+      ],
+      "truePositives": 1,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "latencyMs": 2261.58
+    },
+    {
+      "id": "case-cccd-2",
+      "category": "cccd",
+      "maskingMatches": true,
+      "detectedTypes": [
+        "VN_CCCD"
+      ],
+      "truePositives": 1,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "latencyMs": 2458.53
+    },
+    {
+      "id": "case-cccd-3",
+      "category": "cccd",
+      "maskingMatches": true,
+      "detectedTypes": [
+        "VN_CCCD"
+      ],
+      "truePositives": 1,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "latencyMs": 2263.81
+    },
+    {
+      "id": "case-account-1",
+      "category": "account",
+      "maskingMatches": true,
+      "detectedTypes": [
+        "VN_BANK_ACCOUNT"
+      ],
+      "truePositives": 1,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "latencyMs": 2208.54
+    },
+    {
+      "id": "case-account-2",
+      "category": "account",
+      "maskingMatches": true,
+      "detectedTypes": [
+        "VN_BANK_ACCOUNT"
+      ],
+      "truePositives": 1,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "latencyMs": 2292.7
+    },
+    {
+      "id": "case-card-1",
+      "category": "card",
+      "maskingMatches": true,
+      "detectedTypes": [
+        "CREDIT_CARD"
+      ],
+      "truePositives": 1,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "latencyMs": 2225.67
+    },
+    {
+      "id": "case-card-2",
+      "category": "card",
+      "maskingMatches": true,
+      "detectedTypes": [
+        "CREDIT_CARD"
+      ],
+      "truePositives": 1,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "latencyMs": 2274.68
+    },
+    {
+      "id": "case-tax-1",
+      "category": "tax_id",
+      "maskingMatches": true,
+      "detectedTypes": [
+        "VN_TAX_ID"
+      ],
+      "truePositives": 1,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "latencyMs": 2305.78
+    },
+    {
+      "id": "case-tax-2",
+      "category": "tax_id",
+      "maskingMatches": true,
+      "detectedTypes": [
+        "VN_TAX_ID"
+      ],
+      "truePositives": 1,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "latencyMs": 2361.97
+    },
+    {
+      "id": "case-ip-1",
+      "category": "ip",
+      "maskingMatches": true,
+      "detectedTypes": [
+        "IP_ADDRESS"
+      ],
+      "truePositives": 1,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "latencyMs": 2376.66
+    },
+    {
+      "id": "case-multi-1",
+      "category": "multi_entity",
+      "maskingMatches": true,
+      "detectedTypes": [
+        "VN_CCCD",
+        "VN_PHONE",
+        "EMAIL_ADDRESS"
+      ],
+      "truePositives": 3,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "latencyMs": 2543.65
+    },
+    {
+      "id": "case-multi-2",
+      "category": "multi_entity",
+      "maskingMatches": true,
+      "detectedTypes": [
+        "CREDIT_CARD",
+        "VN_BANK_ACCOUNT"
+      ],
+      "truePositives": 2,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "latencyMs": 2365.63
+    },
+    {
+      "id": "case-neg-amount-1",
+      "category": "negative_amount",
+      "maskingMatches": true,
+      "detectedTypes": [],
+      "truePositives": 0,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "latencyMs": 2474.08
+    },
+    {
+      "id": "case-neg-amount-2",
+      "category": "negative_amount",
+      "maskingMatches": true,
+      "detectedTypes": [],
+      "truePositives": 0,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "latencyMs": 2408.36
+    },
+    {
+      "id": "case-neg-date-1",
+      "category": "negative_date",
+      "maskingMatches": true,
+      "detectedTypes": [],
+      "truePositives": 0,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "latencyMs": 2447.48
+    },
+    {
+      "id": "case-neg-policy-1",
+      "category": "negative_policy_code",
+      "maskingMatches": true,
+      "detectedTypes": [],
+      "truePositives": 0,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "latencyMs": 2688.23
+    },
+    {
+      "id": "case-neg-doc-id-1",
+      "category": "negative_policy_code",
+      "maskingMatches": true,
+      "detectedTypes": [],
+      "truePositives": 0,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "latencyMs": 2563.73
+    },
+    {
+      "id": "case-neg-general-1",
+      "category": "negative_general",
+      "maskingMatches": true,
+      "detectedTypes": [],
+      "truePositives": 0,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "latencyMs": 2640.85
+    }
+  ]
+}

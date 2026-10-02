@@ -15,6 +15,11 @@ import { auditService } from "@/modules/audit/application/audit-service";
 import { providers } from "@/modules/ai/infrastructure/providers";
 import { aiConfig } from "@/modules/ai/application/config";
 import { piiRedactor } from "@/modules/security/application/pii";
+import {
+  getPiiGuardAdapter,
+  maskOutboundPayload,
+  PiiGuardError
+} from "@/modules/security/application/pii-guard";
 import { loginRateLimiter } from "@/modules/security/application/contracts";
 import { retrieve, revalidateSources } from "@/modules/rag/application/retrieval";
 import {
@@ -519,6 +524,44 @@ export async function ask(
               role: message.role === "ASSISTANT" ? "assistant" : "user",
               content: message.content.slice(0, 1200)
             }));
+      let outboundQuery = redacted.text;
+      let outboundEvidence = attachmentEvidence;
+      let outboundCaseContext = linkedCase ?? null;
+      let outboundHistoryContext = historyContext;
+
+      if (process.env.PII_GUARD === "presidio") {
+        const piiGuard = getPiiGuardAdapter("presidio");
+        const masked = await maskOutboundPayload(piiGuard, {
+          query: redacted.text,
+          sources: [],
+          history: historyContext.map((m) => m.content),
+          attachments: attachmentEvidence
+        });
+        outboundQuery = masked.query;
+        if (masked.history) {
+          outboundHistoryContext = historyContext.map((m, idx) => ({
+            ...m,
+            content: masked.history![idx] ?? m.content
+          }));
+        }
+        if (masked.attachments) {
+          outboundEvidence = masked.attachments;
+        }
+        if (outboundCaseContext) {
+          const maskedTitle = outboundCaseContext.title
+            ? (await piiGuard.mask(outboundCaseContext.title)).maskedText
+            : outboundCaseContext.title;
+          const maskedDesc = outboundCaseContext.description
+            ? (await piiGuard.mask(outboundCaseContext.description)).maskedText
+            : outboundCaseContext.description;
+          outboundCaseContext = {
+            ...outboundCaseContext,
+            title: maskedTitle,
+            description: maskedDesc
+          };
+        }
+      }
+
       const result = await withCancellation(
         generalLlm.complete({
           signal,
@@ -526,7 +569,7 @@ export async function ask(
           routing: providerName === "gemini" ? routing : undefined,
           messages: [
             { role: "system", content: GENERAL_ASSISTANT_PROMPT },
-            ...historyContext.map((message) => ({
+            ...outboundHistoryContext.map((message) => ({
               role: message.role as "user" | "assistant",
               content: message.content
             })),
@@ -534,9 +577,9 @@ export async function ask(
               role: "user",
               content: JSON.stringify({
                 mode: intent.mode,
-                query: redacted.text,
-                userProvidedEvidence: attachmentEvidence,
-                caseContext: linkedCase ?? null,
+                query: outboundQuery,
+                userProvidedEvidence: outboundEvidence,
+                caseContext: outboundCaseContext,
                 sources: []
               })
             }
@@ -636,7 +679,7 @@ export async function ask(
         options.emit?.("Preparing guidance");
         // Only recent user messages supply conversational intent; prior AI claims never become authority.
         const prior = priorMessages.filter((message) => message.role === "USER").slice(0, 4);
-        const outboundSources = await Promise.all(
+        let outboundSources = await Promise.all(
           sources.map(async (s) => ({
             ...s,
             content: (await piiRedactor.redact(s.content)).text,
@@ -660,6 +703,38 @@ export async function ask(
           requestedModel =
             routing.requestedTier === "PREMIUM" ? config.premiumModel : config.defaultModel;
         }
+        let outboundQuery = redacted.text;
+        let outboundHistory = prior.reverse().map((p) => p.content.slice(0, 1000));
+        let outboundAttachments = attachmentEvidence;
+        let outboundCaseContext = intent.mode === "CASE_CONTEXT" ? linkedCase : null;
+
+        if (process.env.PII_GUARD === "presidio") {
+          const piiGuard = getPiiGuardAdapter("presidio");
+          const masked = await maskOutboundPayload(piiGuard, {
+            query: outboundQuery,
+            sources: outboundSources,
+            history: outboundHistory,
+            attachments: outboundAttachments
+          });
+          outboundQuery = masked.query;
+          outboundSources = masked.sources;
+          if (masked.history) outboundHistory = masked.history;
+          if (masked.attachments) outboundAttachments = masked.attachments;
+          if (outboundCaseContext) {
+            const maskedTitle = outboundCaseContext.title
+              ? (await piiGuard.mask(outboundCaseContext.title)).maskedText
+              : outboundCaseContext.title;
+            const maskedDesc = outboundCaseContext.description
+              ? (await piiGuard.mask(outboundCaseContext.description)).maskedText
+              : outboundCaseContext.description;
+            outboundCaseContext = {
+              ...outboundCaseContext,
+              title: maskedTitle,
+              description: maskedDesc
+            };
+          }
+        }
+
         const result = await withCancellation(
           knowledgeLlm.complete({
             signal,
@@ -670,10 +745,10 @@ export async function ask(
               {
                 role: "user",
                 content: JSON.stringify({
-                  query: redacted.text,
-                  history: prior.reverse().map((p) => p.content.slice(0, 1000)),
-                  attachments: attachmentEvidence,
-                  caseContext: intent.mode === "CASE_CONTEXT" ? linkedCase : null,
+                  query: outboundQuery,
+                  history: outboundHistory,
+                  attachments: outboundAttachments,
+                  caseContext: outboundCaseContext,
                   sources: outboundSources
                 })
               }
@@ -720,9 +795,26 @@ export async function ask(
       );
     }
     signal.throwIfAborted();
-  } catch {
+  } catch (err: unknown) {
     status = signal.aborted ? "CANCELLED" : "FAILED";
     sources = [];
+    if (err instanceof PiiGuardError) {
+      await getDb()
+        .update(messages)
+        .set({
+          status: "FAILED",
+          content: "Yêu cầu chưa thể hoàn tất an toàn do kiểm tra bảo mật PII."
+        })
+        .where(eq(messages.id, assistant.id));
+      await auditService.record({
+        actorId: user.id,
+        action: "EXTERNAL_AI_BLOCKED",
+        resourceId: assistant.id,
+        outcome: "FAILURE",
+        metadata: { reason: "PII_GUARD_BLOCKED", code: err.code }
+      });
+      throw new ChatError("PII_GUARD_BLOCKED", 503);
+    }
     if (intent.requiresKnowledge) {
       answer = insufficient(
         analysis.english,
