@@ -25,16 +25,17 @@ import type {
   DocumentLifecycleSnapshot,
   OrgUnitType
 } from "@/modules/authorization/domain/types";
-import { evaluateAuthorizationV2 } from "@/modules/authorization/domain/engine-v2";
+import {
+  resolveAndEvaluate,
+  buildFallbackPrincipalFromV1User
+} from "@/modules/authorization/application/compatibility-adapter";
 import {
   loadDocumentAccessPolicies,
   loadUserAccessPrincipalV2,
   loadAuthorizationContext
 } from "@/modules/authorization/application/policy-loader";
-import {
-  canUserViewDocument,
-  type DocumentAccessResource
-} from "@/modules/documents/domain/access-policy";
+import type { DocumentAccessResource } from "@/modules/documents/domain/access-policy";
+import type { AuthenticatedUser } from "@/modules/auth/domain/types";
 import type { SecurityClassification } from "@/modules/documents/domain/governance";
 import { auditService } from "@/modules/audit/application/audit-service";
 import {
@@ -1086,133 +1087,58 @@ export const adminService = {
       }
     }
 
-    // 6. Execute EXACT Authorization Engine
-    if (v2Policy) {
-      // V2 Policy document -> AuthorizationEngineV2
-      const effectivePrincipal = principalV2 ?? {
-        userId: userRecord.id,
-        orgAssignments: [],
-        functionalRoleCodes: [],
-        restrictedGroupCodes: [],
-        effectiveClearance: "INTERNAL" as const,
-        engineVersion: "v2" as const
-      };
+    // 6. Execute EXACT production compatibility authorization path
+    const v1User: AuthenticatedUser = {
+      id: userRecord.id,
+      email: userRecord.email,
+      firstName: userRecord.firstName,
+      lastName: userRecord.lastName,
+      roles: ["EMPLOYEE"] as AuthenticatedUser["roles"],
+      departmentIds: principalV2?.orgAssignments.map((a) => a.orgUnitId) ?? [],
+      departmentCodes: []
+    };
 
-      try {
-        const result = evaluateAuthorizationV2(effectivePrincipal, lifecycle, v2Policy, context);
+    const v1Resource: DocumentAccessResource = {
+      classification: docRecord.classification as SecurityClassification,
+      ownerId: docRecord.ownerId,
+      ownerDepartmentId: docRecord.ownerDepartmentId,
+      permissions: []
+    };
 
-        return {
-          decision: result.decision,
-          authorizationEngine: "v2",
-          reasonCodes: result.reasonCodes,
-          matchedPolicyId: v2Policy.policyId,
-          effectiveScope: result.effectiveScope ?? "NONE",
-          evaluatedClearance: effectivePrincipal.effectiveClearance,
-          requiredClearance: v2Policy.minimumClearance,
-          userSummary: {
-            id: userRecord.id,
-            email: userRecord.email,
-            name: `${userRecord.firstName} ${userRecord.lastName}`,
-            orgUnitName: userOrgUnitName,
-            positionName: userPositionName,
-            functionalRoles: [...effectivePrincipal.functionalRoleCodes],
-            restrictedGroups: [...effectivePrincipal.restrictedGroupCodes]
-          },
-          documentSummary: {
-            id: docRecord.id,
-            title: docRecord.title,
-            slug: docRecord.slug,
-            classification: docRecord.classification,
-            documentType: docRecord.type,
-            status: docRecord.status,
-            ownerOrgUnitName
-          },
-          steps: result.steps.map((s) => ({
-            step: s.step,
-            name: s.label,
-            outcome: s.outcome === "TERMINAL_ALLOW" ? ("ALLOW" as const) : s.outcome,
-            reasonCode: s.reasonCode,
-            description: s.detail
-          }))
-        };
-      } catch (err) {
-        // FAIL CLOSED: Never widen or bypass on error
-        return {
-          decision: "DENY",
-          authorizationEngine: "v2",
-          reasonCodes: ["FAIL_CLOSED_CORRUPT_POLICY"],
-          matchedPolicyId: v2Policy.policyId,
-          effectiveScope: "NONE",
-          evaluatedClearance: effectivePrincipal.effectiveClearance,
-          requiredClearance: v2Policy.minimumClearance,
-          userSummary: {
-            id: userRecord.id,
-            email: userRecord.email,
-            name: `${userRecord.firstName} ${userRecord.lastName}`,
-            orgUnitName: userOrgUnitName,
-            positionName: userPositionName,
-            functionalRoles: [...effectivePrincipal.functionalRoleCodes],
-            restrictedGroups: [...effectivePrincipal.restrictedGroupCodes]
-          },
-          documentSummary: {
-            id: docRecord.id,
-            title: docRecord.title,
-            slug: docRecord.slug,
-            classification: docRecord.classification,
-            documentType: docRecord.type,
-            status: docRecord.status,
-            ownerOrgUnitName
-          },
-          steps: [
-            {
-              step: 1,
-              name: "Fail-Closed Integrity Gate",
-              outcome: "DENY",
-              reasonCode: "FAIL_CLOSED_CORRUPT_POLICY",
-              description: `Chính sách bảo mật V2 không hợp lệ hoặc bị lỗi: ${err instanceof Error ? err.message : String(err)}`
-            }
-          ]
-        };
-      }
-    } else {
-      // Legacy V1 Document -> Phase 4 canUserViewDocument path
-      // Construct V1 AuthenticatedUser representation
-      const v1User = {
-        id: userRecord.id,
-        email: userRecord.email,
-        firstName: userRecord.firstName,
-        lastName: userRecord.lastName,
-        roles: ["EMPLOYEE" as const],
-        departmentIds: principalV2?.orgAssignments.map((a) => a.orgUnitId) ?? [],
-        departmentCodes: []
-      };
+    const hasV2Policy = policyMap.has(input.documentId);
+    const effectivePrincipal = principalV2 ?? buildFallbackPrincipalFromV1User(v1User);
 
-      const v1Resource: DocumentAccessResource = {
-        classification: docRecord.classification as SecurityClassification,
-        ownerId: docRecord.ownerId,
-        ownerDepartmentId: docRecord.ownerDepartmentId,
-        permissions: []
-      };
+    const compatResult = resolveAndEvaluate({
+      user: v1User,
+      v1Resource,
+      hasV2Policy,
+      v2Policy,
+      v2Principal: effectivePrincipal,
+      v2Lifecycle: lifecycle,
+      v2Context: context
+    });
 
-      const v1Allowed = canUserViewDocument(v1User, v1Resource);
-      const decision = v1Allowed ? "ALLOW" : "DENY";
-
+    if (compatResult.authorizationEngine === "v2" && compatResult.v2Result) {
+      const v2 = compatResult.v2Result;
       return {
-        decision,
-        authorizationEngine: "v1",
-        reasonCodes: v1Allowed ? ["LEGACY_V1_ALLOW"] : ["LEGACY_V1_DENIED"],
-        matchedPolicyId: null,
-        effectiveScope: v1Allowed ? "DEPARTMENT" : "NONE",
-        evaluatedClearance: "INTERNAL",
-        requiredClearance: docRecord.classification,
+        decision: v2.decision,
+        authorizationEngine: "v2",
+        reasonCodes: v2.reasonCodes,
+        matchedPolicyId: v2.matchedPolicyId,
+        effectiveScope: v2.effectiveScope ?? "NONE",
+        evaluatedClearance: v2.effectiveClearance ?? effectivePrincipal.effectiveClearance,
+        requiredClearance:
+          typeof v2Policy === "object" && v2Policy
+            ? v2Policy.minimumClearance
+            : docRecord.classification,
         userSummary: {
           id: userRecord.id,
           email: userRecord.email,
           name: `${userRecord.firstName} ${userRecord.lastName}`,
           orgUnitName: userOrgUnitName,
           positionName: userPositionName,
-          functionalRoles: principalV2 ? [...principalV2.functionalRoleCodes] : [],
-          restrictedGroups: principalV2 ? [...principalV2.restrictedGroupCodes] : []
+          functionalRoles: [...effectivePrincipal.functionalRoleCodes],
+          restrictedGroups: [...effectivePrincipal.restrictedGroupCodes]
         },
         documentSummary: {
           id: docRecord.id,
@@ -1221,20 +1147,57 @@ export const adminService = {
           classification: docRecord.classification,
           documentType: docRecord.type,
           status: docRecord.status,
-          ownerOrgUnitName: null
+          ownerOrgUnitName
         },
-        steps: [
-          {
-            step: 1,
-            name: "Legacy V1 Compatibility Gate",
-            outcome: v1Allowed ? "PASS" : "DENY",
-            reasonCode: v1Allowed ? "LEGACY_V1_ALLOW" : "LEGACY_V1_DENIED",
-            description: v1Allowed
-              ? "Tài liệu tuân thủ quy tắc phân quyền phòng ban Legacy V1"
-              : "Tài liệu bị từ chối theo quy tắc phân quyền phòng ban Legacy V1"
-          }
-        ]
+        steps: v2.steps.map((s) => ({
+          step: s.step,
+          name: s.label,
+          outcome: s.outcome === "TERMINAL_ALLOW" ? ("ALLOW" as const) : s.outcome,
+          reasonCode: s.reasonCode,
+          description: s.detail
+        }))
       };
     }
+
+    // Legacy V1 Document
+    const decision = compatResult.allowed ? "ALLOW" : "DENY";
+    return {
+      decision,
+      authorizationEngine: "v1",
+      reasonCodes: compatResult.allowed ? ["LEGACY_V1_ALLOW"] : ["LEGACY_V1_DENIED"],
+      matchedPolicyId: null,
+      effectiveScope: compatResult.allowed ? "DEPARTMENT" : "NONE",
+      evaluatedClearance: "INTERNAL",
+      requiredClearance: docRecord.classification,
+      userSummary: {
+        id: userRecord.id,
+        email: userRecord.email,
+        name: `${userRecord.firstName} ${userRecord.lastName}`,
+        orgUnitName: userOrgUnitName,
+        positionName: userPositionName,
+        functionalRoles: effectivePrincipal ? [...effectivePrincipal.functionalRoleCodes] : [],
+        restrictedGroups: effectivePrincipal ? [...effectivePrincipal.restrictedGroupCodes] : []
+      },
+      documentSummary: {
+        id: docRecord.id,
+        title: docRecord.title,
+        slug: docRecord.slug,
+        classification: docRecord.classification,
+        documentType: docRecord.type,
+        status: docRecord.status,
+        ownerOrgUnitName: null
+      },
+      steps: [
+        {
+          step: 1,
+          name: "Legacy V1 Compatibility Gate",
+          outcome: compatResult.allowed ? ("PASS" as const) : ("DENY" as const),
+          reasonCode: compatResult.allowed ? "LEGACY_V1_ALLOW" : "LEGACY_V1_DENIED",
+          description: compatResult.allowed
+            ? "Tài liệu tuân thủ quy tắc phân quyền phòng ban Legacy V1"
+            : "Tài liệu bị từ chối theo quy tắc phân quyền phòng ban Legacy V1"
+        }
+      ]
+    };
   }
 };

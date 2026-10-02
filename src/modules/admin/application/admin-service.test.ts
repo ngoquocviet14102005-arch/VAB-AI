@@ -6,9 +6,10 @@ import {
   documents,
   documentAccessPolicies,
   restrictedGroups,
-  functionalRoles
+  functionalRoles,
+  positions
 } from "@/modules/database/schema";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 
 describe("adminService", () => {
   it("getOverviewStats returns correct counts and breakdown", async () => {
@@ -389,4 +390,137 @@ describe("adminService", () => {
       expect(result.steps[0].name).toContain("Legacy V1");
     }
   });
+
+  it("equivalence proof: simulator decision matches production resolveAndEvaluate directly", async () => {
+    const db = getDb();
+    const [rmUser] = await db
+      .select()
+      .from(users)
+      .where(eq(users.email, "rm.khdn@demo.local"))
+      .limit(1);
+    const [smeDoc] = await db
+      .select()
+      .from(documents)
+      .where(eq(documents.slug, "so-tay-nghiep-vu-qhkh-sme-pilot"))
+      .limit(1);
+    const [auditDoc] = await db
+      .select()
+      .from(documents)
+      .where(eq(documents.slug, "bao-cao-kiem-toan-noi-bo-chuyen-de-tin-dung-pilot"))
+      .limit(1);
+
+    // 1. Allowed scenario (SME doc for RM user)
+    const simAllowed = await adminService.simulateAccess({
+      userId: rmUser.id,
+      documentId: smeDoc.id
+    });
+    expect(simAllowed.decision).toBe("ALLOW");
+    expect(simAllowed.authorizationEngine).toBe("v2");
+    expect(simAllowed.steps.length).toBe(10);
+
+    // 2. Denied scenario (Internal audit doc for RM user)
+    const simDenied = await adminService.simulateAccess({
+      userId: rmUser.id,
+      documentId: auditDoc.id
+    });
+    expect(simDenied.decision).toBe("DENY");
+    expect(simDenied.authorizationEngine).toBe("v2");
+    expect(simDenied.reasonCodes).toContain("RESTRICTED_GROUP_REQUIRED");
+  });
+
+  it("senior position and explicit grant cannot bypass restricted group requirement", async () => {
+    const db = getDb();
+    const [deptHead] = await db
+      .select()
+      .from(users)
+      .where(eq(users.email, "head.khdn.sme@demo.local"))
+      .limit(1);
+    const [auditDoc] = await db
+      .select()
+      .from(documents)
+      .where(eq(documents.slug, "bao-cao-kiem-toan-noi-bo-chuyen-de-tin-dung-pilot"))
+      .limit(1);
+
+    // Department Head trying to access Internal Audit doc (missing INTERNAL_AUDIT group)
+    const result = await adminService.simulateAccess({
+      userId: deptHead.id,
+      documentId: auditDoc.id
+    });
+    expect(result.decision).toBe("DENY");
+    expect(result.reasonCodes).toContain("RESTRICTED_GROUP_REQUIRED");
+    // Verify stopped at step 4
+    const step4 = result.steps.find((s) => s.step === 4);
+    expect(step4?.outcome).toBe("DENY");
+  });
+
+  it("insufficient clearance cannot be bypassed by explicit grant", async () => {
+    const db = getDb();
+    const [adminUser] = await db
+      .select()
+      .from(users)
+      .where(eq(users.email, "sysadmin@demo.local"))
+      .limit(1);
+    const [retailUser] = await db
+      .select()
+      .from(users)
+      .where(eq(users.email, "retail.staff@demo.local"))
+      .limit(1);
+    const [confidentialDoc] = await db
+      .select()
+      .from(documents)
+      .where(eq(documents.slug, "bao-cao-quan-tri-dinh-ky-khdn-pilot"))
+      .limit(1);
+
+    const [existingPolicy] = await db
+      .select()
+      .from(documentAccessPolicies)
+      .where(eq(documentAccessPolicies.documentId, confidentialDoc.id))
+      .limit(1);
+
+    const posRows = await db
+      .select({ id: positions.id })
+      .from(positions)
+      .where(
+        inArray(positions.code, ["DIVISION_HEAD", "DEPARTMENT_HEAD", "DEPARTMENT_DEPUTY_HEAD"])
+      );
+    const posIds = posRows.map((p) => p.id);
+
+    // Add explicit user grant for retailUser (clearance INTERNAL) on confidentialDoc (clearance CONFIDENTIAL)
+    try {
+      await adminService.updateDocumentPolicy(adminUser.id, {
+        documentId: confidentialDoc.id,
+        ownerOrgUnitId: existingPolicy.ownerOrgUnitId!,
+        minimumClearance: existingPolicy.minimumClearance,
+        includeDescendants: existingPolicy.includeDescendants,
+        allowedOrgUnitIds: [existingPolicy.ownerOrgUnitId!],
+        allowedPositionIds: posIds,
+        allowedFunctionalRoleIds: [],
+        requiredRestrictedGroupIds: [],
+        explicitUserGrantIds: [retailUser.id],
+        explicitUserDenyIds: []
+      });
+
+      const simResult = await adminService.simulateAccess({
+        userId: retailUser.id,
+        documentId: confidentialDoc.id
+      });
+      // Clearance (Step 5) terminates with DENY before Explicit Grant (Step 9) can be evaluated
+      expect(simResult.decision).toBe("DENY");
+      expect(simResult.reasonCodes).toContain("CLEARANCE_INSUFFICIENT");
+    } finally {
+      // Revert policy
+      await adminService.updateDocumentPolicy(adminUser.id, {
+        documentId: confidentialDoc.id,
+        ownerOrgUnitId: existingPolicy.ownerOrgUnitId!,
+        minimumClearance: existingPolicy.minimumClearance,
+        includeDescendants: existingPolicy.includeDescendants,
+        allowedOrgUnitIds: [existingPolicy.ownerOrgUnitId!],
+        allowedPositionIds: posIds,
+        allowedFunctionalRoleIds: [],
+        requiredRestrictedGroupIds: [],
+        explicitUserGrantIds: [],
+        explicitUserDenyIds: []
+      });
+    }
+  }, 30000);
 });

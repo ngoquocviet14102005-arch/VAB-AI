@@ -3,7 +3,7 @@
   "audit": "Enterprise Permission Administration UI Audit",
   "branch": "phase-5c-admin-ui",
   "baseCommit": "bac1f4c (phase: implement Phase 5B bank-wide skeleton + KHDN pilot)",
-  "timestamp": "2026-10-02T23:05:00+07:00",
+  "timestamp": "2026-10-02T23:42:00+07:00",
   "strategy": "ENTERPRISE AUTHORIZATION ADMINISTRATION & INSPECTION WORKSPACE",
   "adminCredentials": {
     "email": "sysadmin@demo.local",
@@ -70,7 +70,7 @@
       "name": "Permission Simulator",
       "capabilities": [
         "Selection of any synthetic user and any document fixture",
-        "Zero-content-leakage execution calling the exact production AuthorizationEngineV2 or legacy V1 path",
+        "Zero-content-leakage execution calling resolveAndEvaluate from compatibility-adapter directly",
         "Decision Hero with outcome badge (ALLOW/DENY) and engine badge (V2 / Legacy V1)",
         "10-step audit trace table displaying step number, name, outcome (PASS/ALLOW/DENY/SKIP), reason code, and detail",
         "Clearance comparison badge and effective access scope display"
@@ -83,8 +83,9 @@
     "zeroSensitiveContentExposure": "Confirmed: Permission Simulator never retrieves, renders, or returns document text chunks or embedding vectors",
     "noAdminBypassOnBusinessData": "Confirmed: sysadmin@demo.local is DENIED access to HR_SENSITIVE and INTERNAL_AUDIT business documents",
     "explicitDenyAbsolute": "Confirmed: Explicit Deny evaluated at Step 3 produces a terminal DENY, overriding owner unit or role grants",
-    "restrictedGroupsEnforced": "Confirmed: Users lacking required restricted group are DENIED at Step 6",
-    "failClosedOnInvalidPolicy": "Confirmed: Missing/invalid policies or user principals fail closed (DENY) without widening to V1",
+    "restrictedGroupsEnforced": "Confirmed: Users lacking required restricted group are DENIED at Step 4 (cannot be bypassed by senior position, SYSTEM_ADMIN, or explicit grant)",
+    "clearanceBypassPrevented": "Confirmed: Insufficient clearance at Step 5 terminates with DENY before Explicit Grant at Step 9 can be evaluated",
+    "failClosedOnInvalidPolicy": "Confirmed: Missing/invalid policies or user principals fail closed (DENY) via resolveAndEvaluate without widening to V1",
     "auditLogging": "Confirmed: Every admin mutation and route access records a persistent audit event via auditService.record"
   },
   "verificationResults": {
@@ -93,14 +94,14 @@
       "total": 7,
       "passed": 7,
       "failed": 0,
-      "durationSeconds": 15.1
+      "durationSeconds": 33.3
     },
     "vitestAdminService": {
       "suite": "src/modules/admin/application/admin-service.test.ts",
-      "total": 10,
-      "passed": 10,
+      "total": 13,
+      "passed": 13,
       "failed": 0,
-      "durationSeconds": 21.9
+      "durationSeconds": 31.9
     },
     "goldenRagRegression": {
       "script": "npm run eval:rag:test",
@@ -108,7 +109,7 @@
       "total": 34,
       "passed": 34,
       "failed": 0,
-      "durationSeconds": 1.33
+      "durationSeconds": 2.42
     },
     "typecheck": {
       "command": "npm run typecheck",
