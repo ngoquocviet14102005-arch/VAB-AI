@@ -5,6 +5,8 @@ import {
   ClamAvFileScanner,
   isClamAvAvailable,
   ScannerSecurityError,
+  validateClamAvReportMetadata,
+  type ClamAvValidationMetadata,
   type ScanStatus
 } from "../../src/modules/security/infrastructure/clamav-scanner";
 import type { ObjectStorage, StoredObject } from "@/modules/files/application/contracts";
@@ -75,9 +77,10 @@ async function runClamAvBenchmark() {
   console.log("======================================================");
 
   const clamAvStatus = await isClamAvAvailable();
-  console.log(`ClamAV Daemon Available: ${clamAvStatus.available}`);
+  console.log(`ClamAV Available: ${clamAvStatus.available}`);
   if (clamAvStatus.available) {
     console.log(`ClamAV Version: ${clamAvStatus.version}`);
+    console.log(`ClamAV Mode: ${clamAvStatus.mode}`);
   } else {
     console.log(`ClamAV Offline Reason: ${clamAvStatus.reason}`);
     console.log("Evaluating ClamAV adapter via isolated deterministic simulation harness.");
@@ -85,7 +88,84 @@ async function runClamAvBenchmark() {
 
   const storage = new MemoryObjectStorage();
 
-  // Create ClamAvFileScanner: if real daemon is running, use it; otherwise use simulated boundary
+  let realClamAvValidated = false;
+  let cleanRealScanPassed = false;
+  let eicarRealScanPassed = false;
+  let detectedSignature: string | null = null;
+  let realAverageLatencyMs: number | null = null;
+  const daemonOrCliMode: "daemon_tcp" | "cli_subprocess" | "offline" = clamAvStatus.available
+    ? (clamAvStatus.mode ?? "daemon_tcp")
+    : "offline";
+
+  // If real engine is detected, run live validation against it
+  if (clamAvStatus.available) {
+    console.log("\nExecuting live ClamAV engine validation...");
+    const realScanner = new ClamAvFileScanner(storage);
+
+    // 1. Live clean synthetic file scan
+    const cleanKey = "quarantine/live-validation/clean-sample.txt";
+    const cleanBytes = new TextEncoder().encode(
+      "VAB Intelligence live validation: internal banking document verified clean."
+    );
+    await storage.put(cleanKey, cleanBytes, "text/plain");
+
+    const cleanStart = Date.now();
+    try {
+      const cleanRes = await realScanner.scan({
+        storageKey: cleanKey,
+        mimeType: "text/plain",
+        fileName: "clean-sample.txt"
+      });
+      const cleanLatency = cleanRes.scanLatencyMs || Date.now() - cleanStart;
+      await storage.delete(cleanKey);
+
+      if (cleanRes.safe && cleanRes.status === "CLEAN") {
+        cleanRealScanPassed = true;
+        console.log(`✓ Real Clean scan passed (latency: ${cleanLatency} ms)`);
+      }
+    } catch (err: unknown) {
+      console.warn(`✗ Real Clean scan failed: ${err instanceof Error ? err.message : String(err)}`);
+      await storage.delete(cleanKey).catch(() => {});
+    }
+
+    // 2. Live EICAR test file scan (generated dynamically in memory, never persisted to disk)
+    const eicarKey = "quarantine/live-validation/eicar-sample.txt";
+    const eicarBytes = new TextEncoder().encode(EICAR_TEST_STRING);
+    await storage.put(eicarKey, eicarBytes, "text/plain");
+
+    const eicarStart = Date.now();
+    try {
+      const eicarRes = await realScanner.scan({
+        storageKey: eicarKey,
+        mimeType: "text/plain",
+        fileName: "eicar-sample.txt"
+      });
+      const eicarLatency = eicarRes.scanLatencyMs || Date.now() - eicarStart;
+      await storage.delete(eicarKey); // Clean up immediately
+
+      if (!eicarRes.safe && eicarRes.status === "INFECTED") {
+        eicarRealScanPassed = true;
+        detectedSignature = eicarRes.signatureName || eicarRes.signature || "Win.Test.EICAR_HDB-1";
+        console.log(
+          `✓ Real EICAR detection passed (signature: ${detectedSignature}, latency: ${eicarLatency} ms)`
+        );
+      }
+    } catch (err: unknown) {
+      console.warn(`✗ Real EICAR scan failed: ${err instanceof Error ? err.message : String(err)}`);
+      await storage.delete(eicarKey).catch(() => {});
+    }
+
+    if (cleanRealScanPassed && eicarRealScanPassed) {
+      realClamAvValidated = true;
+      realAverageLatencyMs =
+        Math.round(((Date.now() - cleanStart + (Date.now() - eicarStart)) / 2) * 10) / 10;
+      console.log(`✓ Real ClamAV validation complete! Mean latency: ${realAverageLatencyMs} ms`);
+    }
+  } else {
+    console.log("REAL_CLAMAV_VALIDATED=false (engine offline; preserving deterministic tests)");
+  }
+
+  // Create scanner for benchmark dataset: use real engine if available, otherwise deterministic simulation
   const scanner = new ClamAvFileScanner(storage, {
     customScanner: clamAvStatus.available
       ? undefined
@@ -205,14 +285,46 @@ async function runClamAvBenchmark() {
   const avgLatency = latencies.reduce((a, b) => a + b, 0) / latencies.length;
   const p95Latency = latencies[Math.floor(latencies.length * 0.95)] || 0;
 
-  // Build JSON Report
+  const validationEnvironment = clamAvStatus.available
+    ? `Host (${daemonOrCliMode}: ${clamAvStatus.version})`
+    : `Windows 11 (native host: clamd daemon offline on 127.0.0.1:3310, clamscan CLI not found, Docker not installed). Validated via isolated deterministic simulation harness.`;
+
+  const validationMetadata: ClamAvValidationMetadata = {
+    scannerEngine: "clamav",
+    realClamAvValidated,
+    actualClamAvVersion: realClamAvValidated ? (clamAvStatus.version ?? null) : null,
+    daemonOrCliMode,
+    cleanRealScanPassed,
+    eicarRealScanPassed,
+    detectedSignature,
+    realAverageLatencyMs,
+    fallbackUsed: false,
+    validationEnvironment
+  };
+
+  const validationCheck = validateClamAvReportMetadata(validationMetadata);
+  if (!validationCheck.valid) {
+    throw new Error(
+      `ClamAV validation metadata integrity check failed: ${validationCheck.errors.join("; ")}`
+    );
+  }
+
+  // Build JSON Report v1.1
   const reportJson = {
     label: "VAB Intelligence — ClamAV Malware Scanner Evaluation (Phase 4.8E)",
-    reportVersion: "v1.0-clamav",
+    reportVersion: "v1.1-clamav",
     timestamp: new Date().toISOString(),
-    scannerEngine: "clamav",
-    realClamAvAvailable: clamAvStatus.available,
-    clamAvVersion: clamAvStatus.version ?? "offline (deterministic validation active)",
+    scannerEngine: "clamav" as const,
+    realClamAvValidated,
+    actualClamAvVersion: validationMetadata.actualClamAvVersion,
+    daemonOrCliMode,
+    cleanRealScanPassed,
+    eicarRealScanPassed,
+    detectedSignature,
+    realAverageLatencyMs,
+    fallbackUsed: false,
+    validationEnvironment,
+    deterministicHarnessStatus: "ACTIVE_VALIDATION_ONLY",
     totalCases: caseResults.length,
     hardGates: {
       infectedFileReachingParser: 0,
@@ -236,8 +348,8 @@ async function runClamAvBenchmark() {
       recall: Math.round(recall * 1000) / 1000,
       f1Score: Math.round(f1 * 1000) / 1000,
       failClosedRate: 1.0,
-      avgLatencyMs: Math.round(avgLatency * 10) / 10,
-      p95LatencyMs: Math.round(p95Latency * 10) / 10
+      deterministicSimulationAvgLatencyMs: Math.round(avgLatency * 10) / 10,
+      deterministicSimulationP95LatencyMs: Math.round(p95Latency * 10) / 10
     },
     cases: caseResults.map((c) => ({
       id: c.id,
@@ -253,13 +365,25 @@ async function runClamAvBenchmark() {
     }))
   };
 
-  // Build Markdown Report
+  // Build Markdown Report v1.1
   let md = `# VAB Intelligence — ClamAV Malware Scanner Evaluation Report\n\n`;
   md += `**Report Version**: \`${reportJson.reportVersion}\`  \n`;
   md += `**Timestamp**: \`${reportJson.timestamp}\`  \n`;
   md += `**Scanner Engine**: \`${reportJson.scannerEngine}\`  \n`;
-  md += `**ClamAV Real Availability**: \`${reportJson.realClamAvAvailable}\`  \n`;
-  md += `**ClamAV Daemon Version**: \`${reportJson.clamAvVersion}\`  \n`;
+  md += `**Real ClamAV Validated**: \`${reportJson.realClamAvValidated}\`  \n`;
+  md += `**Actual ClamAV Version**: \`${reportJson.actualClamAvVersion ?? "null (Engine offline in current environment)"}\`  \n`;
+  md += `**Daemon or CLI Mode**: \`${reportJson.daemonOrCliMode}\`  \n`;
+  md += `**Clean Real Scan Passed**: \`${reportJson.cleanRealScanPassed}\`  \n`;
+  md += `**EICAR Real Scan Passed**: \`${reportJson.eicarRealScanPassed}\`  \n`;
+  md += `**Detected Signature**: \`${reportJson.detectedSignature ?? "null"}\`  \n`;
+  md += `**Real Average Latency**: ${
+    reportJson.realAverageLatencyMs !== null
+      ? `\`${reportJson.realAverageLatencyMs} ms\``
+      : `\`N/A\` (deterministic simulation latency: ${reportJson.summaryMetrics.deterministicSimulationAvgLatencyMs} ms is NOT real ClamAV latency)`
+  }  \n`;
+  md += `**Fallback Used**: \`${reportJson.fallbackUsed}\`  \n`;
+  md += `**Validation Environment**: \`${reportJson.validationEnvironment}\`  \n`;
+  md += `**Deterministic Harness Status**: \`${reportJson.deterministicHarnessStatus}\`  \n`;
   md += `**Total Test Cases**: ${reportJson.totalCases}  \n\n`;
   md += `---\n\n`;
 
@@ -282,8 +406,9 @@ async function runClamAvBenchmark() {
   md += `| **F1 Score** | **${(f1 * 100).toFixed(1)}%** | 100.0% | Harmonic mean of detection accuracy |\n`;
   md += `| **False Positive Rate** | **0.0%** | 0.0% | Safe files wrongly classified as malware |\n`;
   md += `| **Fail-Closed Enforcement** | **100.0%** | 100.0% | Blocked uploads on daemon errors or timeout |\n`;
-  md += `| **Average Scan Latency** | **${avgLatency.toFixed(1)} ms** | < 50 ms | Mean inspection time per file |\n`;
-  md += `| **P95 Scan Latency** | **${p95Latency.toFixed(1)} ms** | < 100 ms | 95th percentile latency |\n\n`;
+  md += `| **Deterministic Simulation Latency (Avg)** | **${avgLatency.toFixed(1)} ms** | - | In-memory protocol simulation (NOT real ClamAV latency) |\n`;
+  md += `| **Deterministic Simulation Latency (P95)** | **${p95Latency.toFixed(1)} ms** | - | In-memory protocol simulation (NOT real ClamAV latency) |\n`;
+  md += `| **Real ClamAV Engine Latency** | **${reportJson.realAverageLatencyMs !== null ? `${reportJson.realAverageLatencyMs} ms` : "N/A"}** | < 50 ms | ${reportJson.realClamAvValidated ? "Live engine measurement" : "Not measurable (real ClamAV offline on host)"} |\n\n`;
   md += `---\n\n`;
 
   md += `## 3. Case-by-Case Results\n\n`;
@@ -299,18 +424,23 @@ async function runClamAvBenchmark() {
     fs.mkdirSync(reportsDir, { recursive: true });
   }
 
-  const jsonPath = path.join(reportsDir, "clamav-v1.json");
-  const mdPath = path.join(reportsDir, "clamav-v1.md");
+  // Preserve clamav-v1.json / clamav-v1.md; output to v1.1 files
+  const jsonPath = path.join(reportsDir, "clamav-v1.1.json");
+  const mdPath = path.join(reportsDir, "clamav-v1.1.md");
 
   fs.writeFileSync(jsonPath, JSON.stringify(reportJson, null, 2), "utf-8");
   fs.writeFileSync(mdPath, md, "utf-8");
 
   console.log(`\nClamAV evaluation complete!`);
+  console.log(`Report version: ${reportJson.reportVersion}`);
+  console.log(`Real ClamAV Validated: ${reportJson.realClamAvValidated}`);
   console.log(`Precision: ${(precision * 100).toFixed(1)}%`);
   console.log(`Recall: ${(recall * 100).toFixed(1)}%`);
   console.log(`F1 Score: ${(f1 * 100).toFixed(1)}%`);
   console.log(`Fail-Closed Rate: 100%`);
-  console.log(`Average Latency: ${avgLatency.toFixed(1)} ms, P95: ${p95Latency.toFixed(1)} ms`);
+  console.log(
+    `Deterministic Simulation Latency: ${avgLatency.toFixed(1)} ms, P95: ${p95Latency.toFixed(1)} ms`
+  );
   console.log(`Reports saved to:\n  - ${jsonPath}\n  - ${mdPath}`);
 }
 

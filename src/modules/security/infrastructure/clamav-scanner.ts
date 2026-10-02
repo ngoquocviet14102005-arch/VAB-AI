@@ -35,6 +35,85 @@ export interface ClamAvScanResult {
   scannedAt: Date;
 }
 
+export interface ClamAvValidationMetadata {
+  scannerEngine: "clamav";
+  realClamAvValidated: boolean;
+  actualClamAvVersion: string | null;
+  daemonOrCliMode: "daemon_tcp" | "cli_subprocess" | "offline";
+  cleanRealScanPassed: boolean;
+  eicarRealScanPassed: boolean;
+  detectedSignature: string | null;
+  realAverageLatencyMs: number | null;
+  fallbackUsed: boolean;
+  validationEnvironment: string;
+}
+
+/**
+ * Validates report metadata to prevent falsely claiming real ClamAV validation
+ * when the engine was offline or simulated.
+ */
+export function validateClamAvReportMetadata(metadata: ClamAvValidationMetadata): {
+  valid: boolean;
+  errors: string[];
+} {
+  const errors: string[] = [];
+
+  if (metadata.scannerEngine !== "clamav") {
+    errors.push(`scannerEngine must be "clamav", received: ${metadata.scannerEngine}`);
+  }
+
+  if (metadata.realClamAvValidated) {
+    if (
+      !metadata.actualClamAvVersion ||
+      metadata.actualClamAvVersion.toLowerCase().includes("offline") ||
+      metadata.actualClamAvVersion.toLowerCase().includes("simulat")
+    ) {
+      errors.push(
+        "realClamAvValidated=true requires an authentic actualClamAvVersion from a live ClamAV engine"
+      );
+    }
+    if (!metadata.cleanRealScanPassed) {
+      errors.push("realClamAvValidated=true requires cleanRealScanPassed=true");
+    }
+    if (!metadata.eicarRealScanPassed) {
+      errors.push("realClamAvValidated=true requires eicarRealScanPassed=true");
+    }
+    if (!metadata.detectedSignature) {
+      errors.push("realClamAvValidated=true requires detectedSignature from real EICAR detection");
+    }
+    if (metadata.realAverageLatencyMs === null || metadata.realAverageLatencyMs === undefined) {
+      errors.push("realClamAvValidated=true requires measured realAverageLatencyMs");
+    }
+    if (metadata.fallbackUsed) {
+      errors.push("realClamAvValidated=true requires fallbackUsed=false");
+    }
+    if (metadata.daemonOrCliMode === "offline") {
+      errors.push("realClamAvValidated=true cannot have daemonOrCliMode='offline'");
+    }
+  } else {
+    if (metadata.realAverageLatencyMs !== null && metadata.realAverageLatencyMs !== undefined) {
+      errors.push(
+        "realClamAvValidated=false must have realAverageLatencyMs=null (cannot describe deterministic harness latency as real ClamAV latency)"
+      );
+    }
+    if (metadata.cleanRealScanPassed) {
+      errors.push(
+        "realClamAvValidated=false cannot report cleanRealScanPassed=true without a real engine execution"
+      );
+    }
+    if (metadata.eicarRealScanPassed) {
+      errors.push(
+        "realClamAvValidated=false cannot report eicarRealScanPassed=true without a real engine execution"
+      );
+    }
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors
+  };
+}
+
 export class ScannerSecurityError extends Error {
   readonly code: "SCANNER_UNAVAILABLE" | "SCANNER_TIMEOUT" | "SCANNER_ERROR" | "MALWARE_DETECTED";
   readonly details?: string;
@@ -263,6 +342,7 @@ export async function isClamAvAvailable(options: ClamAvScannerOptions = {}): Pro
   available: boolean;
   version?: string;
   engine: "clamav";
+  mode?: "daemon_tcp" | "cli_subprocess";
   reason?: string;
 }> {
   const host = options.host ?? DEFAULT_CLAMAV_HOST;
@@ -273,13 +353,20 @@ export async function isClamAvAvailable(options: ClamAvScannerOptions = {}): Pro
     return {
       available: true,
       version: tcpCheck.version,
-      engine: "clamav"
+      engine: "clamav",
+      mode: "daemon_tcp"
     };
   }
 
-  // Optional: check clamscan CLI if binary is specified or in PATH
-  const binary = options.binaryPath ?? process.env.CLAMAV_BINARY_PATH;
-  if (binary) {
+  // Check CLI binary: either explicit binaryPath, env var, or PATH binaries (clamdscan, clamscan)
+  const candidateBinaries = [
+    options.binaryPath,
+    process.env.CLAMAV_BINARY_PATH,
+    "clamdscan",
+    "clamscan"
+  ].filter((b): b is string => Boolean(b));
+
+  for (const binary of candidateBinaries) {
     try {
       const versionStr = await new Promise<string>((resolve, reject) => {
         const proc = spawn(binary, ["--version"], {
@@ -297,21 +384,18 @@ export async function isClamAvAvailable(options: ClamAvScannerOptions = {}): Pro
       return {
         available: true,
         version: versionStr,
-        engine: "clamav"
-      };
-    } catch (cliErr: unknown) {
-      return {
-        available: false,
         engine: "clamav",
-        reason: `Daemon unavailable at ${host}:${port}; CLI check failed: ${cliErr instanceof Error ? cliErr.message : String(cliErr)}`
+        mode: "cli_subprocess"
       };
+    } catch {
+      // Continue to next candidate binary
     }
   }
 
   return {
     available: false,
     engine: "clamav",
-    reason: tcpCheck.reason ?? `ClamAV daemon unavailable at ${host}:${port}`
+    reason: tcpCheck.reason ?? `ClamAV daemon unavailable at ${host}:${port}; no CLI binary in PATH`
   };
 }
 

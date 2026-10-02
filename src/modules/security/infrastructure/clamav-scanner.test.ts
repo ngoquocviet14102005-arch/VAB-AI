@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ClamAvFileScanner, ScannerSecurityError, isClamAvAvailable } from "./clamav-scanner";
+import {
+  ClamAvFileScanner,
+  ScannerSecurityError,
+  isClamAvAvailable,
+  validateClamAvReportMetadata,
+  type ClamAvValidationMetadata
+} from "./clamav-scanner";
 import { getFileScanner } from "./file-scanner-factory";
 import { DevelopmentFileScanner } from "./dev-file-scanner";
 import type { ObjectStorage, StoredObject } from "@/modules/files/application/contracts";
@@ -223,6 +229,112 @@ describe("ClamAV Malware Scanner Adapter", () => {
 
       const serialized = JSON.stringify(result);
       expect(serialized).not.toContain(sensitiveSecret);
+    });
+  });
+
+  describe("ClamAV Validation Report Integrity Guard", () => {
+    it("rejects claiming realClamAvValidated=true when actual engine version is missing or offline", () => {
+      const invalidMeta: ClamAvValidationMetadata = {
+        scannerEngine: "clamav",
+        realClamAvValidated: true,
+        actualClamAvVersion: null,
+        daemonOrCliMode: "daemon_tcp",
+        cleanRealScanPassed: true,
+        eicarRealScanPassed: true,
+        detectedSignature: "Win.Test.EICAR_HDB-1_FOUND",
+        realAverageLatencyMs: 15.2,
+        fallbackUsed: false,
+        validationEnvironment: "Test"
+      };
+
+      const check = validateClamAvReportMetadata(invalidMeta);
+      expect(check.valid).toBe(false);
+      expect(check.errors.some((e) => e.includes("actualClamAvVersion"))).toBe(true);
+    });
+
+    it("rejects claiming realClamAvValidated=true if clean scan or eicar scan failed", () => {
+      const invalidClean: ClamAvValidationMetadata = {
+        scannerEngine: "clamav",
+        realClamAvValidated: true,
+        actualClamAvVersion: "ClamAV 1.4.1",
+        daemonOrCliMode: "daemon_tcp",
+        cleanRealScanPassed: false,
+        eicarRealScanPassed: true,
+        detectedSignature: "Win.Test.EICAR_HDB-1_FOUND",
+        realAverageLatencyMs: 12.0,
+        fallbackUsed: false,
+        validationEnvironment: "Test"
+      };
+
+      const checkClean = validateClamAvReportMetadata(invalidClean);
+      expect(checkClean.valid).toBe(false);
+      expect(checkClean.errors.some((e) => e.includes("cleanRealScanPassed"))).toBe(true);
+
+      const invalidEicar: ClamAvValidationMetadata = {
+        ...invalidClean,
+        cleanRealScanPassed: true,
+        eicarRealScanPassed: false
+      };
+      const checkEicar = validateClamAvReportMetadata(invalidEicar);
+      expect(checkEicar.valid).toBe(false);
+      expect(checkEicar.errors.some((e) => e.includes("eicarRealScanPassed"))).toBe(true);
+    });
+
+    it("rejects reporting realAverageLatencyMs when real engine was offline", () => {
+      const invalidLatency: ClamAvValidationMetadata = {
+        scannerEngine: "clamav",
+        realClamAvValidated: false,
+        actualClamAvVersion: null,
+        daemonOrCliMode: "offline",
+        cleanRealScanPassed: false,
+        eicarRealScanPassed: false,
+        detectedSignature: null,
+        realAverageLatencyMs: 0.1, // simulation latency illegally masquerading as real latency
+        fallbackUsed: false,
+        validationEnvironment: "Deterministic simulation"
+      };
+
+      const check = validateClamAvReportMetadata(invalidLatency);
+      expect(check.valid).toBe(false);
+      expect(check.errors.some((e) => e.includes("realAverageLatencyMs=null"))).toBe(true);
+    });
+
+    it("accepts honest offline validation report metadata", () => {
+      const validOffline: ClamAvValidationMetadata = {
+        scannerEngine: "clamav",
+        realClamAvValidated: false,
+        actualClamAvVersion: null,
+        daemonOrCliMode: "offline",
+        cleanRealScanPassed: false,
+        eicarRealScanPassed: false,
+        detectedSignature: null,
+        realAverageLatencyMs: null,
+        fallbackUsed: false,
+        validationEnvironment: "Deterministic harness"
+      };
+
+      const check = validateClamAvReportMetadata(validOffline);
+      expect(check.valid).toBe(true);
+      expect(check.errors).toHaveLength(0);
+    });
+
+    it("accepts genuine live engine validation report metadata", () => {
+      const validOnline: ClamAvValidationMetadata = {
+        scannerEngine: "clamav",
+        realClamAvValidated: true,
+        actualClamAvVersion: "ClamAV 1.4.1/27400",
+        daemonOrCliMode: "daemon_tcp",
+        cleanRealScanPassed: true,
+        eicarRealScanPassed: true,
+        detectedSignature: "Win.Test.EICAR_HDB-1_FOUND",
+        realAverageLatencyMs: 14.8,
+        fallbackUsed: false,
+        validationEnvironment: "Local daemon"
+      };
+
+      const check = validateClamAvReportMetadata(validOnline);
+      expect(check.valid).toBe(true);
+      expect(check.errors).toHaveLength(0);
     });
   });
 });
