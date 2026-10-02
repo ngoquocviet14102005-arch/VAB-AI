@@ -398,7 +398,7 @@ export async function isPresidioAvailable(pythonExecutable?: string): Promise<{
 }> {
   const python = pythonExecutable ?? resolveDefaultPython();
   try {
-    const stdout = await runPythonScript(python, [PRESIDIO_SCRIPT, "--check"], undefined, 15_000);
+    const stdout = await runPythonScript(python, [PRESIDIO_SCRIPT, "--check"], undefined, 30_000);
     const result = JSON.parse(stdout.trim()) as {
       available: boolean;
       analyzerVersion?: string;

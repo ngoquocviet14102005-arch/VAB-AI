@@ -6,7 +6,7 @@ import type { AuthenticatedUser } from "@/modules/auth/domain/types";
 import { ownedConversation, ChatError } from "./service";
 import { validateUploadedFile } from "@/modules/files/application/file-validation";
 import { objectStorage } from "@/modules/files/infrastructure/local-object-storage";
-import { DevelopmentFileScanner } from "@/modules/security/infrastructure/dev-file-scanner";
+import { getFileScanner } from "@/modules/security/infrastructure/file-scanner-factory";
 import { parserRegistry } from "@/modules/knowledge/infrastructure/parsers";
 import { piiRedactor } from "@/modules/security/application/pii";
 import { loginRateLimiter } from "@/modules/security/application/contracts";
@@ -30,7 +30,7 @@ export async function attach(user: AuthenticatedUser, conversationId: string, fi
   const destination = "temporary/chat/" + user.id + "/" + randomUUID() + "/" + valid.fileName;
   await objectStorage.put(key, valid.bytes, valid.mimeType);
   try {
-    const scan = await new DevelopmentFileScanner(objectStorage).scan({
+    const scan = await getFileScanner(objectStorage).scan({
       storageKey: key,
       mimeType: valid.mimeType,
       fileName: valid.fileName

@@ -37,7 +37,8 @@
     "eval:rag:bge": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import ./scripts/node-os-userinfo-shim.mjs --import ./scripts/server-boundary.mjs --import tsx evaluation/runner.ts --bge",
     "eval:reranker:benchmark": "node --import ./scripts/node-os-userinfo-shim.mjs --import ./scripts/server-boundary.mjs --import tsx evaluation/reranker-benchmark/run-benchmark.ts",
     "eval:reranker:compare": "node --import ./scripts/node-os-userinfo-shim.mjs --import ./scripts/server-boundary.mjs --import tsx evaluation/compare.ts evaluation/reports/baseline-v1.1.json evaluation/reports/bge-v1.json",
-    "eval:pii": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import ./scripts/node-os-userinfo-shim.mjs --import ./scripts/server-boundary.mjs --import tsx evaluation/presidio-benchmark/run-benchmark.ts"
+    "eval:pii": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import ./scripts/node-os-userinfo-shim.mjs --import ./scripts/server-boundary.mjs --import tsx evaluation/presidio-benchmark/run-benchmark.ts",
+    "eval:clamav": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import ./scripts/node-os-userinfo-shim.mjs --import ./scripts/server-boundary.mjs --import tsx evaluation/clamav-benchmark/run-benchmark.ts"
   },
   "dependencies": {
     "bcryptjs": "latest",

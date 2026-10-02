@@ -23,17 +23,30 @@ export function inspectDevelopmentSignatures(bytes: Uint8Array) {
  * but is not an antivirus engine. Production refuses to use it unless an explicit scanner is wired.
  */
 export class DevelopmentFileScanner implements FileScanner {
+  readonly engineName = "dev" as const;
+
   constructor(private readonly storage: ObjectStorage) {}
 
   async scan(input: { storageKey: string; mimeType: string; fileName: string }) {
-    if (process.env.NODE_ENV === "production") {
+    if (process.env.NODE_ENV === "production" && process.env.FILE_SCANNER !== "dev") {
       throw new Error("A production malware scanner is required");
     }
+    const started = Date.now();
     const bytes = await this.storage.read(input.storageKey);
     const inspected = inspectDevelopmentSignatures(bytes);
+    const latencyMs = Date.now() - started;
+
     return {
-      ...inspected,
+      safe: inspected.safe,
+      status: (inspected.safe ? "CLEAN" : "INFECTED") as "CLEAN" | "INFECTED",
+      scannerEngine: "dev" as const,
       provider: "development-signature-scanner",
+      signature: inspected.signature,
+      signatureName: inspected.signature,
+      reason: inspected.reason,
+      failureReason: inspected.reason,
+      scanLatencyMs: latencyMs,
+      fallbackUsed: false,
       scannedAt: new Date(),
       productionReady: false
     };

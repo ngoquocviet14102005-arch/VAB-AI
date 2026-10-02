@@ -17,7 +17,7 @@ import {
   type ValidatedFile
 } from "@/modules/files/application/file-validation";
 import type { FileScanner } from "@/modules/security/application/contracts";
-import { DevelopmentFileScanner } from "@/modules/security/infrastructure/dev-file-scanner";
+import { getFileScanner } from "@/modules/security/infrastructure/file-scanner-factory";
 import { extractDocument } from "@/modules/knowledge/application/extraction-orchestrator";
 import { createChunks } from "@/modules/knowledge/application/chunker";
 import { getParserRegistry } from "@/modules/knowledge/infrastructure/parsers";
@@ -149,7 +149,7 @@ export async function ingestDocument(
   dependencies: { storage?: ObjectStorage; scanner?: FileScanner } = {}
 ) {
   const storage = dependencies.storage ?? objectStorage;
-  const scanner = dependencies.scanner ?? new DevelopmentFileScanner(storage);
+  const scanner = dependencies.scanner ?? getFileScanner(storage);
   const file = await validateUploadedFile(fileInput);
   const duplicate = await findAuthorizedDuplicate(user, file.checksumSha256);
   if (duplicate && (!metadata.documentId || duplicate.documentId === metadata.documentId)) {

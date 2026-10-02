@@ -6,7 +6,7 @@ import { getDb } from "@/modules/database/client";
 import { caseEvents, caseFiles } from "@/modules/database/schema";
 import { validateUploadedFile } from "@/modules/files/application/file-validation";
 import { objectStorage } from "@/modules/files/infrastructure/local-object-storage";
-import { DevelopmentFileScanner } from "@/modules/security/infrastructure/dev-file-scanner";
+import { getFileScanner } from "@/modules/security/infrastructure/file-scanner-factory";
 import { auditService } from "@/modules/audit/application/audit-service";
 import { canManageCase } from "./policy";
 import { CaseError, getAuthorizedCase } from "./service";
@@ -24,7 +24,7 @@ export async function uploadCaseFile(user: AuthenticatedUser, caseId: string, fi
   const destination = `temporary/cases/${caseId}/${randomUUID()}/${valid.fileName}`;
   await objectStorage.put(quarantine, valid.bytes, valid.mimeType);
   try {
-    const scan = await new DevelopmentFileScanner(objectStorage).scan({
+    const scan = await getFileScanner(objectStorage).scan({
       storageKey: quarantine,
       mimeType: valid.mimeType,
       fileName: valid.fileName
