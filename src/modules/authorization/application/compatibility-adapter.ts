@@ -12,6 +12,8 @@
  * - Phase 4 canUserViewDocument behavior is UNCHANGED.
  * - The adapter exposes which engine made the decision: "v1" | "v2".
  * - No unauthorized chunk may reach BGE regardless of engine version.
+ * - If a document is marked/configured for V2 but its policy cannot be safely evaluated:
+ *   FAIL CLOSED (DENY) — never silently route to V1.
  */
 import "server-only";
 
@@ -31,6 +33,12 @@ import {
   deriveEffectiveClearance
 } from "@/modules/authorization/domain/engine-v2";
 import type { AuthorizationContext } from "@/modules/authorization/domain/engine-v2";
+import type { Source } from "@/modules/rag/application/answer";
+import {
+  loadDocumentAccessPolicies,
+  loadUserAccessPrincipalV2,
+  loadAuthorizationContext
+} from "./policy-loader";
 
 // ─── Adapter result ───────────────────────────────────────────────────────────
 
@@ -81,12 +89,14 @@ export interface AdapterInput {
   user: AuthenticatedUser;
   /** Phase 4 document resource — always provided for fallback */
   v1Resource: DocumentAccessResource;
+  /** Whether the document has a designated V2 policy */
+  hasV2Policy?: boolean;
   /** V2 principal — provided when V2 path should be tried */
   v2Principal?: UserAccessPrincipalV2 | null;
   /** V2 document lifecycle snapshot */
   v2Lifecycle?: DocumentLifecycleSnapshot | null;
   /** V2 document access policy (null = no Phase 5 policy exists → use V1) */
-  v2Policy?: DocumentAccessPolicyV2 | null;
+  v2Policy?: DocumentAccessPolicyV2 | null | "INVALID";
   /** V2 org unit hierarchy context */
   v2Context?: AuthorizationContext | null;
 }
@@ -95,21 +105,173 @@ export interface AdapterInput {
  * Resolve which authorization engine to use and evaluate.
  *
  * Decision rule:
- *   - v2Policy is set and v2Principal/v2Lifecycle/v2Context are available → use V2
- *   - Otherwise → use V1 (Phase 4 behavior)
+ *   - isV2Configured is true:
+ *     - If v2Policy is "INVALID" or prerequisites missing: FAIL CLOSED (DENY, engine="v2")
+ *     - If valid: evaluate with AuthorizationEngineV2 (engine="v2")
+ *   - Otherwise: use V1 (Phase 4 behavior, engine="v1")
  *
  * Absence of V2 policy NEVER widens access. If V2 policy is missing, V1 applies its
  * own conservative deny logic.
  */
 export function resolveAndEvaluate(input: AdapterInput): CompatibilityAuthResult {
-  const { user, v1Resource, v2Principal, v2Lifecycle, v2Policy, v2Context } = input;
+  const { user, v1Resource, hasV2Policy, v2Principal, v2Lifecycle, v2Policy, v2Context } = input;
 
-  if (v2Policy && v2Principal && v2Lifecycle && v2Context) {
+  const isV2Configured = hasV2Policy === true || (v2Policy !== undefined && v2Policy !== null);
+
+  if (isV2Configured) {
+    // If marked or configured for V2, but policy is invalid or evaluation prerequisites are missing:
+    // FAIL CLOSED. Never silently fall back to V1!
+    if (v2Policy === "INVALID" || !v2Policy || !v2Principal || !v2Lifecycle || !v2Context) {
+      return {
+        allowed: false,
+        authorizationEngine: "v2",
+        v2Result: {
+          decision: "DENY",
+          reasonCodes: ["DOCUMENT_NOT_ACTIVE"],
+          steps: [
+            {
+              step: 0,
+              label: "Policy Integrity & Fail-Closed Safety",
+              outcome: "DENY",
+              reasonCode: "DOCUMENT_NOT_ACTIVE",
+              detail:
+                "Document marked for V2 authorization but V2 policy, principal, or context is invalid or incomplete (fail-closed)"
+            }
+          ],
+          matchedPolicyId: typeof v2Policy === "object" && v2Policy ? v2Policy.policyId : null,
+          effectiveClearance: v2Principal?.effectiveClearance ?? null,
+          effectiveScope: null,
+          engineVersion: "v2"
+        }
+      };
+    }
+
     return evaluateV2(v2Principal, v2Lifecycle, v2Policy, v2Context);
   }
 
   // No V2 policy → fall back to V1. This is the safe path.
   return evaluateV1(user, v1Resource);
+}
+
+// ─── Candidates Authorizer for Retrieval Runtime ──────────────────────────────
+
+export interface AuthorizeCandidatesOptions {
+  principalV2?: UserAccessPrincipalV2 | null;
+  policyMap?: Map<string, DocumentAccessPolicyV2 | "INVALID">;
+  orgContext?: AuthorizationContext;
+  policyLoader?: (
+    documentIds: string[]
+  ) => Promise<Map<string, DocumentAccessPolicyV2 | "INVALID">>;
+  principalLoader?: (userId: string) => Promise<UserAccessPrincipalV2 | null>;
+  contextLoader?: () => Promise<AuthorizationContext>;
+}
+
+/**
+ * Evaluates candidate chunks discovered during retrieval against the authorization compatibility adapter.
+ *
+ * Rules:
+ * - V1 document (no V2 policy): evaluated by V1 authorization (`authorizationEngine: "v1"`).
+ * - V2 document (has V2 policy): evaluated by `AuthorizationEngineV2` (`authorizationEngine: "v2"`).
+ * - Invalid/corrupt V2 policy: fails closed (DENY, `authorizationEngine: "v2"`).
+ * - Returns ONLY authorized sources.
+ */
+export async function authorizeCandidates(
+  candidates: Source[],
+  user: AuthenticatedUser,
+  options: AuthorizeCandidatesOptions = {}
+): Promise<{
+  authorized: Source[];
+  denied: Array<{ sourceId: string; documentId: string; engine: "v1" | "v2"; reason: string }>;
+}> {
+  if (candidates.length === 0) {
+    return { authorized: [], denied: [] };
+  }
+
+  const documentIds = Array.from(new Set(candidates.map((c) => c.documentId)));
+
+  // 1. Load policies
+  let policyMap: Map<string, DocumentAccessPolicyV2 | "INVALID">;
+  if (options.policyMap) {
+    policyMap = options.policyMap;
+  } else if (options.policyLoader) {
+    policyMap = await options.policyLoader(documentIds);
+  } else {
+    policyMap = await loadDocumentAccessPolicies(documentIds);
+  }
+
+  // 2. Load V2 principal
+  let principal: UserAccessPrincipalV2;
+  if (options.principalV2 !== undefined && options.principalV2 !== null) {
+    principal = options.principalV2;
+  } else {
+    const loadedPrincipal = options.principalLoader
+      ? await options.principalLoader(user.id)
+      : await loadUserAccessPrincipalV2(user.id);
+    principal = loadedPrincipal ?? buildFallbackPrincipalFromV1User(user);
+  }
+
+  // 3. Load org context
+  let orgContext: AuthorizationContext;
+  if (options.orgContext) {
+    orgContext = options.orgContext;
+  } else {
+    orgContext = options.contextLoader
+      ? await options.contextLoader()
+      : await loadAuthorizationContext();
+  }
+
+  const authorized: Source[] = [];
+  const denied: Array<{
+    sourceId: string;
+    documentId: string;
+    engine: "v1" | "v2";
+    reason: string;
+  }> = [];
+
+  for (const candidate of candidates) {
+    const v2Policy = policyMap.get(candidate.documentId);
+    const hasV2Policy = policyMap.has(candidate.documentId);
+
+    const lifecycle: DocumentLifecycleSnapshot = {
+      status: (candidate.status as DocumentLifecycleSnapshot["status"]) ?? "ACTIVE",
+      processingStatus: candidate.versionStatus ?? "INDEX_READY",
+      aiProcessingAllowed: true,
+      effectiveAt: candidate.effectiveAt ? new Date(candidate.effectiveAt) : null,
+      expiresAt: null
+    };
+
+    const v1Resource: DocumentAccessResource = {
+      classification: candidate.classification as DocumentAccessResource["classification"],
+      ownerDepartmentId: candidate.departmentId ?? null,
+      permissions: []
+    };
+
+    const evalResult = resolveAndEvaluate({
+      user,
+      v1Resource,
+      hasV2Policy,
+      v2Policy,
+      v2Principal: principal,
+      v2Lifecycle: lifecycle,
+      v2Context: orgContext
+    });
+
+    if (evalResult.allowed) {
+      authorized.push({
+        ...candidate,
+        authorizationEngine: evalResult.authorizationEngine
+      });
+    } else {
+      denied.push({
+        sourceId: candidate.id,
+        documentId: candidate.documentId,
+        engine: evalResult.authorizationEngine,
+        reason: evalResult.v2Result?.reasonCodes.join(", ") ?? "V1_DENIED"
+      });
+    }
+  }
+
+  return { authorized, denied };
 }
 
 // ─── Principal builder ─────────────────────────────────────────────────────────

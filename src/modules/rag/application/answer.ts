@@ -34,6 +34,10 @@ export type Source = {
   externalAllowed: boolean;
   score: number;
   label?: string;
+  authorizationEngine?: "v1" | "v2";
+  status?: string;
+  versionStatus?: string;
+  departmentId?: string | null;
 };
 export function insufficient(english = false, warning?: string): Answer {
   return {

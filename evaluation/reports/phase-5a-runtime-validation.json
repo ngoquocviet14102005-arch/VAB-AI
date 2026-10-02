@@ -1,0 +1,112 @@
+{
+  "phase": "5A",
+  "audit": "Phase 5A Runtime Integration & Reranker Boundary Validation",
+  "branch": "phase-5a-foundation",
+  "baseCommit": "dd06ceb (phase: add enterprise authorization foundation)",
+  "timestamp": "2026-10-02T19:58:00+07:00",
+  "runtimeCallSite": {
+    "module": "src/modules/rag/application/retrieval.ts",
+    "function": "retrieve()",
+    "adapterFunction": "authorizeCandidates()",
+    "location": "Post-candidate-discovery, pre-reranker-input boundary"
+  },
+  "hardGates": {
+    "unauthorizedV2ChunksReachingBGE": 0,
+    "unauthorizedV1ChunksReachingBGE": 0,
+    "unauthorizedV2ContentReachingProvider": 0,
+    "invalidV2PolicyWideningAccess": 0,
+    "legacyV1AccessRegression": 0,
+    "phase4GoldenRegressionCasesExecuted": 34,
+    "explicitDenyBehaviorUnchanged": true,
+    "systemAdminBusinessBypass": 0
+  },
+  "runtimeOrdering": [
+    "1. query",
+    "2. candidate discovery (scopedChunks SQL or candidate pool)",
+    "3. authorization compatibility adapter (authorizeCandidates)",
+    "   -> V1 document => canUserViewDocument (Phase 4 engine)",
+    "   -> V2 document => AuthorizationEngineV2 (10-step chain)",
+    "   -> Invalid V2 policy => FAIL-CLOSED (DENY, engine='v2')",
+    "4. authorized chunks only",
+    "5. BGE reranker adapter (or deterministic fusion reranker)",
+    "6. context projection (retaining authorizationEngine metadata)",
+    "7. grounding & outbound provider boundary"
+  ],
+  "boundaryProofs": {
+    "candidateDiscoveryTotal": 4,
+    "candidateDiscoveryBreakdown": {
+      "legacyV1Allowed": 1,
+      "v2Allowed": 1,
+      "v2Denied": 1,
+      "legacyV1Denied": 1
+    },
+    "rerankerInputCandidateCount": 2,
+    "rerankerInputCandidateIds": [
+      "chunk-v1-allowed",
+      "chunk-v2-allowed"
+    ],
+    "unauthorizedV2ChunksInRerankerInput": 0,
+    "unauthorizedV1ChunksInRerankerInput": 0,
+    "providerContentLeakage": 0
+  },
+  "diagnostics": {
+    "v1DocumentTag": "authorizationEngine = 'v1'",
+    "v2DocumentTag": "authorizationEngine = 'v2'",
+    "leakageInUserFacingLabels": false
+  },
+  "dbMigrationValidation": {
+    "localPostgreSqlAvailable": true,
+    "migrationApplied": "drizzle/0007_phase_5a_enterprise_authorization.sql",
+    "dbMigrationValidated": true,
+    "isProductionMigration": false,
+    "verifiedTables": [
+      "org_units",
+      "positions",
+      "functional_roles",
+      "user_org_assignments",
+      "document_access_policies",
+      "document_policy_positions"
+    ],
+    "policyLoaderIntegrationPassed": true
+  },
+  "regressionAudit": {
+    "evalCommand": "npm run eval:rag:test",
+    "packageJsonScript": "node ./node_modules/vitest/vitest.mjs run src/modules/rag/evaluation/rag-evaluation.test.ts evaluation/evaluation.test.ts",
+    "goldenCasesExecuted": 34,
+    "goldenCasesPassed": 34,
+    "goldenCasesFailed": 0,
+    "countClarification": "In the previous turn, the agent invoked vitest targeting only src/modules/rag/evaluation/rag-evaluation.test.ts (23 tests), omitting evaluation/evaluation.test.ts (11 tests). When npm run eval:rag:test is run as defined in package.json, all 34 golden cases execute and pass."
+  },
+  "testResults": {
+    "runtimeRetrievalTests": {
+      "file": "src/modules/authorization/application/runtime-retrieval.test.ts",
+      "total": 5,
+      "passed": 5,
+      "failed": 0
+    },
+    "policyLoaderTests": {
+      "file": "src/modules/authorization/application/policy-loader.test.ts",
+      "total": 3,
+      "passed": 3,
+      "failed": 0
+    },
+    "engineV2Tests": {
+      "file": "src/modules/authorization/domain/engine-v2.test.ts",
+      "total": 50,
+      "passed": 50,
+      "failed": 0
+    },
+    "totalAuthorizationTests": 58,
+    "passedAuthorizationTests": 58
+  },
+  "phase5BConfirmation": {
+    "phase5BWorkBegan": false,
+    "khdnPilotSeeded": false,
+    "adminUiCreated": false,
+    "delegationImplemented": false
+  },
+  "readiness": {
+    "isPhase5AReadyToFreeze": true,
+    "mayPhase5BBegin": true
+  }
+}

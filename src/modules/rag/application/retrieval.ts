@@ -9,6 +9,12 @@ import { aiConfig } from "@/modules/ai/application/config";
 import { piiRedactor } from "@/modules/security/application/pii";
 import type { EmbeddingProvider } from "./contracts";
 import { embeddingFingerprint } from "./embeddings";
+import {
+  authorizeCandidates,
+  type AuthorizeCandidatesOptions
+} from "@/modules/authorization/application/compatibility-adapter";
+import type { RerankerAdapter } from "../infrastructure/bge-reranker";
+import { getRerankerAdapter } from "../infrastructure/bge-reranker";
 
 const PRIORITY = [
   "REGULATION",
@@ -69,6 +75,9 @@ export async function retrieve(
     provider?: EmbeddingProvider;
     signal?: AbortSignal;
     mode?: "lexical" | "vector" | "hybrid";
+    reranker?: RerankerAdapter;
+    candidates?: Source[];
+    authorizationOptions?: AuthorizeCandidatesOptions;
   } = {}
 ) {
   const config = aiConfig();
@@ -88,42 +97,91 @@ export async function retrieve(
       embeddingTokens: undefined as number | undefined
     };
   const queryText = words.join(" | ");
-  const base = scopedChunks(user, Boolean(options.external));
-  const lexical =
-    options.mode === "vector"
-      ? []
-      : await getDb().execute<Source & Record<string, unknown>>(sql`
-    with eligible as materialized (${base})
-    select *,ts_rank_cd(to_tsvector('simple',title || ' ' || content),to_tsquery('simple',${queryText})) as score
-    from eligible where to_tsvector('simple',title || ' ' || content) @@ to_tsquery('simple',${queryText})
-    order by score desc,id limit ${config.candidates}`);
+
+  let lexical: Source[] = [];
   let vector: Source[] = [];
   let vectorFailed = false;
   let embeddingTokens: number | undefined;
-  if (options.mode !== "lexical")
-    try {
-      const provider: EmbeddingProvider = options.provider ?? providers().embedding;
-      const result = await provider.embed([safe], options.signal, { purpose: "query" });
-      embeddingTokens = result.tokens;
-      const values = validateVector(result.vectors[0]);
-      const providerName = provider.name ?? "custom";
-      const rows = await getDb().execute<Source & { embedding_hash: string }>(sql`
+
+  if (options.candidates) {
+    lexical = options.candidates;
+  } else {
+    const base = scopedChunks(user, Boolean(options.external));
+    lexical =
+      options.mode === "vector"
+        ? []
+        : await getDb().execute<Source & Record<string, unknown>>(sql`
       with eligible as materialized (${base})
-      select *,1-(embedding <=> ${JSON.stringify(values)}::vector) as score from eligible
-      where embedding_status='READY' and embedding_model=${result.model} and embedding_provider=${providerName}
-      and 1-(embedding <=> ${JSON.stringify(values)}::vector) >= ${minimumVectorSimilarity(providerName)}
-      order by embedding <=> ${JSON.stringify(values)}::vector,id limit ${config.candidates}`);
-      vector = rows.filter(
-        (row) =>
-          row.embedding_hash ===
-          embeddingFingerprint(row.content, providerName, result.model, row.title)
-      );
-    } catch {
-      vectorFailed = true;
-    }
-  const ranked = fuse(lexical, vector);
-  const lexicalIds = new Set(lexical.map((source) => source.id));
-  const vectorIds = new Set(vector.map((source) => source.id));
+      select *,ts_rank_cd(to_tsvector('simple',title || ' ' || content),to_tsquery('simple',${queryText})) as score
+      from eligible where to_tsvector('simple',title || ' ' || content) @@ to_tsquery('simple',${queryText})
+      order by score desc,id limit ${config.candidates}`);
+
+    if (options.mode !== "lexical")
+      try {
+        const provider: EmbeddingProvider = options.provider ?? providers().embedding;
+        const result = await provider.embed([safe], options.signal, { purpose: "query" });
+        embeddingTokens = result.tokens;
+        const values = validateVector(result.vectors[0]);
+        const providerName = provider.name ?? "custom";
+        const rows = await getDb().execute<Source & { embedding_hash: string }>(sql`
+        with eligible as materialized (${base})
+        select *,1-(embedding <=> ${JSON.stringify(values)}::vector) as score from eligible
+        where embedding_status='READY' and embedding_model=${result.model} and embedding_provider=${providerName}
+        and 1-(embedding <=> ${JSON.stringify(values)}::vector) >= ${minimumVectorSimilarity(providerName)}
+        order by embedding <=> ${JSON.stringify(values)}::vector,id limit ${config.candidates}`);
+        vector = rows.filter(
+          (row) =>
+            row.embedding_hash ===
+            embeddingFingerprint(row.content, providerName, result.model, row.title)
+        );
+      } catch {
+        vectorFailed = true;
+      }
+  }
+
+  // ─── Phase 5A: Compatibility Authorization Filtering Gate ──────────────────
+  // Deduplicate discovered candidate chunks across lexical and vector discovery
+  const discoveredMap = new Map<string, Source>();
+  for (const c of [...lexical, ...vector]) {
+    discoveredMap.set(c.id, c);
+  }
+  const discovered = Array.from(discoveredMap.values());
+
+  // Apply compatibility adapter:
+  // - Legacy V1 documents -> evaluated with V1 canUserViewDocument
+  // - Phase 5 V2 documents -> evaluated with AuthorizationEngineV2
+  // - Invalid/corrupt V2 policy -> fail-closed (DENY)
+  // Unauthorized chunks are REMOVED here before any reranker sees them.
+  const { authorized } = await authorizeCandidates(discovered, user, options.authorizationOptions);
+  const authorizedIds = new Set(authorized.map((s) => s.id));
+  const authorizedMap = new Map(authorized.map((s) => [s.id, s]));
+
+  const authorizedLexical = lexical
+    .filter((s) => authorizedIds.has(s.id))
+    .map((s) => ({ ...s, authorizationEngine: authorizedMap.get(s.id)?.authorizationEngine }));
+  const authorizedVector = vector
+    .filter((s) => authorizedIds.has(s.id))
+    .map((s) => ({ ...s, authorizationEngine: authorizedMap.get(s.id)?.authorizationEngine }));
+
+  // ─── Reranking Boundary ───────────────────────────────────────────────────
+  let ranked: Source[];
+  const rerankerAdapter =
+    options.reranker ?? (process.env.RERANKER === "bge" ? getRerankerAdapter("bge") : undefined);
+
+  if (rerankerAdapter) {
+    // SECURITY GUARANTEE: Reranker adapter receives ONLY authorized chunks
+    const rerankOutput = await rerankerAdapter.rerank(safe, authorized, {
+      topK: config.contextChunks
+    });
+    ranked = rerankOutput.rankedSources;
+  } else if (options.candidates) {
+    ranked = new DeterministicReranker().rank(authorized);
+  } else {
+    ranked = fuse(authorizedLexical, authorizedVector);
+  }
+
+  const lexicalIds = new Set(authorizedLexical.map((source) => source.id));
+  const vectorIds = new Set(authorizedVector.map((source) => source.id));
   const hasCrossChannelEvidence = ranked.some(
     (source) => lexicalIds.has(source.id) && vectorIds.has(source.id)
   );
@@ -153,11 +211,13 @@ export async function retrieve(
       heading: source.heading,
       externalAllowed: source.externalAllowed,
       score: source.score,
-      label: `${source.title} v${source.version}${source.section ? " §" + source.section : ""}`
+      label: `${source.title} v${source.version}${source.section ? " §" + source.section : ""}`,
+      authorizationEngine: source.authorizationEngine ?? "v1"
     });
   }
   return { sources, vectorFailed, embeddingTokens };
 }
+
 export async function revalidateSources(
   user: AuthenticatedUser,
   sources: Source[],
