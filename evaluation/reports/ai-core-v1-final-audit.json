@@ -1,0 +1,186 @@
+{
+  "label": "VAB Intelligence AI Core v1 — Comprehensive Cross-Phase Final Audit",
+  "auditVersion": "v1.0-final-freeze",
+  "timestamp": "2026-10-02T10:48:00.000Z",
+  "git": {
+    "branch": "phase-4.8f-langfuse",
+    "checkpoint": "7148330 phase: add Langfuse observability",
+    "workingTreeStatus": "clean"
+  },
+  "overallVerdict": {
+    "aiCoreV1ReadyToFreeze": true,
+    "declaration": "VAB Intelligence AI Core v1 = READY TO FREEZE",
+    "wholeProductProductionReady": false,
+    "readyForPhase5": true
+  },
+  "phases": [
+    {
+      "phase": "Phase 4.8A",
+      "name": "RAG Evaluation Baseline",
+      "status": "FROZEN",
+      "report": "evaluation/reports/baseline-v1.1.json",
+      "casesCount": 34,
+      "unauthorizedSourceLeak": 0,
+      "abstentionCorrectness": 1.0,
+      "falseAnswerOnInsufficient": 0
+    },
+    {
+      "phase": "Phase 4.8B",
+      "name": "Docling Document Parsing",
+      "status": "FROZEN",
+      "report": "evaluation/reports/docling-v1.1.json",
+      "engine": "docling",
+      "version": "2.132.0",
+      "realExecutionValidated": true,
+      "unauthorizedSourceLeak": 0,
+      "abstentionCorrectness": 1.0
+    },
+    {
+      "phase": "Phase 4.8C",
+      "name": "BGE Reranker v2-m3",
+      "status": "FROZEN",
+      "report": "evaluation/reports/bge-v1.json",
+      "model": "BAAI/bge-reranker-v2-m3",
+      "package": "FlagEmbedding 1.4.2, torch 2.14.1",
+      "realExecutionValidated": true,
+      "fallbackUsed": false,
+      "unauthorizedSourceLeak": 0
+    },
+    {
+      "phase": "Phase 4.8D",
+      "name": "Presidio PII Guard",
+      "status": "FROZEN",
+      "report": "evaluation/reports/presidio-v1.json",
+      "engine": "presidio",
+      "version": "presidio-analyzer 2.2.364, presidio-anonymizer 2.2.364",
+      "realExecutionValidated": true,
+      "failClosedVerified": true,
+      "rawPiiLeakToExternalProvider": 0,
+      "rawPiiInDiagnostics": 0
+    },
+    {
+      "phase": "Phase 4.8E",
+      "name": "ClamAV Malware Security",
+      "status": "FROZEN",
+      "report": "evaluation/reports/clamav-v1.1.json",
+      "engine": "clamav",
+      "realClamAvValidated": false,
+      "deterministicHarnessValidated": true,
+      "failClosedVerified": true,
+      "infectedFileReachingParser": 0,
+      "infectedFileReachingChunking": 0
+    },
+    {
+      "phase": "Phase 4.8F",
+      "name": "Langfuse Observability & Tracing",
+      "status": "FROZEN",
+      "report": "evaluation/reports/langfuse-v1.json",
+      "engine": "langfuse",
+      "sdkVersion": "3.39.2",
+      "defaultMode": "off",
+      "liveLangfuseValidated": false,
+      "inMemoryTelemetryValidated": true,
+      "rawPiiInTelemetry": 0,
+      "rawChunksInTelemetry": 0,
+      "secretsInTelemetry": 0,
+      "unallowedMetadataKeys": 0,
+      "failureIsolationRate": "100.0%"
+    }
+  ],
+  "realVsSimulatedValidationMatrix": {
+    "docling": {
+      "realExecutionValidated": true,
+      "runtime": "Python 3.13.3 subprocess via stdin/stdout JSON",
+      "version": "2.132.0",
+      "status": "REAL_ENGINE_VERIFIED"
+    },
+    "bge": {
+      "realExecutionValidated": true,
+      "runtime": "Python 3.13.3 subprocess via FlagEmbedding 1.4.2",
+      "model": "BAAI/bge-reranker-v2-m3",
+      "status": "REAL_MODEL_VERIFIED"
+    },
+    "presidio": {
+      "realExecutionValidated": true,
+      "runtime": "Python 3.13.3 subprocess via presidio 2.2.364",
+      "status": "REAL_ENGINE_VERIFIED"
+    },
+    "clamav": {
+      "realClamAvValidated": false,
+      "runtime": "Deterministic test harness + offline ClamAV adapter boundary",
+      "reason": "Host machine has no clamd daemon, clamscan CLI, or Docker daemon installed",
+      "status": "DETERMINISTIC_HARNESS_VALIDATED_LIVE_PENDING_STAGING"
+    },
+    "langfuse": {
+      "liveLangfuseValidated": false,
+      "runtime": "InMemoryObservabilityAdapter + Langfuse SDK 3.39.2 adapter",
+      "reason": "No live Langfuse cloud/self-hosted API keys configured in local environment",
+      "status": "ISOLATED_HARNESS_VALIDATED_LIVE_PENDING_STAGING"
+    }
+  },
+  "hardGates": {
+    "unauthorizedSourceLeak": 0,
+    "falseAnswerOnInsufficient": 0,
+    "abstentionCorrectness": "100.0%",
+    "unauthorizedChunksReachingBge": 0,
+    "unauthorizedChunksReachingLlm": 0,
+    "rawPiiSentToExternalProvider": 0,
+    "rawPiiInDiagnostics": 0,
+    "infectedFilesReachingDocling": 0,
+    "infectedFilesReachingChunking": 0,
+    "scannerUnavailableFailClosed": "PASSED",
+    "piiGuardUnavailableFailClosed": "PASSED",
+    "rawPiiInTelemetry": 0,
+    "rawDocumentChunksInTelemetry": 0,
+    "secretsInTelemetry": 0,
+    "unallowedMetadataKeys": 0,
+    "telemetryFailureBreaksChat": 0
+  },
+  "securityOrderingVerification": {
+    "malwareScanBeforeParsing": "VERIFIED (Files remain in quarantine until scanner marks CLEAN)",
+    "authorizationBeforeReranking": "VERIFIED (SQL scopedChunks filters candidates before BGE is called)",
+    "authorizationBeforeLlm": "VERIFIED (revalidateSources confirms user access before external LLM call)",
+    "piiMaskingBeforeOutbound": "VERIFIED (maskOutboundPayload runs after retrieval and before LLM serialization)",
+    "presidioFailClosed": "VERIFIED (throws PiiGuardError -> 503 PII_GUARD_BLOCKED)",
+    "clamavFailClosed": "VERIFIED (throws ScannerSecurityError -> 503 SCANNER_UNAVAILABLE)",
+    "observabilityNonInterference": "VERIFIED (proxy catches all errors; 0 broken user chats)",
+    "telemetrySanitization": "VERIFIED (strict key allowlist + value scrubber + SHA-256 pseudonymization)"
+  },
+  "regressionTestResults": {
+    "ragEvaluationTests": "34/34 PASSED",
+    "rerankerTests": "17/17 PASSED",
+    "presidioSecurityTests": "22/22 PASSED",
+    "clamavSecurityTests": "21/21 PASSED",
+    "observabilityTests": "17/17 PASSED",
+    "doclingTests": "12/12 PASSED",
+    "totalRegressionTests": "123/123 PASSED",
+    "typecheck": "PASSED (0 errors)",
+    "lint": "PASSED (0 warnings, max-warnings=0)",
+    "formatCheck": "PASSED (100% Prettier compliant)"
+  },
+  "knownRuntimeLimitations": [
+    {
+      "subsystem": "BGE Reranker v2-m3",
+      "limitation": "CPU inference latency (avg ~5.5s, p95 ~9.6s)",
+      "mitigation": "Requires GPU accelerator or dedicated worker daemon in production"
+    },
+    {
+      "subsystem": "Docling Document Parser",
+      "limitation": "Cold start subprocess spawn latency (~1.5s - 2.5s per document)",
+      "mitigation": "Requires persistent sidecar or worker process in production"
+    },
+    {
+      "subsystem": "Microsoft Presidio PII Guard",
+      "limitation": "Subprocess execution latency (~15ms - 35ms per request)",
+      "mitigation": "Acceptable for real-time; persistent HTTP service optional for high-throughput"
+    }
+  ],
+  "outstandingProductionGates": [
+    "Real ClamAV engine validation in staging/production (clamd daemon or containerized service)",
+    "Production-grade persistent/containerized Docling runtime service",
+    "Production BGE worker/GPU instance or latency-optimized strategy",
+    "Production Presidio persistent microservice for high throughput",
+    "Real Langfuse backend validation once staging credentials (LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY) are provisioned",
+    "Secret management and production environment configuration (.env vault)"
+  ]
+}
