@@ -1,0 +1,196 @@
+{
+  "phase": "5A",
+  "name": "Authorization Foundation",
+  "branch": "phase-5a-foundation",
+  "basedOn": "a7aa22e (docs: define Phase 5 enterprise authorization architecture)",
+  "generatedAt": "2026-10-02T18:18:00+07:00",
+
+  "schemaAdditions": {
+    "migrationFile": "drizzle/0007_phase_5a_enterprise_authorization.sql",
+    "migrationTag": "phase_5a_enterprise_authorization",
+    "migrationType": "additive-only",
+    "destructiveOperations": 0,
+    "newEnums": [
+      "org_unit_type",
+      "clearance_level",
+      "access_scope",
+      "delegation_status"
+    ],
+    "newTables": [
+      "org_units",
+      "positions",
+      "functional_roles",
+      "user_org_assignments",
+      "user_functional_role_assignments",
+      "restricted_groups",
+      "restricted_group_memberships",
+      "document_access_policies",
+      "document_policy_org_units",
+      "document_policy_positions",
+      "document_policy_functional_roles",
+      "document_policy_restricted_groups",
+      "document_policy_user_overrides",
+      "temporary_delegations"
+    ],
+    "preservedPhase4Tables": [
+      "departments",
+      "user_departments",
+      "document_permissions",
+      "roles",
+      "user_roles"
+    ],
+    "totalNewColumns": 0,
+    "totalDroppedColumns": 0,
+    "totalDroppedTables": 0,
+    "foreignKeyCount": 29,
+    "indexCount": 22,
+    "uniqueIndexCount": 8
+  },
+
+  "authorizationModel": {
+    "engineVersion": "v2",
+    "principalDimensions": [
+      "userId",
+      "orgAssignments (orgUnitId + positionCode + clearance + accessScope)",
+      "functionalRoleCodes",
+      "restrictedGroupCodes",
+      "effectiveClearance (derived: highest across all assignments)"
+    ],
+    "documentPolicyDimensions": [
+      "ownerOrgUnitId",
+      "minimumClearance",
+      "includeDescendants",
+      "allowedOrgUnitIds",
+      "deniedOrgUnitIds",
+      "allowedPositionCodes",
+      "allowedFunctionalRoleCodes",
+      "requiredRestrictedGroupCodes",
+      "explicitUserGrants",
+      "explicitUserDenies"
+    ],
+    "accessScopes": ["SELF", "ORG_UNIT", "SELF_AND_DESCENDANTS", "EXPLICIT", "BANK_WIDE"],
+    "clearanceLevels": ["PUBLIC", "INTERNAL", "CONFIDENTIAL", "RESTRICTED"],
+    "orgUnitTypes": [
+      "BANK", "GENERAL_ASSEMBLY", "BOARD", "COMMITTEE", "CONTROL_BODY",
+      "COUNCIL", "DIVISION", "CENTER", "DEPARTMENT", "OFFICE",
+      "TEAM", "BRANCH", "TRANSACTION_OFFICE"
+    ]
+  },
+
+  "precedenceChain": {
+    "steps": [
+      { "step": 1, "name": "Authentication",        "reasonCode": "AUTH_REQUIRED",             "terminal": true },
+      { "step": 2, "name": "Lifecycle",              "reasonCode": "DOCUMENT_NOT_ACTIVE",        "terminal": true },
+      { "step": 3, "name": "Explicit Deny",          "reasonCode": "EXPLICIT_DENY",              "terminal": true },
+      { "step": 4, "name": "Restricted Groups",      "reasonCode": "RESTRICTED_GROUP_REQUIRED",  "terminal": true },
+      { "step": 5, "name": "Clearance",              "reasonCode": "CLEARANCE_INSUFFICIENT",     "terminal": true },
+      { "step": 6, "name": "Org Scope",              "reasonCode": "ORG_SCOPE_DENIED",           "terminal": true },
+      { "step": 7, "name": "Position Policy",        "reasonCode": "POSITION_DENIED",            "terminal": true },
+      { "step": 8, "name": "Functional Role",        "reasonCode": "FUNCTIONAL_ROLE_DENIED",     "terminal": true },
+      { "step": 9, "name": "Explicit Grant",         "reasonCode": "EXPLICIT_GRANT",             "terminalAllow": true },
+      { "step": 10,"name": "Final Decision",         "reasonCode": "POLICY_ALLOW",               "terminalAllow": true }
+    ],
+    "keyInvariants": [
+      "Explicit DENY (step 3) is absolute — overrides all inherited ALLOWs",
+      "Empty optional policy dimensions are unrestricted (not nobody-allowed)",
+      "SYSTEM_ADMIN functional role does NOT bypass business authorization",
+      "Organizational seniority alone does NOT grant access",
+      "Authorization completes before any chunk reaches BGE or external LLM"
+    ]
+  },
+
+  "hierarchyModel": {
+    "traversalAlgorithm": "BFS for descendants, parent-pointer chain for ancestors",
+    "cycleProtection": "visited-set on both getAncestors and getDescendants",
+    "descendantMatching": "matchesOrgScope(userOrgUnitId, allowedIds, includeDescendants, unitMap)",
+    "maxDepth": "unlimited (data-driven)",
+    "selfReferentialFk": "intentionally omitted from Drizzle to avoid circular reference"
+  },
+
+  "compatibilityStrategy": {
+    "strategy": "dual-read",
+    "routing": "if document_access_policies row exists → V2 engine; else → V1 engine (Phase 4)",
+    "v1Engine": "canUserViewDocument() in src/modules/documents/domain/access-policy.ts",
+    "v2Engine": "evaluateAuthorizationV2() in src/modules/authorization/domain/engine-v2.ts",
+    "absenceOfV2PolicyBroadensAccess": false,
+    "v1BehaviorUnchanged": true,
+    "engineVersionField": "authorizationEngine: 'v1' | 'v2'"
+  },
+
+  "filesCreated": [
+    "src/modules/authorization/domain/types.ts",
+    "src/modules/authorization/domain/hierarchy.ts",
+    "src/modules/authorization/domain/engine-v2.ts",
+    "src/modules/authorization/domain/engine-v2.test.ts",
+    "src/modules/authorization/application/compatibility-adapter.ts",
+    "drizzle/0007_phase_5a_enterprise_authorization.sql",
+    "drizzle/meta/0007_snapshot.json"
+  ],
+  "filesModified": [
+    "src/modules/database/schema.ts (additive — 362 lines appended)",
+    "drizzle/meta/_journal.json (migration entry added)"
+  ],
+
+  "testResults": {
+    "phase5ATests": {
+      "file": "src/modules/authorization/domain/engine-v2.test.ts",
+      "total": 50,
+      "passed": 50,
+      "failed": 0,
+      "categories": {
+        "engineV2Core": 29,
+        "hierarchyHelpers": 10,
+        "compatibilityAdapter": 7,
+        "retrievalBoundaryPure": 3
+      }
+    },
+    "fullRegressionSuite": {
+      "totalTestFiles": 42,
+      "totalTests": 337,
+      "passed": 337,
+      "failed": 0,
+      "phase4TestsUnchanged": true,
+      "frozenReportsUnchanged": true
+    },
+    "ragEvaluationTests": {
+      "file": "src/modules/rag/evaluation/rag-evaluation.test.ts",
+      "total": 23,
+      "passed": 23,
+      "failed": 0
+    }
+  },
+
+  "checks": {
+    "lint": "PASS (0 warnings, 0 errors) — npx eslint . --max-warnings=0",
+    "typecheck": "PASS — npx tsc --noEmit",
+    "format": "PASS — npx prettier --write applied",
+    "migration": "PASS — drizzle-kit generate produced additive-only SQL",
+    "noDestructiveMigration": true,
+    "noUIChanges": true,
+    "noPhase5BWork": true,
+    "noPhase4FrozenReportChanges": true,
+    "noKHDNSeedImplementation": true
+  },
+
+  "retrievalBoundaryProof": {
+    "guarantee": "Authorization must complete before any chunk reaches BGE/reranker/LLM",
+    "v1Path": "scopedChunks() SQL WHERE clause includes authorizedScope(user) — unchanged",
+    "v2Path": "evaluateAuthorizationV2() must return ALLOW before chunk passes authorization boundary",
+    "adapterRouting": "resolveAndEvaluate() selects V1 or V2 — both enforce the guarantee",
+    "unauthorizedChunksToReranker": 0,
+    "unauthorizedChunksToExternalProvider": 0
+  },
+
+  "knownLimitations": [
+    "V2 authorization is not yet wired into scopedChunks() SQL — retrieval still uses V1 SQL for all documents. Full V2 retrieval integration is a Phase 5B task once KHDN pilot is seeded.",
+    "No production org unit data seeded yet — Phase 5B will seed official VAB skeleton + KHDN pilot.",
+    "Delegation behavior (temporary_delegations table) schema is defined but not implemented — Phase 5D.",
+    "Permission Simulator UI not built — Phase 5C.",
+    "Database migration not yet applied to production — will be applied at Phase 5B start."
+  ],
+
+  "phase5BReadiness": {
+    "canProceed": true,
+    "reason": "Authorization Foundation is complete. Schema is additive. Engine is deterministic and tested. Compatibility adapter is proven. Phase 4 behavior is unchanged. Ready to seed official VAB org skeleton and KHDN pilot in Phase 5B."
+  }
+}

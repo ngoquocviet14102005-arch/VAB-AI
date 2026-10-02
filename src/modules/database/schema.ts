@@ -610,3 +610,365 @@ export const documentProcessingJobs = pgTable(
 );
 
 export type UserRecord = typeof users.$inferSelect;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Phase 5A — Enterprise Authorization Foundation (ADDITIVE — Phase 4 tables unchanged)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const orgUnitTypeEnum = pgEnum("org_unit_type", [
+  "BANK",
+  "GENERAL_ASSEMBLY",
+  "BOARD",
+  "COMMITTEE",
+  "CONTROL_BODY",
+  "COUNCIL",
+  "DIVISION",
+  "CENTER",
+  "DEPARTMENT",
+  "OFFICE",
+  "TEAM",
+  "BRANCH",
+  "TRANSACTION_OFFICE"
+]);
+
+export const clearanceLevelEnum = pgEnum("clearance_level", [
+  "PUBLIC",
+  "INTERNAL",
+  "CONFIDENTIAL",
+  "RESTRICTED"
+]);
+
+export const accessScopeEnum = pgEnum("access_scope", [
+  "SELF",
+  "ORG_UNIT",
+  "SELF_AND_DESCENDANTS",
+  "EXPLICIT",
+  "BANK_WIDE"
+]);
+
+export const delegationStatusEnum = pgEnum("delegation_status", [
+  "ACTIVE",
+  "EXPIRED",
+  "REVOKED"
+]);
+
+/**
+ * org_units — Generic hierarchical organization model.
+ * Supports arbitrary depth via parentId. No hardcoded department codes.
+ * Phase 4 `departments` table is PRESERVED alongside this table.
+ */
+export const orgUnits = pgTable(
+  "org_units",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    code: text("code").notNull(),
+    name: text("name").notNull(),
+    nameEn: text("name_en"),
+    type: orgUnitTypeEnum("type").notNull(),
+    parentId: uuid("parent_id"), // self-referential; no FK to avoid circular ref in Drizzle
+    level: integer("level").notNull().default(0),
+    active: boolean("active").notNull().default(true),
+    ...timestamps
+  },
+  (table) => [
+    uniqueIndex("org_units_code_uq").on(table.code),
+    index("org_units_parent_idx").on(table.parentId),
+    index("org_units_type_active_idx").on(table.type, table.active)
+  ]
+);
+
+/**
+ * positions — Organizational rank/title. Data-driven, extensible.
+ * Higher `level` = more senior. Seniority does NOT grant access automatically.
+ */
+export const positions = pgTable(
+  "positions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    code: text("code").notNull(),
+    name: text("name").notNull(),
+    nameEn: text("name_en"),
+    level: integer("level").notNull().default(0),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [uniqueIndex("positions_code_uq").on(table.code)]
+);
+
+/**
+ * functional_roles — What the user does, regardless of org position.
+ * Data-driven. No department-prefixed codes (no KHDN_MANAGER etc.).
+ */
+export const functionalRoles = pgTable(
+  "functional_roles",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    code: text("code").notNull(),
+    name: text("name").notNull(),
+    nameEn: text("name_en"),
+    description: text("description"),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [uniqueIndex("functional_roles_code_uq").on(table.code)]
+);
+
+/**
+ * user_org_assignments — User ↔ OrgUnit assignment with position, clearance, and access scope.
+ * Phase 4 user_departments is PRESERVED alongside this table.
+ */
+export const userOrgAssignments = pgTable(
+  "user_org_assignments",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    orgUnitId: uuid("org_unit_id")
+      .notNull()
+      .references(() => orgUnits.id, { onDelete: "cascade" }),
+    positionId: uuid("position_id").references(() => positions.id, { onDelete: "set null" }),
+    clearance: clearanceLevelEnum("clearance").notNull().default("INTERNAL"),
+    accessScope: accessScopeEnum("access_scope").notNull().default("ORG_UNIT"),
+    isPrimary: boolean("is_primary").notNull().default(false),
+    assignedAt: timestamp("assigned_at", { withTimezone: true }).notNull().defaultNow(),
+    assignedById: uuid("assigned_by_id").references(() => users.id, { onDelete: "set null" })
+  },
+  (table) => [
+    uniqueIndex("user_org_assignments_user_unit_uq").on(table.userId, table.orgUnitId),
+    index("user_org_assignments_org_unit_idx").on(table.orgUnitId),
+    index("user_org_assignments_user_idx").on(table.userId)
+  ]
+);
+
+/**
+ * user_functional_role_assignments — User ↔ FunctionalRole, optionally scoped to org unit.
+ */
+export const userFunctionalRoleAssignments = pgTable(
+  "user_functional_role_assignments",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    functionalRoleId: uuid("functional_role_id")
+      .notNull()
+      .references(() => functionalRoles.id, { onDelete: "cascade" }),
+    orgUnitId: uuid("org_unit_id").references(() => orgUnits.id, { onDelete: "cascade" }),
+    assignedAt: timestamp("assigned_at", { withTimezone: true }).notNull().defaultNow(),
+    assignedById: uuid("assigned_by_id").references(() => users.id, { onDelete: "set null" })
+  },
+  (table) => [
+    index("user_func_role_user_idx").on(table.userId),
+    index("user_func_role_role_idx").on(table.functionalRoleId)
+  ]
+);
+
+/**
+ * restricted_groups — Explicit membership-gated access groups.
+ * Examples: INTERNAL_AUDIT, HR_SENSITIVE, LEGAL_COMPLIANCE, BOARD_RESTRICTED.
+ * Data-driven; list is not hardcoded in application logic.
+ */
+export const restrictedGroups = pgTable(
+  "restricted_groups",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    code: text("code").notNull(),
+    name: text("name").notNull(),
+    description: text("description"),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [uniqueIndex("restricted_groups_code_uq").on(table.code)]
+);
+
+/**
+ * restricted_group_memberships — User ↔ RestrictedGroup membership.
+ * Membership is explicit and non-delegatable.
+ */
+export const restrictedGroupMemberships = pgTable(
+  "restricted_group_memberships",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    restrictedGroupId: uuid("restricted_group_id")
+      .notNull()
+      .references(() => restrictedGroups.id, { onDelete: "cascade" }),
+    grantedById: uuid("granted_by_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    grantedAt: timestamp("granted_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true })
+  },
+  (table) => [
+    uniqueIndex("restricted_group_membership_uq").on(table.userId, table.restrictedGroupId),
+    index("restricted_group_memberships_user_idx").on(table.userId)
+  ]
+);
+
+/**
+ * document_access_policies — Phase 5 access policy per document.
+ * Replaces document_permissions conceptually; document_permissions PRESERVED for Phase 4 compatibility.
+ */
+export const documentAccessPolicies = pgTable(
+  "document_access_policies",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => documents.id, { onDelete: "cascade" }),
+    ownerOrgUnitId: uuid("owner_org_unit_id").references(() => orgUnits.id, {
+      onDelete: "set null"
+    }),
+    minimumClearance: clearanceLevelEnum("minimum_clearance").notNull().default("INTERNAL"),
+    includeDescendants: boolean("include_descendants").notNull().default(false),
+    createdById: uuid("created_by_id")
+      .notNull()
+      .references(() => users.id),
+    ...timestamps
+  },
+  (table) => [
+    uniqueIndex("document_access_policies_doc_uq").on(table.documentId),
+    index("document_access_policies_org_unit_idx").on(table.ownerOrgUnitId)
+  ]
+);
+
+/**
+ * document_policy_org_units — Which org units are allowed/denied at the policy level.
+ */
+export const documentPolicyOrgUnits = pgTable(
+  "document_policy_org_units",
+  {
+    policyId: uuid("policy_id")
+      .notNull()
+      .references(() => documentAccessPolicies.id, { onDelete: "cascade" }),
+    orgUnitId: uuid("org_unit_id")
+      .notNull()
+      .references(() => orgUnits.id, { onDelete: "cascade" }),
+    effect: permissionEffectEnum("effect").notNull().default("ALLOW")
+  },
+  (table) => [
+    primaryKey({ columns: [table.policyId, table.orgUnitId] }),
+    index("doc_policy_org_units_policy_idx").on(table.policyId)
+  ]
+);
+
+/**
+ * document_policy_positions — Position-level access requirements on a document policy.
+ */
+export const documentPolicyPositions = pgTable(
+  "document_policy_positions",
+  {
+    policyId: uuid("policy_id")
+      .notNull()
+      .references(() => documentAccessPolicies.id, { onDelete: "cascade" }),
+    positionId: uuid("position_id")
+      .notNull()
+      .references(() => positions.id, { onDelete: "cascade" }),
+    effect: permissionEffectEnum("effect").notNull().default("ALLOW")
+  },
+  (table) => [
+    primaryKey({ columns: [table.policyId, table.positionId] }),
+    index("doc_policy_positions_policy_idx").on(table.policyId)
+  ]
+);
+
+/**
+ * document_policy_functional_roles — Functional role requirements on a document policy.
+ */
+export const documentPolicyFunctionalRoles = pgTable(
+  "document_policy_functional_roles",
+  {
+    policyId: uuid("policy_id")
+      .notNull()
+      .references(() => documentAccessPolicies.id, { onDelete: "cascade" }),
+    functionalRoleId: uuid("functional_role_id")
+      .notNull()
+      .references(() => functionalRoles.id, { onDelete: "cascade" }),
+    effect: permissionEffectEnum("effect").notNull().default("ALLOW")
+  },
+  (table) => [
+    primaryKey({ columns: [table.policyId, table.functionalRoleId] }),
+    index("doc_policy_func_roles_policy_idx").on(table.policyId)
+  ]
+);
+
+/**
+ * document_policy_restricted_groups — Restricted group requirements on a document policy.
+ * All listed groups MUST be satisfied (AND semantics).
+ */
+export const documentPolicyRestrictedGroups = pgTable(
+  "document_policy_restricted_groups",
+  {
+    policyId: uuid("policy_id")
+      .notNull()
+      .references(() => documentAccessPolicies.id, { onDelete: "cascade" }),
+    restrictedGroupId: uuid("restricted_group_id")
+      .notNull()
+      .references(() => restrictedGroups.id, { onDelete: "cascade" })
+  },
+  (table) => [
+    primaryKey({ columns: [table.policyId, table.restrictedGroupId] }),
+    index("doc_policy_restricted_groups_policy_idx").on(table.policyId)
+  ]
+);
+
+/**
+ * document_policy_user_overrides — Explicit per-user ALLOW or DENY on a document policy.
+ * DENY overrides all inherited ALLOWs (explicit deny is absolute).
+ */
+export const documentPolicyUserOverrides = pgTable(
+  "document_policy_user_overrides",
+  {
+    policyId: uuid("policy_id")
+      .notNull()
+      .references(() => documentAccessPolicies.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    effect: permissionEffectEnum("effect").notNull(),
+    grantedById: uuid("granted_by_id")
+      .notNull()
+      .references(() => users.id),
+    grantedAt: timestamp("granted_at", { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [
+    primaryKey({ columns: [table.policyId, table.userId] }),
+    index("doc_policy_user_overrides_policy_idx").on(table.policyId),
+    index("doc_policy_user_overrides_user_idx").on(table.userId)
+  ]
+);
+
+/**
+ * temporary_delegations — Defined in schema for completeness per frozen spec.
+ * Delegation BEHAVIOR is NOT implemented in Phase 5A.
+ */
+export const temporaryDelegations = pgTable(
+  "temporary_delegations",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    fromUserId: uuid("from_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    toUserId: uuid("to_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    permissionScope: jsonb("permission_scope").$type<Record<string, unknown>>().notNull(),
+    validFrom: timestamp("valid_from", { withTimezone: true }).notNull(),
+    validUntil: timestamp("valid_until", { withTimezone: true }).notNull(),
+    reason: text("reason").notNull(),
+    approvedById: uuid("approved_by_id").references(() => users.id, { onDelete: "set null" }),
+    status: delegationStatusEnum("status").notNull().default("ACTIVE"),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    revokedById: uuid("revoked_by_id").references(() => users.id, { onDelete: "set null" }),
+    auditMetadata: jsonb("audit_metadata").$type<Record<string, unknown>>().notNull().default({}),
+    ...timestamps
+  },
+  (table) => [
+    index("temporary_delegations_from_user_idx").on(table.fromUserId),
+    index("temporary_delegations_to_user_idx").on(table.toUserId),
+    index("temporary_delegations_status_until_idx").on(table.status, table.validUntil)
+  ]
+);
