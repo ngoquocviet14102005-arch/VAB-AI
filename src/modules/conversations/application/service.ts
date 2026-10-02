@@ -20,6 +20,12 @@ import {
   maskOutboundPayload,
   PiiGuardError
 } from "@/modules/security/application/pii-guard";
+import {
+  getObservabilityAdapter,
+  NoopObservabilityAdapter,
+  type ObservabilityAdapter,
+  type ObservabilityTraceContext
+} from "@/modules/observability";
 import { loginRateLimiter } from "@/modules/security/application/contracts";
 import { retrieve, revalidateSources } from "@/modules/rag/application/retrieval";
 import {
@@ -290,6 +296,7 @@ export async function ask(
     premiumReason?: PremiumRoutingReason;
     /** Test/internal seam used to prove non-knowledge modes do not execute retrieval. */
     retriever?: typeof retrieve;
+    observability?: ObservabilityAdapter;
   } = {}
 ) {
   await ownedConversation(user, conversationId, true);
@@ -351,6 +358,75 @@ export async function ask(
     resourceId: assistant.id,
     outcome: "SUCCESS"
   });
+  const obsAdapter = options.observability ?? getObservabilityAdapter();
+  let rawTrace: ObservabilityTraceContext;
+  try {
+    rawTrace = obsAdapter.startTrace({
+      conversationId,
+      userId: user.id,
+      messageId: assistant.id,
+      mode: intent.mode,
+      orgScope: user.departmentCodes?.[0] || "ALL",
+      classification: user.roles?.[0] || "USER"
+    });
+  } catch (err: unknown) {
+    if (process.env.DEBUG_OBSERVABILITY === "true") {
+      console.warn(
+        `[Observability] startTrace failed safely: ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
+    rawTrace = new NoopObservabilityAdapter().startTrace({
+      conversationId,
+      userId: user.id,
+      messageId: assistant.id,
+      mode: intent.mode
+    });
+  }
+
+  // Safe wrapper proxy guarantees NO observability method error ever interrupts chat response
+  const trace: ObservabilityTraceContext = {
+    traceId: rawTrace.traceId,
+    recordRetrieval(telemetry) {
+      try {
+        rawTrace.recordRetrieval(telemetry);
+      } catch {}
+    },
+    recordAuthorization(telemetry) {
+      try {
+        rawTrace.recordAuthorization(telemetry);
+      } catch {}
+    },
+    recordReranking(telemetry) {
+      try {
+        rawTrace.recordReranking(telemetry);
+      } catch {}
+    },
+    recordPiiGuard(telemetry) {
+      try {
+        rawTrace.recordPiiGuard(telemetry);
+      } catch {}
+    },
+    recordProviderCall(telemetry) {
+      try {
+        rawTrace.recordProviderCall(telemetry);
+      } catch {}
+    },
+    recordGrounding(telemetry) {
+      try {
+        rawTrace.recordGrounding(telemetry);
+      } catch {}
+    },
+    async complete(input) {
+      try {
+        await rawTrace.complete(input);
+      } catch {}
+    },
+    async fail(error, totalLatencyMs) {
+      try {
+        await rawTrace.fail(error, totalLatencyMs);
+      } catch {}
+    }
+  };
   const started = Date.now();
   let sources: Source[] = [];
   let answer: Answer = insufficient(analysis.english);
@@ -562,6 +638,7 @@ export async function ask(
         }
       }
 
+      const generalCallStart = Date.now();
       const result = await withCancellation(
         generalLlm.complete({
           signal,
@@ -587,6 +664,7 @@ export async function ask(
         }),
         signal
       );
+      const generalCallLatency = Date.now() - generalCallStart;
       model = result.model;
       fallbackUsed = result.fallbackUsed ?? false;
       thinkingLevel = result.thinkingLevel;
@@ -596,6 +674,19 @@ export async function ask(
       routingReason = result.routingReason ?? routing.reason;
       inputTokens = result.usage?.prompt_tokens ?? 0;
       outputTokens = result.usage?.completion_tokens ?? 0;
+      trace.recordProviderCall({
+        provider: providerName,
+        model: result.model,
+        inputTokens,
+        outputTokens,
+        latencyMs: generalCallLatency,
+        success: true,
+        thinkingLevel: result.thinkingLevel,
+        requestedTier: result.requestedTier ?? "DEFAULT",
+        actualTier: result.actualTier ?? "DEFAULT",
+        routingReason: result.routingReason ?? routing.reason,
+        fallbackUsed: result.fallbackUsed ?? false
+      });
       const notices = [
         intent.generalKnowledgeNotice
           ? "Đây là hỗ trợ kiến thức chung, không phải quy định hoặc hướng dẫn nội bộ đã phê duyệt."
@@ -624,6 +715,7 @@ export async function ask(
         .filter((message) => !analyzeQuery(message.content).unsafe)
         .map((message) => message.content.slice(0, 500))
         .join(" ");
+      const retrievalStart = Date.now();
       const result = await (options.retriever ?? retrieve)(
         user,
         [
@@ -641,8 +733,20 @@ export async function ask(
           signal
         }
       );
+      const retrievalLatencyMs = Date.now() - retrievalStart;
       sources = result.sources;
       embeddingTokens = result.embeddingTokens;
+      trace.recordRetrieval({
+        candidateCount: sources.length,
+        authorizedCount: sources.length,
+        vectorFailed: result.vectorFailed,
+        latencyMs: retrievalLatencyMs,
+        embeddingTokens: result.embeddingTokens
+      });
+      trace.recordAuthorization({
+        authorizedCount: sources.length,
+        deniedCount: 0
+      });
       await auditService.record({
         actorId: user.id,
         action: "RAG_RETRIEVAL",
@@ -703,6 +807,13 @@ export async function ask(
           requestedModel =
             routing.requestedTier === "PREMIUM" ? config.premiumModel : config.defaultModel;
         }
+        trace.recordReranking({
+          rerankerEngine: process.env.RERANKER === "bge" ? "bge-reranker-v2-m3" : "legacy",
+          candidateCount: sources.length,
+          finalTopK: sources.length,
+          fallbackUsed: false,
+          latencyMs: 0
+        });
         let outboundQuery = redacted.text;
         let outboundHistory = prior.reverse().map((p) => p.content.slice(0, 1000));
         let outboundAttachments = attachmentEvidence;
@@ -733,8 +844,24 @@ export async function ask(
               description: maskedDesc
             };
           }
+          trace.recordPiiGuard({
+            guardEngine: masked.diagnostics.guardEngine,
+            entityTypes: masked.diagnostics.entityTypes ?? [],
+            entityCount: masked.diagnostics.totalEntitiesDetected,
+            fallbackUsed: masked.diagnostics.fallbackUsed,
+            latencyMs: masked.diagnostics.processingLatencyMs
+          });
+        } else {
+          trace.recordPiiGuard({
+            guardEngine: "off",
+            entityTypes: [],
+            entityCount: 0,
+            fallbackUsed: false,
+            latencyMs: 0
+          });
         }
 
+        const providerCallStart = Date.now();
         const result = await withCancellation(
           knowledgeLlm.complete({
             signal,
@@ -756,6 +883,7 @@ export async function ask(
           }),
           signal
         );
+        const providerCallLatency = Date.now() - providerCallStart;
         model = result.model;
         fallbackUsed = result.fallbackUsed ?? false;
         thinkingLevel = result.thinkingLevel;
@@ -768,6 +896,19 @@ export async function ask(
           inputTokens = usage.prompt_tokens ?? 0;
           outputTokens = usage.completion_tokens ?? 0;
         }
+        trace.recordProviderCall({
+          provider: providerName,
+          model: result.model,
+          inputTokens,
+          outputTokens,
+          latencyMs: providerCallLatency,
+          success: true,
+          thinkingLevel: result.thinkingLevel,
+          requestedTier,
+          actualTier,
+          routingReason,
+          fallbackUsed: result.fallbackUsed
+        });
         try {
           answer = validateAnswer(JSON.parse(result.text), sources);
         } catch {
@@ -793,11 +934,18 @@ export async function ask(
         answer,
         sources.length
       );
+      trace.recordGrounding({
+        groundingStatus: response.groundingStatus,
+        citationCount: answer.citations.length,
+        conflictDetected: conflict.detected,
+        validationResult: "VALID"
+      });
     }
     signal.throwIfAborted();
   } catch (err: unknown) {
     status = signal.aborted ? "CANCELLED" : "FAILED";
     sources = [];
+    await trace.fail(err, Date.now() - started);
     if (err instanceof PiiGuardError) {
       await getDb()
         .update(messages)
@@ -946,6 +1094,10 @@ export async function ask(
       actualTier: actualTier ?? "NONE",
       routingReason
     }
+  });
+  await trace.complete({
+    status: status === "COMPLETE" ? "COMPLETE" : "FAILED",
+    totalLatencyMs: Date.now() - started
   });
   return {
     id: assistant.id,

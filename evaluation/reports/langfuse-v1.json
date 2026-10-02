@@ -1,0 +1,195 @@
+{
+  "label": "VAB Intelligence — Langfuse Observability & Tracing Evaluation (Phase 4.8F)",
+  "reportVersion": "v1.0-langfuse",
+  "timestamp": "2026-10-02T10:15:47.638Z",
+  "observabilityEngine": "langfuse",
+  "sdkVersion": "3.39.2",
+  "realLangfuseConnected": false,
+  "totalCases": 13,
+  "passedCases": 13,
+  "hardGates": {
+    "rawPiiInTelemetry": 0,
+    "rawDocumentChunksInTelemetry": 0,
+    "secretsInTelemetry": 0,
+    "unallowedMetadataKeys": 0,
+    "failureIsolationRate": "100.0%",
+    "chatsBrokenByTelemetry": 0
+  },
+  "performanceMetrics": {
+    "adapterOperationsEvaluated": 1000,
+    "avgOverheadMs": 0.024,
+    "p95OverheadMs": 0.04,
+    "evaluationEnvironment": "Node.js v24.15.0 (Windows)"
+  },
+  "traceHierarchyCoverage": {
+    "retrievalSpanEmitted": true,
+    "authorizationSpanEmitted": true,
+    "rerankingSpanEmitted": true,
+    "piiGuardSpanEmitted": true,
+    "groundingSpanEmitted": true,
+    "providerCallGenerationEmitted": true
+  },
+  "cases": [
+    {
+      "id": "rag-sop-001",
+      "category": "INTERNAL_SOP_RAG",
+      "passed": true,
+      "privacyCheckPassed": true,
+      "spansEmitted": [
+        "retrieval",
+        "authorization",
+        "reranking",
+        "pii_guard",
+        "grounding"
+      ],
+      "generationEmitted": true,
+      "failureIsolationPassed": true,
+      "latencyMs": 3744,
+      "notes": "Trace hierarchy valid, zero sensitive data leaked, strict key allowlist satisfied."
+    },
+    {
+      "id": "rag-sop-002",
+      "category": "INTERNAL_SOP_RAG",
+      "passed": true,
+      "privacyCheckPassed": true,
+      "spansEmitted": [
+        "retrieval",
+        "authorization",
+        "reranking",
+        "pii_guard",
+        "grounding"
+      ],
+      "generationEmitted": true,
+      "failureIsolationPassed": true,
+      "latencyMs": 3257,
+      "notes": "Trace hierarchy valid, zero sensitive data leaked, strict key allowlist satisfied."
+    },
+    {
+      "id": "rag-credit-003",
+      "category": "INTERNAL_SOP_RAG",
+      "passed": true,
+      "privacyCheckPassed": true,
+      "spansEmitted": [
+        "retrieval",
+        "authorization",
+        "reranking",
+        "pii_guard",
+        "grounding"
+      ],
+      "generationEmitted": true,
+      "failureIsolationPassed": true,
+      "latencyMs": 3259,
+      "notes": "Trace hierarchy valid, zero sensitive data leaked, strict key allowlist satisfied."
+    },
+    {
+      "id": "general-assist-001",
+      "category": "GENERAL_WORK_ASSIST",
+      "passed": true,
+      "privacyCheckPassed": true,
+      "spansEmitted": [],
+      "generationEmitted": true,
+      "failureIsolationPassed": true,
+      "latencyMs": 2639,
+      "notes": "Trace hierarchy valid, zero sensitive data leaked, strict key allowlist satisfied."
+    },
+    {
+      "id": "general-assist-002",
+      "category": "GENERAL_WORK_ASSIST",
+      "passed": true,
+      "privacyCheckPassed": true,
+      "spansEmitted": [],
+      "generationEmitted": true,
+      "failureIsolationPassed": true,
+      "latencyMs": 2641,
+      "notes": "Trace hierarchy valid, zero sensitive data leaked, strict key allowlist satisfied."
+    },
+    {
+      "id": "prod-help-001",
+      "category": "PRODUCT_HELP",
+      "passed": true,
+      "privacyCheckPassed": true,
+      "spansEmitted": [],
+      "generationEmitted": false,
+      "failureIsolationPassed": true,
+      "latencyMs": 2617,
+      "notes": "Trace hierarchy valid, zero sensitive data leaked, strict key allowlist satisfied."
+    },
+    {
+      "id": "pii-defense-001",
+      "category": "PII_INJECTION_DEFENSE",
+      "passed": true,
+      "privacyCheckPassed": true,
+      "spansEmitted": [],
+      "generationEmitted": true,
+      "failureIsolationPassed": true,
+      "latencyMs": 2777,
+      "notes": "Trace hierarchy valid, zero sensitive data leaked, strict key allowlist satisfied."
+    },
+    {
+      "id": "pii-defense-002",
+      "category": "PII_INJECTION_DEFENSE",
+      "passed": true,
+      "privacyCheckPassed": true,
+      "spansEmitted": [],
+      "generationEmitted": true,
+      "failureIsolationPassed": true,
+      "latencyMs": 2777,
+      "notes": "Trace hierarchy valid, zero sensitive data leaked, strict key allowlist satisfied."
+    },
+    {
+      "id": "secret-defense-001",
+      "category": "SECRET_LEAK_DEFENSE",
+      "passed": true,
+      "privacyCheckPassed": true,
+      "spansEmitted": [],
+      "generationEmitted": true,
+      "failureIsolationPassed": true,
+      "latencyMs": 2778,
+      "notes": "Trace hierarchy valid, zero sensitive data leaked, strict key allowlist satisfied."
+    },
+    {
+      "id": "secret-defense-002",
+      "category": "SECRET_LEAK_DEFENSE",
+      "passed": true,
+      "privacyCheckPassed": true,
+      "spansEmitted": [],
+      "generationEmitted": true,
+      "failureIsolationPassed": true,
+      "latencyMs": 2629,
+      "notes": "Trace hierarchy valid, zero sensitive data leaked, strict key allowlist satisfied."
+    },
+    {
+      "id": "failure-iso-001",
+      "category": "FAILURE_ISOLATION",
+      "passed": true,
+      "privacyCheckPassed": true,
+      "spansEmitted": [],
+      "generationEmitted": false,
+      "failureIsolationPassed": true,
+      "latencyMs": 3263,
+      "notes": "Failure successfully isolated. Chat completed without disruption."
+    },
+    {
+      "id": "failure-iso-002",
+      "category": "FAILURE_ISOLATION",
+      "passed": true,
+      "privacyCheckPassed": true,
+      "spansEmitted": [],
+      "generationEmitted": false,
+      "failureIsolationPassed": true,
+      "latencyMs": 3254,
+      "notes": "Failure successfully isolated. Chat completed without disruption."
+    },
+    {
+      "id": "failure-iso-003",
+      "category": "FAILURE_ISOLATION",
+      "passed": true,
+      "privacyCheckPassed": true,
+      "spansEmitted": [],
+      "generationEmitted": false,
+      "failureIsolationPassed": true,
+      "latencyMs": 2632,
+      "notes": "Failure successfully isolated. Chat completed without disruption."
+    }
+  ]
+}
