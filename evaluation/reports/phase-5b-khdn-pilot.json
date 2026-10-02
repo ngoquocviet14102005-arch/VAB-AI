@@ -1,0 +1,144 @@
+{
+  "phase": "5B",
+  "audit": "Bank-wide Organization Skeleton + Detailed KHDN Authorization Pilot Audit",
+  "branch": "phase-5b-khdn-pilot",
+  "baseCommit": "7188f17 (phase: validate Authorization V2 runtime integration)",
+  "timestamp": "2026-10-02T21:07:00+07:00",
+  "strategy": "BANK-WIDE ARCHITECTURE + KHDN-FIRST IMPLEMENTATION",
+  "scopeBoundaries": {
+    "adminUiImplemented": false,
+    "delegationWorkflowsImplemented": false,
+    "enterpriseAnalyticsImplemented": false,
+    "phase4AiCoreModified": false
+  },
+  "catalogs": {
+    "officialSkeletonCount": 26,
+    "pilotOrgUnitsCount": 6,
+    "totalOrgUnitsSeeded": 32,
+    "genericPositionsCount": 13,
+    "genericFunctionalRolesCount": 9,
+    "restrictedGroupsCount": 4,
+    "syntheticDemoUsersCount": 8,
+    "syntheticDocumentFixturesCount": 7
+  },
+  "officialSkeletonNodes": [
+    { "code": "VIETABANK", "name": "Ngân hàng TMCP Việt Á", "type": "BANK", "level": 0 },
+    { "code": "DHDCD", "name": "Đại hội đồng cổ đông", "type": "GENERAL_ASSEMBLY", "level": 1 },
+    { "code": "HDQT", "name": "Hội đồng quản trị", "type": "BOARD", "level": 1 },
+    { "code": "BKS", "name": "Ban Kiểm soát", "type": "CONTROL_BODY", "level": 1 },
+    { "code": "CEO", "name": "Tổng Giám đốc (CEO Office)", "type": "OFFICE", "level": 1 },
+    { "code": "UB_QLRR", "name": "Ủy ban Quản lý rủi ro", "type": "COMMITTEE", "level": 2 },
+    { "code": "UB_NS", "name": "Ủy ban Nhân sự", "type": "COMMITTEE", "level": 2 },
+    { "code": "VP_HDQT", "name": "Văn phòng HĐQT", "type": "OFFICE", "level": 2 },
+    { "code": "KTNB", "name": "Kiểm toán nội bộ", "type": "DEPARTMENT", "level": 2 },
+    { "code": "HD_ALCO", "name": "Hội đồng ALCO", "type": "COUNCIL", "level": 2 },
+    { "code": "HD_RR", "name": "Hội đồng Rủi ro", "type": "COUNCIL", "level": 2 },
+    { "code": "HD_QLV", "name": "Hội đồng Quản lý vốn", "type": "COUNCIL", "level": 2 },
+    { "code": "BAN_DA_CL", "name": "Ban Dự án Chiến lược & Quản trị tổng hợp", "type": "OFFICE", "level": 2 },
+    { "code": "PHONG_PC_GSTT", "name": "Phòng Pháp chế & Giám sát tuân thủ", "type": "DEPARTMENT", "level": 2 },
+    { "code": "TT_DVBNS", "name": "Trung tâm Dịch vụ Ngân hàng số", "type": "CENTER", "level": 2 },
+    { "code": "TT_TD_PDTD", "name": "Trung tâm Thẩm định & Phê duyệt tín dụng", "type": "CENTER", "level": 2 },
+    { "code": "PHONG_TT_PTTH", "name": "Phòng Truyền thông & Phát triển thương hiệu", "type": "DEPARTMENT", "level": 2 },
+    { "code": "KHOI_KHDN", "name": "Khối Khách hàng Doanh nghiệp", "type": "DIVISION", "level": 2 },
+    { "code": "KHOI_KHCN", "name": "Khối Khách hàng Cá nhân", "type": "DIVISION", "level": 2 },
+    { "code": "KHOI_NV", "name": "Khối Nguồn vốn", "type": "DIVISION", "level": 2 },
+    { "code": "KHOI_NHDT", "name": "Khối Ngân hàng Đầu tư", "type": "DIVISION", "level": 2 },
+    { "code": "KHOI_TC", "name": "Khối Tài chính", "type": "DIVISION", "level": 2 },
+    { "code": "KHOI_QTRR", "name": "Khối Quản trị Rủi ro", "type": "DIVISION", "level": 2 },
+    { "code": "KHOI_QTNNL", "name": "Khối Quản trị Nguồn nhân lực", "type": "DIVISION", "level": 2 },
+    { "code": "KHOI_CNNH", "name": "Khối Công nghệ Ngân hàng", "type": "DIVISION", "level": 2 },
+    { "code": "KHOI_HT_VH", "name": "Khối Hỗ trợ & Vận hành", "type": "DIVISION", "level": 2 }
+  ],
+  "khdnPilotNodes": [
+    { "code": "KHDN_PHONG_SME", "name": "Phòng KHDN SME (Pilot)", "type": "DEPARTMENT", "level": 3, "parentId": "10000000-0000-4000-9000-000000000040" },
+    { "code": "KHDN_NHOM_QHKH", "name": "Nhóm Quan hệ khách hàng SME (Pilot)", "type": "TEAM", "level": 4, "parentId": "20000000-0000-4000-9000-000000000100" },
+    { "code": "KHDN_NHOM_PTTD", "name": "Nhóm Phân tích tín dụng SME (Pilot)", "type": "TEAM", "level": 4, "parentId": "20000000-0000-4000-9000-000000000100" },
+    { "code": "KHDN_PHONG_CORP", "name": "Phòng KHDN Doanh nghiệp lớn (Pilot)", "type": "DEPARTMENT", "level": 3, "parentId": "10000000-0000-4000-9000-000000000040" },
+    { "code": "KHDN_PHONG_TD_RR", "name": "Phòng Thẩm định & Quản lý rủi ro tín dụng KHDN (Pilot)", "type": "DEPARTMENT", "level": 3, "parentId": "10000000-0000-4000-9000-000000000040" },
+    { "code": "KHDN_PHONG_SP_CS", "name": "Phòng Sản phẩm & Chính sách KHDN (Pilot)", "type": "DEPARTMENT", "level": 3, "parentId": "10000000-0000-4000-9000-000000000040" }
+  ],
+  "genericPositions": [
+    "BOARD_CHAIRMAN", "BOARD_MEMBER", "CEO", "DEPUTY_CEO", "DIVISION_HEAD",
+    "DIVISION_DEPUTY_HEAD", "CENTER_HEAD", "DEPARTMENT_HEAD", "DEPARTMENT_DEPUTY_HEAD",
+    "BRANCH_DIRECTOR", "DEPUTY_BRANCH_DIRECTOR", "TEAM_LEAD", "SPECIALIST", "EMPLOYEE", "INTERN"
+  ],
+  "genericFunctionalRoles": [
+    "RELATIONSHIP_MANAGER", "CREDIT_ANALYST", "CREDIT_REVIEWER", "CREDIT_APPROVER",
+    "RISK_REVIEWER", "COMPLIANCE_OFFICER", "AUDITOR", "HR_SPECIALIST", "SYSTEM_ADMIN"
+  ],
+  "restrictedGroups": [
+    { "code": "INTERNAL_AUDIT", "name": "Nhóm Kiểm toán nội bộ đặc biệt" },
+    { "code": "HR_SENSITIVE", "name": "Nhóm Dữ liệu nhân sự nhạy cảm" },
+    { "code": "LEGAL_COMPLIANCE", "name": "Nhóm Pháp chế & Tuân thủ trọng yếu" },
+    { "code": "BOARD_RESTRICTED", "name": "Nhóm Tài liệu HĐQT & Chiến lược M&A" }
+  ],
+  "demoUsers": [
+    { "email": "head.khdn.sme@demo.local", "position": "DEPARTMENT_HEAD", "role": "CREDIT_APPROVER", "clearance": "CONFIDENTIAL", "scope": "SELF_AND_DESCENDANTS" },
+    { "email": "deputy.khdn.sme@demo.local", "position": "DEPARTMENT_DEPUTY_HEAD", "role": "CREDIT_REVIEWER", "clearance": "CONFIDENTIAL", "scope": "SELF_AND_DESCENDANTS" },
+    { "email": "rm.khdn@demo.local", "position": "SPECIALIST", "role": "RELATIONSHIP_MANAGER", "clearance": "INTERNAL", "scope": "ORG_UNIT" },
+    { "email": "analyst.credit@demo.local", "position": "SPECIALIST", "role": "CREDIT_ANALYST", "clearance": "CONFIDENTIAL", "scope": "ORG_UNIT" },
+    { "email": "employee.khdn@demo.local", "position": "EMPLOYEE", "role": "NONE", "clearance": "INTERNAL", "scope": "ORG_UNIT" },
+    { "email": "sysadmin@demo.local", "position": "SPECIALIST", "role": "SYSTEM_ADMIN", "clearance": "INTERNAL", "scope": "ORG_UNIT" },
+    { "email": "auditor@demo.local", "position": "SPECIALIST", "role": "AUDITOR", "clearance": "RESTRICTED", "scope": "EXPLICIT", "restrictedGroup": "INTERNAL_AUDIT" },
+    { "email": "retail.staff@demo.local", "position": "SPECIALIST", "role": "RELATIONSHIP_MANAGER", "clearance": "INTERNAL", "scope": "ORG_UNIT", "orgUnit": "Khối KHCN" }
+  ],
+  "documentPolicyFixtures": [
+    { "slug": "quy-trinh-van-hanh-chung-khdn-pilot", "classification": "INTERNAL", "owner": "Khối KHDN", "descendants": true, "roles": [], "groups": [] },
+    { "slug": "so-tay-nghiep-vu-qhkh-sme-pilot", "classification": "INTERNAL", "owner": "Phòng KHDN SME", "descendants": true, "roles": ["RELATIONSHIP_MANAGER"], "groups": [] },
+    { "slug": "huong-dan-tham-dinh-tin-dung-sme-pilot", "classification": "CONFIDENTIAL", "owner": "Phòng KHDN SME", "descendants": true, "roles": ["CREDIT_ANALYST", "CREDIT_REVIEWER", "CREDIT_APPROVER"], "groups": [] },
+    { "slug": "bao-cao-quan-tri-dinh-ky-khdn-pilot", "classification": "CONFIDENTIAL", "owner": "Khối KHDN", "descendants": true, "positions": ["DIVISION_HEAD", "DEPARTMENT_HEAD", "DEPARTMENT_DEPUTY_HEAD"], "groups": [] },
+    { "slug": "phuong-an-tai-cau-truc-tin-dung-dac-biet-pilot", "classification": "RESTRICTED", "owner": "Khối KHDN", "descendants": false, "positions": ["DIVISION_HEAD"], "groups": [] },
+    { "slug": "ho-so-danh-gia-nhan-su-cap-cao-pilot", "classification": "RESTRICTED", "owner": "Khối QT NNL", "descendants": false, "roles": [], "groups": ["HR_SENSITIVE"] },
+    { "slug": "bao-cao-kiem-toan-noi-bo-chuyen-de-tin-dung-pilot", "classification": "RESTRICTED", "owner": "Kiểm toán nội bộ", "descendants": false, "roles": [], "groups": ["INTERNAL_AUDIT"] }
+  ],
+  "authorizationScenarios": {
+    "total": 18,
+    "passed": 18,
+    "failed": 0,
+    "suite": "src/modules/authorization/domain/engine-v2-scenarios.test.ts",
+    "scenarios": [
+      { "id": "T01", "name": "KHDN employee -> KHDN general INTERNAL document", "expected": "ALLOW", "actual": "ALLOW" },
+      { "id": "T02", "name": "KHDN employee -> KHDN restricted management document", "expected": "DENY", "actual": "DENY", "reason": "CLEARANCE_INSUFFICIENT" },
+      { "id": "T03", "name": "KHDN Department Head -> permitted KHDN CONFIDENTIAL management report", "expected": "ALLOW", "actual": "ALLOW" },
+      { "id": "T04", "name": "KHDN Department Head -> HR RESTRICTED document", "expected": "DENY", "actual": "DENY", "reason": "RESTRICTED_GROUP_REQUIRED" },
+      { "id": "T05", "name": "System Admin -> RESTRICTED business document", "expected": "DENY", "actual": "DENY", "reason": "CLEARANCE_INSUFFICIENT" },
+      { "id": "T06", "name": "Explicit deny + inherited org-scope allow", "expected": "DENY", "actual": "DENY", "reason": "EXPLICIT_DENY" },
+      { "id": "T07", "name": "User with INTERNAL clearance -> CONFIDENTIAL document", "expected": "DENY", "actual": "DENY", "reason": "CLEARANCE_INSUFFICIENT" },
+      { "id": "T08", "name": "User with correct clearance + wrong functional role", "expected": "DENY", "actual": "DENY", "reason": "FUNCTIONAL_ROLE_DENIED" },
+      { "id": "T09", "name": "Correct position, wrong org scope", "expected": "DENY", "actual": "DENY", "reason": "ORG_SCOPE_DENIED" },
+      { "id": "T10", "name": "Relationship Manager -> RM guide", "expected": "ALLOW", "actual": "ALLOW" },
+      { "id": "T11", "name": "Relationship Manager -> Credit Analyst guide", "expected": "DENY", "actual": "DENY", "reason": "CLEARANCE_INSUFFICIENT" },
+      { "id": "T12", "name": "Credit Analyst -> Credit Analysis guide", "expected": "ALLOW", "actual": "ALLOW" },
+      { "id": "T13", "name": "Unrelated bank division user -> KHDN scoped document", "expected": "DENY", "actual": "DENY", "reason": "ORG_SCOPE_DENIED" },
+      { "id": "T14", "name": "Restricted-group member -> matching restricted document", "expected": "ALLOW", "actual": "ALLOW" },
+      { "id": "T15", "name": "Non-member -> restricted-group document", "expected": "DENY", "actual": "DENY", "reason": "RESTRICTED_GROUP_REQUIRED" },
+      { "id": "T16", "name": "Seniority alone does NOT grant access to restricted sub-unit document", "expected": "DENY", "actual": "DENY", "reason": "CLEARANCE_INSUFFICIENT" },
+      { "id": "T17", "name": "BANK_WIDE access scope with sufficient clearance", "expected": "ALLOW", "actual": "ALLOW" },
+      { "id": "T18", "name": "ORG_UNIT access scope -> document from different org unit", "expected": "DENY", "actual": "DENY", "reason": "RESTRICTED_GROUP_REQUIRED" }
+    ]
+  },
+  "retrievalBgeZeroLeakAudit": {
+    "suite": "src/modules/rag/infrastructure/retrieval-scope-v2.test.ts",
+    "unauthorizedChunksReachingBge": 0,
+    "unauthorizedContentReachingProvider": 0,
+    "v2AllowedRetrievedCount": 1,
+    "v2DeniedBlockedCount": 2,
+    "v1AllowedRetrievedCount": 1,
+    "v1DeniedBlockedCount": 1,
+    "unrelatedUserIsolation": "100% blocked (0 sources returned)",
+    "metadataProvenancePreserved": true
+  },
+  "regressionAudit": {
+    "evalCommand": "npm run eval:rag:test",
+    "goldenCasesExecuted": 34,
+    "goldenCasesPassed": 34,
+    "goldenCasesFailed": 0,
+    "phase4FrozenAiCoreStatus": "INTACT"
+  },
+  "databaseSeedAudit": {
+    "script": "scripts/seed-phase5b.ts",
+    "idempotent": true,
+    "broadDeletionsAvoided": true,
+    "conflictFreeUpsertVerified": true
+  }
+}

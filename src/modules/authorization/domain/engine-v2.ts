@@ -22,11 +22,11 @@ import type {
   AuthorizationStep,
   ClearanceLevel,
   AccessScope,
-  ReasonCode
+  ReasonCode,
+  OrgUnitNode
 } from "./types";
 import { hasSufficientClearance } from "./types";
-import { matchesOrgScope, buildOrgUnitMap } from "./hierarchy";
-import type { OrgUnitNode } from "./types";
+import { matchesOrgScope, buildOrgUnitMap, isDescendant } from "./hierarchy";
 
 // ─── Engine context ───────────────────────────────────────────────────────────
 
@@ -232,7 +232,12 @@ export function evaluateAuthorizationV2(
     let orgScopeMatched = false;
     let matchedScope: AccessScope | null = null;
 
-    if (allAllowed.length === 0) {
+    // If document access is gated by restricted groups and has no specific allowed org units,
+    // org scope does not restrict access (governed by restricted group membership in Step 4)
+    if (policy.requiredRestrictedGroupCodes.length > 0 && policy.allowedOrgUnitIds.length === 0) {
+      orgScopeMatched = true;
+      matchedScope = "EXPLICIT";
+    } else if (allAllowed.length === 0) {
       // No org restriction configured → unrestricted org scope
       orgScopeMatched = true;
     } else {
@@ -243,24 +248,47 @@ export function evaluateAuthorizationV2(
           matchedScope = "BANK_WIDE";
           break;
         }
-        // EXPLICIT scope: only explicit grants apply (checked in step 9)
+
+        // EXPLICIT scope: exact match to allowed org unit only (no hierarchy traversal)
         if (assignment.accessScope === "EXPLICIT") {
+          if (allAllowed.includes(assignment.orgUnitId)) {
+            orgScopeMatched = true;
+            matchedScope = "EXPLICIT";
+            break;
+          }
           continue;
         }
-        // SELF / ORG_UNIT: exact match only
+
+        // SELF / ORG_UNIT scope:
+        // Matches if user's org unit is in allAllowed, OR if document broadcasts downwards (includeDescendants = true)
+        // and user's unit is a descendant of an allowed unit.
         if (assignment.accessScope === "SELF" || assignment.accessScope === "ORG_UNIT") {
-          if (allAllowed.includes(assignment.orgUnitId)) {
+          if (
+            matchesOrgScope(assignment.orgUnitId, allAllowed, policy.includeDescendants, unitMap)
+          ) {
             orgScopeMatched = true;
             matchedScope = assignment.accessScope;
             break;
           }
           continue;
         }
-        // SELF_AND_DESCENDANTS: exact match OR user's unit is a descendant of an allowed unit
+
+        // SELF_AND_DESCENDANTS scope:
+        // 1. Matches if user's unit is in allAllowed or descendant of allowed (document flows down or matches unit)
+        // 2. OR user's scope reaches downwards to child units (document belongs to a descendant of user's unit)
         if (assignment.accessScope === "SELF_AND_DESCENDANTS") {
           if (
             matchesOrgScope(assignment.orgUnitId, allAllowed, policy.includeDescendants, unitMap)
           ) {
+            orgScopeMatched = true;
+            matchedScope = "SELF_AND_DESCENDANTS";
+            break;
+          }
+          // Check if document org unit is a descendant of the user's unit (user reaching downwards)
+          const reachesDocumentUnit = allAllowed.some((allowedId) =>
+            isDescendant(allowedId, assignment.orgUnitId, unitMap)
+          );
+          if (reachesDocumentUnit) {
             orgScopeMatched = true;
             matchedScope = "SELF_AND_DESCENDANTS";
             break;

@@ -30,8 +30,41 @@ export function documentAuthorizationScope(user: AuthenticatedUser) {
       or exists(select 1 from document_permissions p where p.document_id=d.id and p.effect='ALLOW' and ${matching}))`;
 }
 
+/**
+ * Candidate discovery SQL scope.
+ *
+ * For legacy V1 documents (no document_access_policies row):
+ *   Applies proven Phase 4 RBAC: classification, owner/department/permissions, no DENY.
+ *
+ * For Phase 5 V2 documents (document_access_policies row exists):
+ *   Makes candidate discoverable for AuthorizationEngineV2 evaluation,
+ *   narrowed by the non-existence of an explicit user DENY override in V2.
+ *
+ * Note: Absence of V2 policy NEVER broadens access; legacy documents remain strictly
+ * governed by documentAuthorizationScope(user).
+ */
+export function candidateAuthorizationScope(user: AuthenticatedUser) {
+  const v1Scope = documentAuthorizationScope(user);
+  return sql`(
+    (${v1Scope} and not exists (
+      select 1 from document_access_policies dap where dap.document_id = d.id
+    ))
+    or
+    (exists (
+      select 1 from document_access_policies dap
+      where dap.document_id = d.id
+        and not exists (
+          select 1 from document_policy_user_overrides dpuo
+          where dpuo.policy_id = dap.id
+            and dpuo.user_id = ${user.id}::uuid
+            and dpuo.effect = 'DENY'
+        )
+    ))
+  )`;
+}
+
 export function authorizedScope(user: AuthenticatedUser, now = new Date()) {
-  return sql`${documentAuthorizationScope(user)}
+  return sql`${candidateAuthorizationScope(user)}
     and d.status='ACTIVE' and d.ai_processing_allowed=true
     and (d.effective_at is null or d.effective_at <= ${now.toISOString()}::timestamptz)
     and (d.expires_at is null or d.expires_at > ${now.toISOString()}::timestamptz)
