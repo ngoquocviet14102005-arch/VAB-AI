@@ -42,6 +42,15 @@ const demoUsers: Record<string, AuthenticatedUser> = {
     roles: ["EMPLOYEE"],
     departmentIds: ["10000000-0000-4000-8000-000000000002"],
     departmentCodes: ["CREDIT"]
+  },
+  "sysadmin@demo.local": {
+    id: "60000000-0000-4000-9000-000000000006",
+    email: "sysadmin@demo.local",
+    firstName: "Admin",
+    lastName: "Hệ Thống",
+    roles: ["ADMIN"],
+    departmentIds: ["10000000-0000-4000-9000-000000000047"],
+    departmentCodes: ["KHOI_CNNH"]
   }
 };
 

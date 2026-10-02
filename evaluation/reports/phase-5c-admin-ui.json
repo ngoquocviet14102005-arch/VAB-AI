@@ -1,0 +1,141 @@
+{
+  "phase": "5C",
+  "audit": "Enterprise Permission Administration UI Audit",
+  "branch": "phase-5c-admin-ui",
+  "baseCommit": "bac1f4c (phase: implement Phase 5B bank-wide skeleton + KHDN pilot)",
+  "timestamp": "2026-10-02T23:05:00+07:00",
+  "strategy": "ENTERPRISE AUTHORIZATION ADMINISTRATION & INSPECTION WORKSPACE",
+  "adminCredentials": {
+    "email": "sysadmin@demo.local",
+    "password": "DemoOnly!2026",
+    "roles": ["ADMIN"],
+    "accessScope": "ORG_UNIT"
+  },
+  "scopeBoundaries": {
+    "adminUiImplemented": true,
+    "delegationWorkflowsImplemented": false,
+    "phase5DStarted": false,
+    "enterpriseAnalyticsBeyondBasicCounts": false,
+    "phase4AiCoreModified": false,
+    "phase5A5BAuthorizationWeakened": false
+  },
+  "adminPages": [
+    {
+      "path": "/app/admin",
+      "name": "Overview",
+      "capabilities": [
+        "Concise operational counts (org units, users, positions, functional roles, restricted groups, policies)",
+        "Provenance breakdown (official skeleton vs pilot demo)",
+        "Embedding diagnostics widget"
+      ]
+    },
+    {
+      "path": "/app/admin/organization",
+      "name": "Organization Tree",
+      "capabilities": [
+        "Hierarchical tree view of all 32 org units",
+        "Clear provenance distinction with OFFICIAL_SKELETON (26) and PILOT_DEMO (6) badges",
+        "Anti-misrepresentation banner declaring pilot demo units non-official"
+      ]
+    },
+    {
+      "path": "/app/admin/users",
+      "name": "User Assignments",
+      "capabilities": [
+        "Searchable table of all 8 demo users with primary assignment details",
+        "Drawer editor for org unit, position, functional roles, clearance, and access scope",
+        "Restricted group membership management with server validation and audit logging"
+      ]
+    },
+    {
+      "path": "/app/admin/policies",
+      "name": "Document Policies",
+      "capabilities": [
+        "Document policies list with V2_POLICY and LEGACY_V1 status badges",
+        "Configuration modal for owner unit, minimum clearance, includeDescendants, allowed units/positions/roles/groups",
+        "Explicit user grants and absolute explicit denies management with audit logging"
+      ]
+    },
+    {
+      "path": "/app/admin/restricted-groups",
+      "name": "Restricted Groups",
+      "capabilities": [
+        "Inspection of all 4 restricted groups (INTERNAL_AUDIT, HR_SENSITIVE, LEGAL_COMPLIANCE, BOARD_RESTRICTED)",
+        "Anti-bypass security banner (no seniority or admin bypass)",
+        "Member list inspection and add/remove member mutations with audit logging"
+      ]
+    },
+    {
+      "path": "/app/admin/simulator",
+      "name": "Permission Simulator",
+      "capabilities": [
+        "Selection of any synthetic user and any document fixture",
+        "Zero-content-leakage execution calling the exact production AuthorizationEngineV2 or legacy V1 path",
+        "Decision Hero with outcome badge (ALLOW/DENY) and engine badge (V2 / Legacy V1)",
+        "10-step audit trace table displaying step number, name, outcome (PASS/ALLOW/DENY/SKIP), reason code, and detail",
+        "Clearance comparison badge and effective access scope display"
+      ]
+    }
+  ],
+  "securityGuarantees": {
+    "adminRouteProtection": "Enforced via requirePermission('admin:access') and authorizeApi('admin:access') with 403 / redirect to /app/forbidden",
+    "regularEmployeeBlocked": "Confirmed: employee@demo.local cannot view admin links or access /app/admin subroutes",
+    "zeroSensitiveContentExposure": "Confirmed: Permission Simulator never retrieves, renders, or returns document text chunks or embedding vectors",
+    "noAdminBypassOnBusinessData": "Confirmed: sysadmin@demo.local is DENIED access to HR_SENSITIVE and INTERNAL_AUDIT business documents",
+    "explicitDenyAbsolute": "Confirmed: Explicit Deny evaluated at Step 3 produces a terminal DENY, overriding owner unit or role grants",
+    "restrictedGroupsEnforced": "Confirmed: Users lacking required restricted group are DENIED at Step 6",
+    "failClosedOnInvalidPolicy": "Confirmed: Missing/invalid policies or user principals fail closed (DENY) without widening to V1",
+    "auditLogging": "Confirmed: Every admin mutation and route access records a persistent audit event via auditService.record"
+  },
+  "verificationResults": {
+    "playwrightE2E": {
+      "suite": "e2e/admin.spec.ts",
+      "total": 7,
+      "passed": 7,
+      "failed": 0,
+      "durationSeconds": 15.1
+    },
+    "vitestAdminService": {
+      "suite": "src/modules/admin/application/admin-service.test.ts",
+      "total": 10,
+      "passed": 10,
+      "failed": 0,
+      "durationSeconds": 21.9
+    },
+    "goldenRagRegression": {
+      "script": "npm run eval:rag:test",
+      "suites": ["src/modules/rag/evaluation/rag-evaluation.test.ts", "evaluation/evaluation.test.ts"],
+      "total": 34,
+      "passed": 34,
+      "failed": 0,
+      "durationSeconds": 1.33
+    },
+    "typecheck": {
+      "command": "npm run typecheck",
+      "exitCode": 0,
+      "errors": 0
+    },
+    "eslint": {
+      "command": "npm run lint",
+      "exitCode": 0,
+      "warnings": 0
+    },
+    "prettier": {
+      "status": "PASS",
+      "checked": "All Phase 5C files formatted with code style verified"
+    },
+    "seedIdempotency": {
+      "script": "scripts/seed-phase5b.ts",
+      "status": "PASS",
+      "counts": {
+        "officialSkeleton": 26,
+        "pilotOrgUnits": 6,
+        "positions": 13,
+        "functionalRoles": 9,
+        "restrictedGroups": 4,
+        "demoUsers": 8,
+        "demoDocuments": 7
+      }
+    }
+  }
+}
