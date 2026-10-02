@@ -1,6 +1,6 @@
 # VAB Intelligence — Authoritative Project Context & Technical Reference
 
-**Document Version**: 1.0.0  
+**Document Version**: 1.1.0  
 **Current Branch**: `phase-5b-khdn-pilot`  
 **Current Checkpoint**: `bac1f4c`  
 **Classification**: Internal Technical Reference & Reporting Context  
@@ -10,23 +10,27 @@
 
 ## Executive Summary & System Verification State
 
-VAB Intelligence is a secure, permission-aware internal AI workspace and enterprise Retrieval-Augmented Generation (RAG) platform designed for banking operations. The system is engineered to eliminate generative hallucinations, enforce multi-tier organizational data boundaries, preserve exact document provenance, and maintain a defense-in-depth security perimeter.
+VAB Intelligence is a secure, permission-aware internal AI workspace and enterprise Retrieval-Augmented Generation (RAG) platform designed for banking operations. The project was conceived and developed as an independent engineering initiative motivated by operational knowledge management challenges observed during an internship in a commercial banking environment. The system is engineered to eliminate generative hallucinations, enforce multi-tier organizational data boundaries, preserve exact document provenance, and maintain a defense-in-depth security perimeter.
+
+> [!IMPORTANT]
+> **Institutional Scope Notice**: VietABank has not formally commissioned, approved, reviewed, or deployed this project. All references to VietABank governance bodies, divisions, and operational documents describe project data modeling baselines and synthetic evaluation fixtures rather than production deployment assertions.
 
 ### Current Subsystem Frozen State
 
-| Subsystem / Milestone | Git Commit Reference | Implementation Status | Verification State |
+| Subsystem / Milestone | Git Commit Reference | Implementation Status | Detailed Verification State |
 | :--- | :--- | :--- | :--- |
-| **VAB Product UI v1** | `3e33e2c` | `FROZEN` | `TESTED` (Playwright E2E 9/9, Responsive Desktop/390px) |
-| **VAB Interaction Layer v1** | `3e33e2c` | `FROZEN` | `TESTED` (Adaptive routing, structured stream consumption) |
-| **VAB Intelligence AI Core v1** | `3e33e2c` | `FROZEN` | `REAL-RUNTIME-VALIDATED` (Phase 4.8A–4.8F audit complete) |
+| **VAB Product UI v1** | `3e33e2c` | `FROZEN` | `TESTED` (Playwright E2E 9/9, Responsive Desktop/390px baseline verified) |
+| **VAB Interaction Layer v1** | `3e33e2c` | `FROZEN` | `TESTED` (7-mode deterministic adaptive routing, structured stream consumption) |
+| **VAB Intelligence AI Core v1** | `3e33e2c` | `FROZEN` | Component-level status: <br>• **Docling Parser**: `REAL-RUNTIME-VALIDATED` (v2.132.0, Python 3.13)<br>• **BGE Reranker**: `REAL-RUNTIME-VALIDATED` (v2-m3, PyTorch)<br>• **Presidio PII Guard**: `REAL-RUNTIME-VALIDATED` (v2.2.364)<br>• **ClamAV Gateway**: `IMPLEMENTED`, `TESTED` (harness verified; `NOT-LIVE-VALIDATED` on host)<br>• **Langfuse Tracing**: `IMPLEMENTED`, `TESTED` (SDK verified; `NOT-LIVE-VALIDATED` against live cloud)<br>• **Official Ragas Judge**: `NOT-LIVE-VALIDATED` (live judge opt-in not run in baseline) |
 | **Phase 5 Master Specification** | `a7aa22e` | `FROZEN` | Specification complete (`docs/architecture/phase-5-enterprise-authorization.md`) |
-| **Phase 5A Authorization Foundation** | `7188f17` | `FROZEN` | `LOCAL-DB-VALIDATED`, `TESTED` (50/50 unit, 34/34 golden RAG) |
-| **Phase 5B VAB Org Skeleton & KHDN Pilot** | `bac1f4c` | `FROZEN` | `LOCAL-DB-VALIDATED`, `TESTED` (18/18 scenarios, 34/34 golden RAG) |
-| **Phase 5C Enterprise Administration UI** | *Unstarted* | `PLANNED` | Not started; strict boundary enforced |
-| **Phase 5D Enterprise Operations** | *Unstarted* | `PLANNED` | Not started; schema defined in Phase 5A |
+| **Phase 5A Foundation Implementation** | `dd06ceb` | `IMPLEMENTED` | Drizzle additive schema (14 tables, 4 enums), `AuthorizationEngineV2`, 50/50 unit tests |
+| **Phase 5A Runtime Validation** | `7188f17` | `FROZEN` | `LOCAL-DB-VALIDATED`, `TESTED` (runtime boundary gate, 34/34 golden RAG cases) |
+| **Phase 5B VAB Org Skeleton & KHDN Pilot** | `bac1f4c` | `FROZEN` | `LOCAL-DB-VALIDATED`, `TESTED` (18/18 scenarios, 34/34 golden RAG, 0 leaks to BGE/provider) |
+| **Phase 5C Enterprise Administration UI** | *Unstarted* | `PLANNED` | Implementation not started; strict boundary enforced |
+| **Phase 5D Enterprise Operations** | *Unstarted* | `PLANNED` | Implementation not started; schema defined in Phase 5A |
 
 > [!IMPORTANT]
-> **Production Status Boundary**: The core platform, authorization engine, RAG pipeline, and local database integrations are fully implemented and verified against PostgreSQL 17 on the local development environment. However, the system as a whole is **NOT declared production-ready**. Specific infrastructure components (such as live ClamAV daemon verification, GPU worker provisioning for the BGE reranker, containerized Docling workers, and live enterprise identity / Langfuse backend connectivity) are explicitly marked as `PRODUCTION/STAGING-PENDING`.
+> **Production Status Boundary**: The core platform, authorization engine, RAG pipeline, and local database integrations are fully implemented and verified against PostgreSQL 17 on the local development environment. However, the system as a whole is **NOT declared production-ready**. Specific infrastructure components (such as live ClamAV daemon execution on host, dedicated GPU worker provisioning for the BGE reranker, containerized Docling workers, enterprise Microsoft Entra ID integration, and live Langfuse backend connectivity) are explicitly marked as `PRODUCTION/STAGING-PENDING`.
 
 ---
 
@@ -47,7 +51,9 @@ Commercial banking institutions operate under an extensive and continually evolv
 
 ## 2. Motivation and Observed Operational Need
 
-To address these challenges, VAB Intelligence was initiated to deliver an internal, governed intelligence workspace. The system is founded on the principle that **the AI model is an advisory assistant, never an authoritative decision-maker**. Every assertion made by the system regarding internal banking procedures must be directly grounded in active, approved, and unexpired institutional records.
+VAB Intelligence was conceived and designed based on operational knowledge management challenges observed firsthand during an internship in commercial banking operations. Frontline staff frequently encounter high cognitive load and search friction when reconciling conflicting operational circulars, identifying applicable transaction limits across customer tiers, and verifying required documentation for credit facilities.
+
+The project was structured as an engineering initiative to demonstrate how a modern enterprise RAG architecture can operate safely within a regulated banking framework. The foundational principle of the system is that **the AI model is an advisory assistant, never an authoritative decision-maker**. Every assertion made by the system regarding internal banking procedures must be directly grounded in active, approved, and unexpired institutional records.
 
 ### Observed Operational Needs
 
@@ -60,11 +66,11 @@ To address these challenges, VAB Intelligence was initiated to deliver an intern
 
 ## 3. Project Objectives
 
-1. **Strictly Grounded Retrieval**: Deliver a RAG pipeline that achieves 100% citation grounding against verified document chunks, with a measured 0.00% false answer rate on insufficient knowledge.
-2. **Zero-Leak Authorization**: Enforce a multi-dimensional enterprise authorization policy *prior* to vector or reranker scoring, ensuring that unauthorized chunks never enter model context or intermediary ranking tiers (`unauthorized chunks reaching BGE = 0`; `unauthorized chunks reaching LLM = 0`).
+1. **Strictly Grounded Retrieval**: Deliver a RAG pipeline that achieves 100% citation grounding against verified document chunks in controlled evaluation fixtures, with a measured 0.00% false answer rate on insufficient knowledge.
+2. **Zero-Leak Enterprise Authorization**: Enforce coarse SQL candidate filtering at retrieval discovery, followed by full multi-dimensional `AuthorizationEngineV2` evaluation *prior* to reranker scoring or prompt context construction, ensuring `unauthorized chunks reaching BGE = 0` and `unauthorized content reaching provider context = 0` in validated runtime boundary tests.
 3. **Data Privacy and Regulatory Compliance**: Automatically redact Personally Identifiable Information (PII) before transmission to external providers, conforming to Decree 13/2023/ND-CP and SBV confidentiality standards.
 4. **Resilient Ingestion & Parsing**: Extract nested document hierarchies and multi-attribute financial tables into structured Markdown to ensure exact row-and-column grounding.
-5. **Multi-Model Flexibility with Vendor Neutrality**: Provide a modular provider architecture supporting local deterministic execution, OpenAI Responses API, and Google Gemini with adaptive tier-based routing.
+5. **Multi-Model Flexibility with Vendor Neutrality**: Provide a modular provider architecture supporting local deterministic execution (development default), OpenAI Responses API, and Google Gemini with adaptive tier-based routing.
 6. **Dual-Read Evolutionary Architecture**: Transition seamlessly from legacy role/department RBAC (Phase 4) to an enterprise multi-dimensional authorization model (Phase 5) without breaking existing access or corrupting regression baselines.
 
 ---
@@ -85,10 +91,10 @@ To address these challenges, VAB Intelligence was initiated to deliver an intern
 
 - **Monolithic Next.js Architecture**: Single deployable Node.js web application utilizing React 19, Server Components, Route Handlers, and Server Actions.
 - **Relational & Vector Data Store**: PostgreSQL 17 managing application state, metadata, and 1536-dimensional chunk embeddings via `pgvector`.
-- **Governed Document Ingestion**: Multi-format ingestion (PDF, DOCX, XLSX, TXT) with quarantine storage, antivirus scanning, Docling structural parsing, and deterministic chunking.
-- **Hybrid Retrieval & Reranking**: Candidate discovery via SQL full-text search (`tsvector`) and vector search (`pgvector`), fused via RRF ($k=60$) or reranked via `BAAI/bge-reranker-v2-m3`.
-- **Defensive Safeguards**: Presidio outbound PII redaction, ClamAV malware filtering, and fail-closed citation verification.
-- **Adaptive Conversation Orchestration**: Deterministic pre-retrieval routing across conversational, product help, general assist, attachment assist, and internal knowledge modes.
+- **Governed Document Ingestion**: Multi-format ingestion (PDF, DOCX, XLSX, TXT) with quarantine storage, antivirus scanning abstraction, Docling structural parsing, and deterministic chunking.
+- **Hybrid Retrieval & Reranking**: Candidate discovery via SQL full-text search (`tsvector`) and vector search (`pgvector`), fused via RRF ($k=60$) default or reranked via opt-in `BAAI/bge-reranker-v2-m3`.
+- **Defensive Safeguards**: Presidio outbound PII redaction, ClamAV malware filtering abstraction, and fail-closed citation verification.
+- **Adaptive Conversation Orchestration**: Deterministic pre-retrieval routing across the 7 authoritative conversation modes.
 - **Operational Case Workspace**: Structured case lifecycle management, evidence file attachment, and append-only event logging.
 - **Enterprise Authorization**: 10-step precedence engine evaluating organizational hierarchy, positions, functional roles, security clearances, access scopes, and restricted groups.
 
@@ -96,10 +102,11 @@ To address these challenges, VAB Intelligence was initiated to deliver an intern
 
 ## 6. Out-of-Scope
 
+- **VietABank Commission or Production Deployment**: The project is an independent engineering implementation; VietABank has not commissioned, approved, reviewed, or deployed the platform.
 - **Core Banking Ledger Execution**: The platform does not execute financial transactions, modify customer account balances, or interface with core banking settlement rails (e.g., SWIFT, NAPAS).
 - **Automated Credit Decisioning**: The system provides advisory policy reference only; formal loan approvals require authorized human credit officers.
 - **Production Public Identity Integration**: The local environment utilizes bcrypt database authentication; integration with enterprise Microsoft Entra ID (OIDC/SAML) with MFA is an enterprise rollout gate.
-- **Live Antivirus Daemon on Local Host**: ClamAV TCP daemon (`clamd`) is verified via deterministic simulation harnesses; live daemon testing is deferred to staging.
+- **Live Antivirus Daemon on Local Host**: ClamAV TCP daemon (`clamd`) is verified via deterministic simulation harnesses; live host daemon testing is deferred to staging.
 - **Live External Langfuse Backend**: Langfuse tracing is validated via in-memory SDK harnesses; live backend delivery is deferred to staging.
 - **OCR Ingestion**: Scanned documents requiring Optical Character Recognition currently fail safely into a reviewable state; live OCR worker deployment is pending.
 - **Non-KHDN Sub-Department Modeling**: Only Khối KHDN has internal pilot sub-units seeded; sub-departments for other divisions are intentionally omitted.
@@ -123,21 +130,31 @@ To address these challenges, VAB Intelligence was initiated to deliver an intern
 - **FR-01: Identity & Authentication**: Authenticate users via database-verified bcrypt credentials; issue signed, HttpOnly, SameSite=Strict session cookies.
 - **FR-02: Document Ingestion Pipeline**: Accept PDF, DOCX, XLSX, TXT uploads; validate magic bytes; store in quarantine; scan for malware; parse into structured blocks; chunk with page/heading provenance; persist in PostgreSQL.
 - **FR-03: Single Active Version Rule**: Ensure strictly one `ACTIVE` version per logical document via transactional supersession and database partial unique indexes.
-- **FR-04: Multi-Provider AI Support**: Support local deterministic fake providers, vendor-neutral compatible HTTP providers, OpenAI Responses API (`gpt-4o-mini`, `gpt-6-sol`), and Google Gemini (`gemini-3.5-flash-lite`, `gemini-3.8-flash`).
+- **FR-04: Multi-Provider AI Support**:
+  - **Fake Provider (Development Default)**: `AI_MODEL=deterministic-grounded-v1`, `EMBEDDING_MODEL=deterministic-hash-v1` (1536 dimensions).
+  - **Gemini Tiered Provider (Opt-In)**:
+    - Default Model: `gemini-3.5-flash-lite` (thinking level: `medium`).
+    - Premium Model: `gemini-3.8-flash` (thinking level: `high`).
+    - Fallback Model: `gemini-3.1-flash-lite` (safe transport fallback only).
+    - Embedding Model: `gemini-embedding-2` (fixed at 1536 dimensions).
+  - **OpenAI Provider (Opt-In Paid Smoke Contract)**: `AI_MODEL=gpt-6-sol` via Responses API (`store: false`, `reasoning_effort: medium`), `EMBEDDING_MODEL=text-embedding-3-small` (1536 dimensions). No other OpenAI models (such as `gpt-4o` or `gpt-4o-mini`) are configured or supported.
+  - **Compatible HTTP Provider**: Standard vendor-neutral endpoints (`/chat/completions`, `/embeddings` at 1536 dimensions).
 - **FR-05: Strict Citation Entailment**: Return structured answers via Zod validation containing assessment, ordered actions, warnings, missing information, and citation references mapping to persisted chunks.
-- **FR-06: Pre-Retrieval Intent Classification**: Deterministically route incoming turns to local conversational, product help, general assistance, or strict RAG paths without calling expensive LLMs.
+- **FR-06: Pre-Retrieval Intent Classification**: Deterministically route incoming turns across the 7 authoritative modes without calling expensive LLMs.
 - **FR-07: Exact Source Drawer**: Display chunk content, section, page, document title, and version in an interactive side drawer, re-authorizing access on every view or download request.
 - **FR-08: Case Lifecycle & Evidence Storage**: Enable creation, assignment, escalation, and resolution of operational cases with append-only event timelines.
-- **FR-09: Enterprise Authorization Evaluation**: Evaluate user access against document policies across 10 ordered precedence steps before retrieval.
+- **FR-09: Enterprise Authorization Evaluation**: Coarse candidate filtering via SQL scoping followed by full 10-step `AuthorizationEngineV2` evaluation after search and strictly before reranking or generation.
 
 ---
 
 ## 9. Non-Functional Requirements
 
-- **NFR-01: Grounding & Accuracy**: 100% citation correctness on all retrieved internal knowledge; zero hallucinated citations permitted.
-- **NFR-02: Zero Source Leakage**: Zero unauthorized chunks may cross the retrieval, reranking, or prompt boundary under any circumstance.
+- **NFR-01: Grounding & Accuracy**: 100% citation correctness on retrieved internal knowledge in controlled evaluation fixtures; zero hallucinated citations permitted.
+- **NFR-02: Zero Source Leakage**: Zero unauthorized chunks may cross the reranking or prompt generation boundary under any circumstance.
 - **NFR-03: Fail-Closed Robustness**: Scanner outages, PII guard failures, or corrupted authorization policies must fail closed (rejecting uploads or denying access).
-- **NFR-04: Performance & Latency**: Sub-50ms latency for local conversational and product help routes; sub-3s latency for end-to-end RAG on GPU infrastructure.
+- **NFR-04: Performance & Latency Target vs. Measured Reality**:
+  - *Target*: Sub-50ms latency for local conversational/product-help routes; sub-3s latency for end-to-end RAG on dedicated GPU/microservice infrastructure.
+  - *Measured Result*: Local conversational routes achieve sub-50ms. However, on standard CPU hardware, the BGE reranker alone averages **5583 ms - 7912 ms** (P95 **8299 ms - 9612 ms**), meaning end-to-end RAG on CPU currently exceeds the 3-second target. Sub-3s RAG remains a production gate requiring GPU acceleration.
 - **NFR-05: Observability Isolation**: Observability tracing failures must be swallowed silently; telemetry errors must never abort user chat.
 - **NFR-06: Responsive Interface Baseline**: Fluid desktop layout and fully functional 390px mobile baseline without page-level horizontal overflow.
 
@@ -166,11 +183,13 @@ To address these challenges, VAB Intelligence was initiated to deliver an intern
 | Database & ORM         | PostgreSQL 17, pgvector (vector 1536), Drizzle ORM   |
 | Object Storage Abstr.  | LocalObjectStorage (quarantine, approved, processed) |
 | Document Parsers       | Docling v2.132.0 (Python 3.13), pdf-parse, mammoth   |
-| Semantic Reranker      | BAAI/bge-reranker-v2-m3, FlagEmbedding 1.4.2, PyTorch|
+| Default Reranker       | Reciprocal Rank Fusion (RRF k=60) + Deterministic    |
+| Semantic Reranker (Opt)| BAAI/bge-reranker-v2-m3 via FlagEmbedding & PyTorch |
 | PII Anonymization      | Microsoft Presidio (analyzer & anonymizer v2.2.364)  |
 | Malware Security       | ClamAvFileScanner (TCP socket daemon / CLI adapter)   |
 | Telemetry & Tracing    | Langfuse SDK v3.39.2 (asynchronous, scrubbed)        |
-| AI Model Adapters      | Deterministic Fake, Compatible HTTP, OpenAI, Gemini   |
+| AI Model Adapters      | Deterministic Fake (default), Compatible, OpenAI,    |
+|                        | Google Gemini (adaptive tiered routing)              |
 | Quality & Verification | Vitest, Playwright (Chromium), ESLint, Prettier      |
 +-------------------------------------------------------------------------------+
 ```
@@ -192,36 +211,40 @@ flowchart TD
 
     subgraph Security & Presentation Gate
         Proxy["proxy.ts & Authenticated Layout"]
-        Router["Adaptive Intent Router (routeConversationIntent)"]
+        Router["Adaptive Intent Router (7 Modes)"]
     end
 
     subgraph Application & Domain Services
-        AuthEngine["Enterprise Authorization Engine (V1 / V2)"]
-        RAG["RAG Retrieval Pipeline (retrieve)"]
+        CandidateDiscovery["Coarse SQL Scoping (candidateAuthorizationScope)"]
+        AuthEngine["Compatibility Gate (authorizeCandidates -> EngineV2)"]
+        RAG["RAG Retrieval Orchestrator (retrieve)"]
         DocService["Document Ingestion & Lifecycle Service"]
         CaseService["Case Management & Audit Service"]
     end
 
     subgraph Ingestion & Processing Subsystems
-        ClamAV["ClamAV Scanner (Fail-Closed)"]
+        ClamAV["ClamAV Scanner (Fail-Closed Abstraction)"]
         Docling["Docling Parser Subprocess (Python 3.13)"]
         Chunker["Structure-Aware Chunker"]
     end
 
     subgraph Retrieval & AI Subsystems
         DB[(PostgreSQL 17 + pgvector)]
-        BGE["BGE Reranker (bge-reranker-v2-m3)"]
+        RRF["Default RRF Fusion (k=60)"]
+        BGE["BGE Reranker (Opt-in: RERANKER=bge)"]
         Presidio["Presidio PII Guard (Outbound Redactor)"]
         LLM["AI Provider Gateway (Gemini / OpenAI / Fake)"]
-        Langfuse["Langfuse Telemetry Gateway (Isolated)"]
+        Langfuse["Langfuse Telemetry Gateway (Isolated SDK)"]
     end
 
     UI --> Proxy
     Proxy --> Router
-    Router -- "INTERNAL_KNOWLEDGE" --> AuthEngine
+    Router -- "INTERNAL_KNOWLEDGE" --> CandidateDiscovery
+    CandidateDiscovery --> DB
+    DB --> AuthEngine
     AuthEngine --> RAG
-    RAG --> DB
-    RAG --> BGE
+    RAG --> RRF
+    RAG -. "if RERANKER=bge" .-> BGE
     RAG --> Presidio
     Presidio --> LLM
     LLM --> Langfuse
@@ -300,7 +323,7 @@ Chunks are created from parsed blocks under strict boundary constraints:
 
 ## 15. Retrieval and RAG Pipeline
 
-The RAG retrieval pipeline enforces an immutable execution sequence that guarantees **authorization precedes all semantic processing**:
+The RAG retrieval pipeline enforces an immutable execution sequence that guarantees **authorization occurs before unauthorized chunks reach BGE or LLM providers**:
 
 ```
 User Query Received
@@ -309,47 +332,51 @@ User Query Received
 [1. Safe Analysis] ──────────► PII masking + query term extraction (analyzeQuery).
        │
        ▼
-[2. SQL Candidate Scope] ────► candidateAuthorizationScope(user) executes in PostgreSQL.
+[2. Coarse Candidate Scope] ─► candidateAuthorizationScope(user) executes in PostgreSQL.
        │                       ├── Legacy V1 docs: Filtered by user department & role ACLs.
-       │                       └── V2 docs: Filtered by exclusion of explicit user DENY overrides.
+       │                       └── V2 docs: Discovered if user not in explicitUserDenies overrides.
        │
        ▼
-[3. Dual-Channel Search] ────► Executes in parallel against the scoped SQL relation:
+[3. Dual-Channel Search] ────► Executes in parallel against the coarsely scoped relation:
        │                       ├── Lexical Search: PostgreSQL tsvector with ts_rank_cd.
        │                       └── Vector Search: pgvector cosine distance (<=>) with similarity floor.
        │
        ▼
-[4. Authorization Gate] ─────► authorizeCandidates() evaluates all discovered chunks:
+[4. Candidate Deduplication] ─► Merges discovered lexical and vector chunks into unique candidates.
+       │
+       ▼
+[5. Authorization Gate] ─────► authorizeCandidates() evaluates all discovered candidates:
        │                       ├── Legacy docs -> canUserViewDocument() (Phase 4 engine).
        │                       ├── V2 docs -> AuthorizationEngineV2 (10-step chain).
        │                       └── Corrupt/Invalid V2 policy -> FAIL-CLOSED (DENY).
        │
        ▼
-[5. Authorized Chunks Only] ──► Non-authorized chunks are discarded here.
+[6. Authorized Chunks Only] ──► Non-authorized candidates are discarded immediately.
        │
        ▼
-[6. BGE Reranker Boundary] ──► BAAI/bge-reranker-v2-m3 reranks ONLY authorized chunks.
+[7. Reranker Boundary] ──────► Default: Reciprocal Rank Fusion (k=60) + DeterministicReranker.
+       │                       Opt-in: BAAI/bge-reranker-v2-m3 (if RERANKER=bge).
        │                       [Hard Gate: Unauthorized chunks reaching BGE = 0]
        │
        ▼
-[7. Context Projection] ─────► Character budget clipping; embeddings and metadata stripped.
+[8. Context Projection] ─────► Character budget clipping; embeddings and metadata stripped.
        │
        ▼
-[8. Outbound PII Redaction] ─► Presidio masks query, history, and chunks with typed tokens.
+[9. Outbound PII Redaction] ─► Presidio masks query, history, and chunks with typed tokens.
        │
        ▼
-[9. Provider Execution] ─────► Structured generation via Gemini / OpenAI / Fake.
+[10. Provider Execution] ────► Structured generation via Gemini / OpenAI / Fake.
        │                       [Hard Gate: Unauthorized content reaching LLM = 0]
        │
        ▼
-[10. Grounding & Citations] ─► Zod validation; citation ID re-verification; audit logging.
+[11. Grounding & Citations] ─► Zod validation; citation ID re-verification; audit logging.
 ```
 
 ---
 
 ## 16. Adaptive Chat Modes
 
-Incoming user prompts are routed deterministically by `routeConversationIntent` prior to retrieval. The routing engine relies on bounded keyword matching, attachment presence, and conversation state, avoiding expensive model classification calls:
+Incoming user prompts are routed deterministically by `routeConversationIntent` prior to retrieval. The routing engine relies on bounded keyword matching, attachment presence, and conversation state, avoiding expensive model classification calls across the **7 authoritative modes**:
 
 | Mode | Trigger Condition | Retrieval Behavior | System Response Characteristics |
 | :--- | :--- | :--- | :--- |
@@ -357,7 +384,7 @@ Incoming user prompts are routed deterministically by `routeConversationIntent` 
 | `PRODUCT_HELP` | Workspace inquiries ("Làm sao tải file?") | **No Retrieval** | Generated from a typed server-only capability manifest; zero secret disclosure. |
 | `GENERAL_WORK_ASSIST` | General banking concepts, text rephrasing | **No Retrieval** | DEFAULT model generation; labeled as general guidance; no internal citations. |
 | `ATTACHMENT_ASSIST` | Questions referencing uploaded user files | **Attachment Only** | Analyzes user-provided evidence; explicitly disclaims policy authority. |
-| `INTERNAL_KNOWLEDGE` | Specific policy, SOP, or regulation terms | **Full RAG Pipeline** | Strict authorization-first retrieval, BGE reranking, PII redaction, structured citations. |
+| `INTERNAL_KNOWLEDGE` | Specific policy, SOP, or regulation terms | **Full RAG Pipeline** | Strict authorization-first retrieval, reranking, PII redaction, structured citations. |
 | `CASE_CONTEXT` | Inquiries linked to an active case | **Case + Optional RAG** | Ingests case metadata as untrusted evidence; queries internal knowledge if required. |
 | `OUT_OF_SCOPE` | Adversarial injection, credential theft | **No Retrieval** | Immediate local refusal; security audit event emitted; zero provider call. |
 
@@ -438,12 +465,12 @@ The AI Core represents the core intelligence engine developed through Phases 4.8
 
 | Subsystem | Primary Component | Implementation Status | Validation Mode | Report Reference |
 | :--- | :--- | :--- | :--- | :--- |
-| **Phase 4.8A** | RAG Baseline Evaluation | `FROZEN` | Deterministic Offline Harness | `baseline-v1.1.md` |
-| **Phase 4.8B** | Advanced Document Parsing | `FROZEN` | `REAL-RUNTIME-VALIDATED` | `docling-v1.1.md` |
-| **Phase 4.8C** | Semantic Cross-Encoder Reranker | `FROZEN` | `REAL-RUNTIME-VALIDATED` | `bge-v1.md` |
-| **Phase 4.8D** | PII Masking & Privacy Guard | `FROZEN` | `REAL-RUNTIME-VALIDATED` | `presidio-v1.md` |
-| **Phase 4.8E** | Malware Security Gateway | `FROZEN` | `NOT-LIVE-VALIDATED` (Simulation Harness) | `clamav-v1.1.md` |
-| **Phase 4.8F** | Observability & Tracing | `FROZEN` | `NOT-LIVE-VALIDATED` (SDK Harness) | `langfuse-v1.md` |
+| **Phase 4.8A** | RAG Baseline Evaluation | `FROZEN` | Controlled Evaluation Fixture (Deterministic) | `evaluation/reports/baseline-v1.1.md` |
+| **Phase 4.8B** | Advanced Document Parsing | `FROZEN` | `REAL-RUNTIME-VALIDATED` (Docling v2.132.0) | `evaluation/reports/docling-v1.1.md` |
+| **Phase 4.8C** | Semantic Cross-Encoder Reranker | `FROZEN` | `REAL-RUNTIME-VALIDATED` (BAAI/bge-reranker-v2-m3) | `evaluation/reports/bge-v1.md` |
+| **Phase 4.8D** | PII Masking & Privacy Guard | `FROZEN` | `REAL-RUNTIME-VALIDATED` (Presidio v2.2.364) | `evaluation/reports/presidio-v1.md` |
+| **Phase 4.8E** | Malware Security Gateway | `FROZEN` | `IMPLEMENTED` / `TESTED` (Deterministic Simulation Harness) | `evaluation/reports/clamav-v1.1.md` |
+| **Phase 4.8F** | Observability & Tracing | `FROZEN` | `IMPLEMENTED` / `TESTED` (In-Memory SDK Harness) | `evaluation/reports/langfuse-v1.md` |
 
 ---
 
@@ -453,21 +480,23 @@ The repository maintains an evaluation architecture that separates deterministic
 
 ### Metric Family Separation
 
-1. **VAB Deterministic Metrics (Offline, Zero Quota)**:
+1. **VAB Deterministic Metrics (Controlled Evaluation Fixtures, Zero Quota)**:
+   - Evaluated over 34 controlled golden test cases (`evaluation/reports/baseline-v1.1.md`).
    - Expected Source Hit Rate: **100.0%**
    - Citation Correctness: **100.0%**
    - Grounding Status Correctness: **100.0%**
    - Unauthorized Source Leakage: **0.00%**
    - Abstention Correctness: **100.0%**
-2. **Offline Proxy Heuristics (`offline_proxy_*`)**:
-   - `offline_proxy_faithfulness`: **81.1%** (lexical token overlap between claims and cited context)
-   - `offline_proxy_context_precision`: **94.8% - 98.5%** (rank-weighted relevance by slug/title)
-   - `offline_proxy_answer_relevancy`: **10.0%** (heuristic artifact due to JSON-structured answer format)
-   - `offline_proxy_context_recall`: **50.0%** (heuristic artifact due to diacritic normalization limits)
+2. **Offline Proxy Heuristics (`offline_proxy_*` — NOT Official Ragas)**:
+   - `offline_proxy_faithfulness`: **81.1%** (token overlap heuristic between claims and cited context)
+   - `offline_proxy_context_precision`: **94.8% - 98.5%** (rank-weighted relevance by slug/title match)
+   - `offline_proxy_answer_relevancy`: **10.0%** (offline token-overlap artifact caused by JSON-formatted answer strings)
+   - `offline_proxy_context_recall`: **50.0%** (offline token-overlap artifact caused by diacritic normalization differences)
+   - *Note*: These scores are offline heuristics and must never be cited as official Ragas library scores.
 3. **Official Ragas Metrics**:
-   - Requires live evaluator LLM (`EVAL_LIVE_JUDGE=true`) via Python virtual environment `.venv-ragas`.
-   - Evaluates: `faithfulness`, `answer_relevancy`, `context_precision`, `context_recall`.
-   - **Status**: The official Ragas runner adapter is fully implemented in `evaluation/ragas/run_ragas.py`, but official runs are `NOT-LIVE-VALIDATED` in the frozen offline baseline.
+   - Official Ragas evaluation requires a live evaluator LLM judge (`EVAL_LIVE_JUDGE=true`) via the dedicated Python virtual environment `.venv-ragas`.
+   - Metrics defined: `faithfulness`, `answer_relevancy`, `context_precision`, `context_recall`.
+   - **Status**: The official Ragas adapter is implemented in `evaluation/ragas/run_ragas.py`, but official live judge runs are **`NOT-LIVE-VALIDATED`** in the frozen offline baseline.
 
 ---
 
@@ -486,6 +515,7 @@ The repository maintains an evaluation architecture that separates deterministic
 ## 23. BGE Reranker
 
 - **Status**: `REAL-RUNTIME-VALIDATED` (`BAAI/bge-reranker-v2-m3` via `FlagEmbedding 1.4.2` and PyTorch 2.14.1 in `.venv-reranker`).
+- **Activation Mode**: Opt-in via `RERANKER=bge`. The default system reranker remains Reciprocal Rank Fusion ($k=60$) combined with `DeterministicReranker`.
 - **Benchmark Comparison** (13 focused test cases):
   - **MRR (Mean Reciprocal Rank)**: Improved from **0.442** (Legacy Deterministic) to **0.859** (BGE v2-m3), a gain of **+0.417**.
   - **Hit@1**: Improved from **0.077** to **0.769** (**+0.692**).
@@ -513,6 +543,7 @@ The repository maintains an evaluation architecture that separates deterministic
 
 - **Status**: `IMPLEMENTED`, `TESTED` (via deterministic simulation harness); `NOT-LIVE-VALIDATED` / `PRODUCTION/STAGING-PENDING` on real host daemon.
 - **Protocol Support**: Native Node.js TCP socket client supporting `nINSTREAM`, `PING`, and `VERSION` commands, plus CLI fallback (`clamscan`).
+- **Verification Distinction**: The 14 test cases in `evaluation/reports/clamav-v1.1.md` (including clean file passes and EICAR signature rejection) were executed against an isolated deterministic in-memory simulation harness. No live `clamd` daemon was running on the local host.
 - **Security Invariant**: Any upload failure, daemon network error, or timeout fails closed (`ScannerSecurityError`), completely aborting ingestion. Zero unscanned or infected files ever reach Docling or PostgreSQL.
 
 ---
@@ -556,7 +587,7 @@ Phase 5 introduces an enterprise multi-dimensional authorization model that supe
 ### Guiding Principles
 
 1. **Bank-Wide Architecture + KHDN-First Implementation**: The data model and authorization engine are architected to support the entire bank structure, while seed data and test scenarios are piloted specifically within Khối KHDN.
-2. **Authorization Precedes Retrieval**: Authorization must evaluate completely before candidate chunks enter the reranker or LLM context.
+2. **Coarse SQL Scoping + Full Pre-Reranker Gate**: Coarse SQL scoping eliminates unauthorized V1 documents and explicit V2 user denies during search candidate discovery; full `AuthorizationEngineV2` evaluation executes immediately after search and strictly before BGE reranking or prompt construction.
 3. **Dual-Read Compatibility**: Legacy documents lacking V2 policies continue to authorize seamlessly via Phase 4 logic.
 
 ---
@@ -688,7 +719,7 @@ export function candidateAuthorizationScope(user: AuthenticatedUser) {
 ```
 
 - **V1 Document Path**: Evaluated against Phase 4 `canUserViewDocument` based on legacy `departments` and `document_permissions`.
-- **V2 Document Path**: Evaluated against `AuthorizationEngineV2`.
+- **V2 Document Path**: Discovered via coarse SQL criteria, then evaluated against `AuthorizationEngineV2`.
 - **Fail-Closed Guarantee**: An invalid or corrupted V2 policy automatically fails closed (`DENY`). Absence of a V2 policy never broadens access.
 
 ---
@@ -763,7 +794,7 @@ To maintain architectural integrity, the system strictly separates official inst
 
 ### Synthetic Demo Personas
 
-All users utilize `@demo.local` identities with the standard non-production password `DemoOnly!2026`:
+All users utilize `@demo.local` identities with non-production test credentials:
 
 | ID | Persona | Email | Org Unit | Position | Functional Roles | Clearance | Scope | Restricted Groups |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -792,7 +823,7 @@ All users utilize `@demo.local` identities with the standard non-production pass
 
 ## 36. Testing Strategy
 
-The repository enforces a comprehensive, multi-tiered test pyramid executed via automated CI-compatible scripts:
+The repository enforces a comprehensive test pyramid executed via automated CI-compatible scripts:
 
 ```
                     [Playwright E2E Tests]
@@ -811,11 +842,20 @@ The repository enforces a comprehensive, multi-tiered test pyramid executed via 
              100% Deterministic Offline Execution
 ```
 
+### Freeze Test Verification Metrics (at commit `bac1f4c`)
+
+- **Test Files**: 46 files
+- **Total Defined Tests**: 368 tests
+- **Tests Passed**: 319 passed
+- **Tests Skipped**: 49 skipped (conditional integration and live-provider suites requiring explicit flags or live credentials)
+- **RAG Golden Regression**: 34/34 passed (100% pass rate in controlled evaluation fixtures)
+- *(Historical note: The earlier Phase 5A baseline recorded 337 passing tests prior to subsequent conditional suite re-partitioning in Phase 5B).*
+
 ---
 
 ## 37. Security Boundary Testing
 
-Boundary isolation is verified across five dedicated security gates:
+Boundary isolation is verified across five dedicated security gates in deterministic runtime test suites:
 
 1. **Reranker Boundary**: Confirmed that `authorizeCandidates()` strips unauthorized candidates prior to `reranker.rerank()`.
 2. **LLM Provider Boundary**: Confirmed that context formatting receives only authorized chunks; secret tokens embedded in unauthorized chunks are 100% absent from outbound prompts.
@@ -827,15 +867,15 @@ Boundary isolation is verified across five dedicated security gates:
 
 ## 38. Important Measured Results
 
-### Phase 5B Hard Gate Verification
+### Phase 5B Hard Gate Verification (Deterministic Runtime Boundaries)
 
 | Metric / Scenario | Target Requirement | Measured Result | Status |
 | :--- | :---: | :---: | :---: |
 | **Mandatory Authorization Scenarios (T01–T18)** | 18 / 18 | **18 / 18 (100%)** | **PASSED** |
-| **Frozen RAG Golden Regression Cases** | 34 / 34 | **34 / 34 (100%)** | **PASSED** |
+| **Frozen RAG Golden Regression Cases (Controlled Fixtures)** | 34 / 34 | **34 / 34 (100%)** | **PASSED** |
 | **Unauthorized V2 Chunks Reaching BGE Reranker** | 0 | **0** | **PASSED** |
 | **Unauthorized V1 Chunks Reaching BGE Reranker** | 0 | **0** | **PASSED** |
-| **Unauthorized Content Reaching LLM Provider** | 0 | **0** | **PASSED** |
+| **Unauthorized Content Reaching LLM Provider Context** | 0 | **0** | **PASSED** |
 | **System Admin Restricted-Content Bypass** | 0 | **0** | **PASSED** |
 | **Seed Re-run Duplication / Conflict Rate** | 0 | **0** | **PASSED** |
 
@@ -893,9 +933,9 @@ Boundary isolation is verified across five dedicated security gates:
          │
 [Commit a7aa22e] ─────────────────────► Master Specification: Phase 5 Enterprise Authorization.
          │
-[Commit dd06ceb] ─────────────────────► Phase 5A: Enterprise Authorization Foundation Schema & Engine V2.
+[Commit dd06ceb] ─────────────────────► Phase 5A: Foundation Implementation (Schema & Engine V2).
          │
-[Commit 7188f17] ─────────────────────► AUDIT FREEZE: Phase 5A Runtime Integration & Reranker Boundary.
+[Commit 7188f17] ─────────────────────► AUDIT FREEZE: Phase 5A Runtime Validation & Reranker Boundary.
          │
 [Commit bac1f4c] (HEAD) ──────────────► AUDIT FREEZE: Phase 5B VAB Org Skeleton & KHDN Authorization Pilot.
 ```
@@ -907,7 +947,7 @@ Boundary isolation is verified across five dedicated security gates:
 1. **BGE Reranker CPU Latency**: On standard CPU hardware, BGE inference averages ~5.5s (P95 ~9.6s). Production scale requires dedicated GPU acceleration (CUDA) or a persistent worker process.
 2. **Docling Subprocess Overhead**: Spawning an isolated Python process per ingestion incurs ~1.5s - 2.5s overhead. High-volume ingestion requires a long-running containerized worker.
 3. **Presidio Subprocess Invocation**: Outbound PII masking subprocess invocation averages ~15ms - 35ms per request. While acceptable for real-time chat, a persistent daemon would optimize throughput.
-4. **Offline Scanning & Telemetry Validation**: ClamAV malware scanning and Langfuse observability are verified via rigorous offline simulation harnesses; live daemon/cloud connectivity is pending staging.
+4. **Offline Scanning & Telemetry Validation**: ClamAV malware scanning and Langfuse observability are verified via rigorous offline simulation harnesses; live host daemon and live cloud connectivity are pending staging.
 5. **Single Division Sub-Tree**: Only Khối KHDN has sub-department and team structures modeled; sub-units under other divisions are intentionally unseeded.
 
 ---
@@ -934,11 +974,11 @@ Before VAB Intelligence can be declared production-ready, the following operatio
 - **Checkpoint Commit**: `bac1f4c`
 - **Application Behavior**: Stable, fully verified against local PostgreSQL 17.
 - **Verification Summary**:
-  - Full Regression Suite: **337/337 unit/integration tests passing**.
+  - Test Suite Status: **319 passed, 49 skipped (368 defined tests across 46 files)**.
   - Phase 5B Scenarios: **18/18 security scenarios passing**.
-  - AI Core Golden Regression: **34/34 golden RAG cases passing**.
+  - AI Core Golden Regression: **34/34 golden RAG cases passing in controlled evaluation fixtures**.
   - Code Quality: TypeScript typecheck clean (0 errors); ESLint clean (0 errors, 0 warnings); Prettier 100% formatted.
-- **Production Declaration**: Verified in development; staging deployment gates remain pending.
+- **Production Declaration**: Verified on local development environment; staging deployment gates remain pending.
 
 ---
 
@@ -963,30 +1003,30 @@ This Evidence Map provides explicit, verifiable citations to repository files an
 
 | Topic / Section | Authoritative Repo File(s) | Key Supporting Evidence & Verification Points |
 | :--- | :--- | :--- |
-| **System Overview & Setup** | [`README.md`](file:///D:/VAB%20AI/README.md) | Setup requirements, Docker config, synthetic demo accounts, quality commands, verified PostgreSQL 17 checks. |
-| **High-Level Architecture** | [`docs/ARCHITECTURE.md`](file:///D:/VAB%20AI/docs/ARCHITECTURE.md) | Modular monolith structure, Drizzle ORM rationale, session token signing, RAG eligible SQL materialization. |
-| **Security Foundation & Threat Model** | [`docs/SECURITY.md`](file:///D:/VAB%20AI/docs/SECURITY.md) | Fail-closed principles, quarantine/scanning boundaries, non-disclosing 404 responses, PII redaction rules. |
-| **UI/UX & Design Tokens** | [`docs/DESIGN_SYSTEM.md`](file:///D:/VAB%20AI/docs/DESIGN_SYSTEM.md) | VietABank-inspired color palette, surface hierarchy, motion tokens, 390px mobile drawer responsive rules. |
-| **Product Principles** | [`docs/PRODUCT_SPEC.md`](file:///D:/VAB%20AI/docs/PRODUCT_SPEC.md) | Core product principles: authorization precedes retrieval; AI is an advisory tool; 5 core experiences. |
-| **Docling Ingestion Architecture** | [`docs/architecture/docling-ingestion.md`](file:///D:/VAB%20AI/docs/architecture/docling-ingestion.md) | Ingestion flow, structured layout extraction, table Markdown formatting, subprocess boundary, rollback protocol. |
-| **Phase 5 Master Spec** | [`docs/architecture/phase-5-enterprise-authorization.md`](file:///D:/VAB%20AI/docs/architecture/phase-5-enterprise-authorization.md) | 10-step precedence chain, UserAccessPrincipalV2, DocumentAccessPolicyV2, 26 official skeleton nodes, 18 scenarios (T01-T18). |
-| **Phase 5 Roadmap** | [`docs/roadmap/phase-5-plan.md`](file:///D:/VAB%20AI/docs/roadmap/phase-5-plan.md) | Implementation phases 5A through 5D, dual-read compatibility strategy, rollback rules. |
-| **AI Core v1 Final Audit** | [`evaluation/reports/ai-core-v1-final-audit.md`](file:///D:/VAB%20AI/evaluation/reports/ai-core-v1-final-audit.md) | Comprehensive audit freezing AI Core v1 at commit `3e33e2c`; hard gate results; package and model versions. |
-| **RAG Baseline Evaluation** | [`evaluation/reports/baseline-v1.1.md`](file:///D:/VAB%20AI/evaluation/reports/baseline-v1.1.md) | 34 evaluation cases, zero leakage (0.00%), 100% abstention, separation of offline proxies from official Ragas. |
-| **Docling Parser Benchmark** | [`evaluation/reports/docling-v1.1.md`](file:///D:/VAB%20AI/evaluation/reports/docling-v1.1.md), [`parser-comparison.md`](file:///D:/VAB%20AI/evaluation/reports/parser-comparison.md) | Real extraction on `VAB-SOP-DIGITAL-042`, 3 headings vs 0, 2 tables vs 0, Markdown formatting. |
-| **BGE Reranker Benchmark** | [`evaluation/reports/bge-v1.md`](file:///D:/VAB%20AI/evaluation/reports/bge-v1.md), [`reranker-comparison.md`](file:///D:/VAB%20AI/evaluation/reports/reranker-comparison.md) | MRR gain (0.442 -> 0.859), Hit@1 gain (0.077 -> 0.769), CPU latency profile (5.5s avg, 9.6s p95). |
-| **Presidio PII Guard Evaluation** | [`evaluation/reports/presidio-v1.md`](file:///D:/VAB%20AI/evaluation/reports/presidio-v1.md) | 24 test cases, 100% precision/recall/F1 across CCCD, VN phone, bank account; zero PII sent to LLM. |
-| **ClamAV Scanner Evaluation** | [`evaluation/reports/clamav-v1.1.md`](file:///D:/VAB%20AI/evaluation/reports/clamav-v1.1.md) | 14 test cases, fail-closed enforcement verified, EICAR detection, offline host status clearly documented. |
-| **Langfuse Observability Evaluation** | [`evaluation/reports/langfuse-v1.md`](file:///D:/VAB%20AI/evaluation/reports/langfuse-v1.md) | 13 test cases, allowlist scrubbing, SHA-256 pseudonymization, 0.024ms overhead, failure isolation proof. |
-| **Official Ragas Setup Guide** | [`evaluation/ragas/README.md`](file:///D:/VAB%20AI/evaluation/ragas/README.md) | Python venv isolation, live judge opt-in requirement (`EVAL_LIVE_JUDGE=true`), metric definitions. |
-| **Phase 5A Foundation Report** | [`evaluation/reports/phase-5a-authorization-foundation.md`](file:///D:/VAB%20AI/evaluation/reports/phase-5a-authorization-foundation.md) | Additive migration `0007`, 4 new enums, 14 new tables, 50 unit tests, 337 regression tests. |
-| **Phase 5A Runtime Validation** | [`evaluation/reports/phase-5a-runtime-validation.md`](file:///D:/VAB%20AI/evaluation/reports/phase-5a-runtime-validation.md) | Runtime call site in `retrieve()`, zero unauthorized V1/V2 chunks to BGE, 34/34 golden cases passed. |
-| **Phase 5B KHDN Pilot Report** | [`evaluation/reports/phase-5b-khdn-pilot.md`](file:///D:/VAB%20AI/evaluation/reports/phase-5b-khdn-pilot.md) | 26 official skeleton nodes, 6 KHDN pilot nodes, 18/18 scenarios passed, zero leakage to BGE/LLM, idempotent seed. |
-| **Database Schema Definition** | [`src/modules/database/schema.ts`](file:///D:/VAB%20AI/src/modules/database/schema.ts) | Drizzle schema for org_units, positions, functional_roles, document_access_policies, vector(1536). |
-| **Authorization Engine V2** | [`src/modules/authorization/domain/engine-v2.ts`](file:///D:/VAB%20AI/src/modules/authorization/domain/engine-v2.ts) | Pure TypeScript implementation of the 10-step precedence evaluation chain. |
-| **Org Hierarchy Traversal** | [`src/modules/authorization/domain/hierarchy.ts`](file:///D:/VAB%20AI/src/modules/authorization/domain/hierarchy.ts) | Cycle-safe ancestor and descendant tree traversal, org scope matching functions. |
-| **Compatibility Adapter** | [`src/modules/authorization/application/compatibility-adapter.ts`](file:///D:/VAB%20AI/src/modules/authorization/application/compatibility-adapter.ts) | `authorizeCandidates()` runtime gate filtering candidates between V1 and V2 engines before reranking. |
-| **RAG Retrieval & Scoping** | [`src/modules/rag/application/retrieval.ts`](file:///D:/VAB%20AI/src/modules/rag/application/retrieval.ts), [`scope.ts`](file:///D:/VAB%20AI/src/modules/rag/application/scope.ts) | SQL candidate discovery with `candidateAuthorizationScope()`, reciprocal rank fusion, BGE reranker invocation. |
-| **Phase 5B Seed Data & Fixtures** | [`src/modules/authorization/infrastructure/seed-data.ts`](file:///D:/VAB%20AI/src/modules/authorization/infrastructure/seed-data.ts) | Seed arrays: `OFFICIAL_VAB_SKELETON_NODES` (26), `KHDN_PILOT_NODES` (6), demo users (8), policy fixtures (7). |
-| **Phase 5B Scenario Tests** | [`src/modules/authorization/domain/engine-v2-scenarios.test.ts`](file:///D:/VAB%20AI/src/modules/authorization/domain/engine-v2-scenarios.test.ts) | Vitest test file executing scenarios T01 through T18. |
-| **Reranker Boundary Tests** | [`src/modules/rag/infrastructure/retrieval-scope-v2.test.ts`](file:///D:/VAB%20AI/src/modules/rag/infrastructure/retrieval-scope-v2.test.ts) | Automated boundary test proving unauthorized V1/V2 chunk count reaching BGE reranker = 0. |
+| **System Overview & Setup** | `README.md` | Setup requirements, Docker config, synthetic demo accounts, quality commands, verified PostgreSQL 17 checks. |
+| **High-Level Architecture** | `docs/ARCHITECTURE.md` | Modular monolith structure, Drizzle ORM rationale, session token signing, RAG eligible SQL materialization. |
+| **Security Foundation & Threat Model** | `docs/SECURITY.md` | Fail-closed principles, quarantine/scanning boundaries, non-disclosing 404 responses, PII redaction rules. |
+| **UI/UX & Design Tokens** | `docs/DESIGN_SYSTEM.md` | VietABank-inspired color palette, surface hierarchy, motion tokens, 390px mobile drawer responsive rules. |
+| **Product Principles** | `docs/PRODUCT_SPEC.md` | Core product principles: authorization precedes retrieval; AI is an advisory tool; 5 core experiences. |
+| **Docling Ingestion Architecture** | `docs/architecture/docling-ingestion.md` | Ingestion flow, structured layout extraction, table Markdown formatting, subprocess boundary, rollback protocol. |
+| **Phase 5 Master Spec** | `docs/architecture/phase-5-enterprise-authorization.md` | 10-step precedence chain, UserAccessPrincipalV2, DocumentAccessPolicyV2, 26 official skeleton nodes, 18 scenarios (T01-T18). |
+| **Phase 5 Roadmap** | `docs/roadmap/phase-5-plan.md` | Implementation phases 5A through 5D, dual-read compatibility strategy, rollback rules. |
+| **AI Core v1 Final Audit** | `evaluation/reports/ai-core-v1-final-audit.md` | Comprehensive audit freezing AI Core v1 at commit `3e33e2c`; hard gate results; package and model versions. |
+| **RAG Baseline Evaluation** | `evaluation/reports/baseline-v1.1.md` | 34 evaluation cases, zero leakage (0.00%), 100% abstention, separation of offline proxies from official Ragas. |
+| **Docling Parser Benchmark** | `evaluation/reports/docling-v1.1.md`, `evaluation/reports/parser-comparison.md` | Real extraction on `VAB-SOP-DIGITAL-042`, 3 headings vs 0, 2 tables vs 0, Markdown formatting. |
+| **BGE Reranker Benchmark** | `evaluation/reports/bge-v1.md`, `evaluation/reports/reranker-comparison.md` | MRR gain (0.442 -> 0.859), Hit@1 gain (0.077 -> 0.769), CPU latency profile (5.5s avg, 9.6s p95). |
+| **Presidio PII Guard Evaluation** | `evaluation/reports/presidio-v1.md` | 24 test cases, 100% precision/recall/F1 across CCCD, VN phone, bank account; zero PII sent to LLM. |
+| **ClamAV Scanner Evaluation** | `evaluation/reports/clamav-v1.1.md` | 14 test cases, fail-closed enforcement verified, EICAR detection, offline host status clearly documented. |
+| **Langfuse Observability Evaluation** | `evaluation/reports/langfuse-v1.md` | 13 test cases, allowlist scrubbing, SHA-256 pseudonymization, 0.024ms overhead, failure isolation proof. |
+| **Official Ragas Setup Guide** | `evaluation/ragas/README.md` | Python venv isolation, live judge opt-in requirement (`EVAL_LIVE_JUDGE=true`), metric definitions. |
+| **Phase 5A Foundation Report** | `evaluation/reports/phase-5a-authorization-foundation.md` | Additive migration `0007`, 4 new enums, 14 new tables, 50 unit tests. |
+| **Phase 5A Runtime Validation** | `evaluation/reports/phase-5a-runtime-validation.md` | Runtime call site in `retrieve()`, zero unauthorized V1/V2 chunks to BGE, 34/34 golden cases passed. |
+| **Phase 5B KHDN Pilot Report** | `evaluation/reports/phase-5b-khdn-pilot.md` | 26 official skeleton nodes, 6 KHDN pilot nodes, 18/18 scenarios passed, zero leakage to BGE/LLM, idempotent seed. |
+| **Database Schema Definition** | `src/modules/database/schema.ts` | Drizzle schema for org_units, positions, functional_roles, document_access_policies, vector(1536). |
+| **Authorization Engine V2** | `src/modules/authorization/domain/engine-v2.ts` | Pure TypeScript implementation of the 10-step precedence evaluation chain. |
+| **Org Hierarchy Traversal** | `src/modules/authorization/domain/hierarchy.ts` | Cycle-safe ancestor and descendant tree traversal, org scope matching functions. |
+| **Compatibility Adapter** | `src/modules/authorization/application/compatibility-adapter.ts` | `authorizeCandidates()` runtime gate filtering candidates between V1 and V2 engines before reranking. |
+| **RAG Retrieval & Scoping** | `src/modules/rag/application/retrieval.ts`, `src/modules/rag/application/scope.ts` | SQL candidate discovery with `candidateAuthorizationScope()`, reciprocal rank fusion, BGE reranker invocation. |
+| **Phase 5B Seed Data & Fixtures** | `src/modules/authorization/infrastructure/seed-data.ts` | Seed arrays: `OFFICIAL_VAB_SKELETON_NODES` (26), `KHDN_PILOT_NODES` (6), demo users (8), policy fixtures (7). |
+| **Phase 5B Scenario Tests** | `src/modules/authorization/domain/engine-v2-scenarios.test.ts` | Vitest test file executing scenarios T01 through T18. |
+| **Reranker Boundary Tests** | `src/modules/rag/infrastructure/retrieval-scope-v2.test.ts` | Automated boundary test proving unauthorized V1/V2 chunk count reaching BGE reranker = 0. |
