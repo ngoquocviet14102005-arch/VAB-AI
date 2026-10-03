@@ -7,7 +7,8 @@ import {
   documentAccessPolicies,
   restrictedGroups,
   functionalRoles,
-  positions
+  positions,
+  userFunctionalRoleAssignments
 } from "@/modules/database/schema";
 import { eq, inArray } from "drizzle-orm";
 
@@ -172,6 +173,20 @@ describe("adminService", () => {
       functionalRoleIds: targetUser.functionalRoles.map((r) => r.id),
       restrictedGroupIds: targetUser.restrictedGroups.map((g) => g.id)
     });
+
+    const restoredRoleAssignments = await db
+      .select({
+        functionalRoleId: userFunctionalRoleAssignments.functionalRoleId,
+        orgUnitId: userFunctionalRoleAssignments.orgUnitId
+      })
+      .from(userFunctionalRoleAssignments)
+      .where(eq(userFunctionalRoleAssignments.userId, targetUser.id));
+    expect(restoredRoleAssignments).toHaveLength(targetUser.functionalRoles.length);
+    expect(
+      restoredRoleAssignments.every(
+        (assignment) => assignment.orgUnitId === targetUser.assignment!.orgUnitId
+      )
+    ).toBe(true);
   });
 
   it("updateRestrictedGroupMembership adds and removes member with audit logging", async () => {

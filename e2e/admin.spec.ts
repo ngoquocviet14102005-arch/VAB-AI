@@ -80,8 +80,19 @@ test.describe("Phase 5C: Enterprise Permission Administration UI", () => {
     await expect(page.getByText("Đơn vị tổ chức (Org Unit)")).toBeVisible();
     await expect(page.getByText("Mức độ mật (Clearance)")).toBeVisible();
 
-    // Close modal
-    await page.getByRole("button", { name: "Hủy" }).click();
+    // A no-op save must preserve the role's org-unit binding instead of
+    // recreating it as an unscoped functional-role assignment.
+    const [saveResponse] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.url().includes("/api/admin/users") && response.request().method() === "POST"
+      ),
+      page.getByRole("button", { name: "Lưu phân quyền" }).click()
+    ]);
+    expect(saveResponse.status()).toBe(200);
+    await expect(
+      page.getByText("Đã cập nhật phân quyền và ghi nhận nhật ký kiểm toán.")
+    ).toBeVisible();
   });
 
   test("document policies: displays V2 policies and enforces absolute deny rule", async ({

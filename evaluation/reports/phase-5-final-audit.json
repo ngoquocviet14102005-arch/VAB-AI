@@ -1,0 +1,112 @@
+{
+  "phase": "5 Final Audit",
+  "date": "2026-10-03",
+  "branch": "phase-5d-delegation",
+  "phase5dCheckpoint": "2f9b052fc8148c38ddfc36219f3ca5b7a60c98e6",
+  "status": "FROZEN",
+  "scope": "Enterprise authorization final audit only",
+  "phaseStatus": {
+    "phase5A": "VERIFIED",
+    "phase5B": "VERIFIED",
+    "phase5C": "VERIFIED_AFTER_FINAL_AUDIT_FIX",
+    "phase5D": "VERIFIED"
+  },
+  "implemented": [
+    "Org Unit, Position, Functional Role, Clearance, Access Scope, Restricted Groups, Explicit Grants, Explicit Denies and Temporary Delegation",
+    "AuthorizationEngineV2 with absolute explicit-deny precedence and non-bypassable restricted-group and clearance gates",
+    "Fail-closed V1/V2 compatibility routing before reranking and provider context construction",
+    "Protected administration workspace, production-path Permission Simulator and temporary-delegation administration",
+    "Administrative and delegation audit events without document content, credentials, embeddings or customer data"
+  ],
+  "defect": {
+    "foundDuringFinalAudit": true,
+    "area": "Admin user-assignment functional-role synchronization",
+    "rootCause": "Saving a user assignment deleted all existing functional-role assignment rows and recreated selected roles without orgUnitId.",
+    "possibleAuthorizationImpact": "A role originally limited to one organization unit could become unscoped after an otherwise unchanged admin save, potentially widening where that functional role could contribute to authorization.",
+    "fix": "Synchronize selected roles in place, prefer and preserve an existing row already bound to the selected organization unit, bind new or updated rows to that unit, and remove stale or duplicate rows.",
+    "regressionCoverage": "The database-backed admin-service test now asserts exact role count and organization-unit binding after save/restore; the directly relevant Playwright flow performs a real no-op save through the admin API."
+  },
+  "tested": {
+    "phase5SecurityAdmin": {
+      "testFiles": 7,
+      "passed": 112,
+      "total": 112,
+      "failed": 0,
+      "skipped": 0
+    },
+    "affectedAdminService": { "passed": 13, "total": 13 },
+    "goldenRag": { "passed": 34, "total": 34 },
+    "playwright": {
+      "initialTargetedAudit": "9/10; one transient PostgreSQL connection reset",
+      "isolatedRetry": "1/1 passed",
+      "postFixAssignmentMutation": "1/1 passed"
+    },
+    "lint": "PASS",
+    "typecheck": "PASS"
+  },
+  "localDbValidated": {
+    "officialSkeletonOrgUnits": 26,
+    "pilotDemoOrgUnits": 6,
+    "positions": 13,
+    "functionalRoles": 9,
+    "restrictedGroups": 4,
+    "demoUsers": 8,
+    "demoDocuments": 7,
+    "phase5RoleAssignments": 7,
+    "duplicateFunctionalRoleAssignmentGroups": 0,
+    "unintendedUnscopedPhase5RoleAssignments": 0,
+    "temporaryDelegationsAfterCleanup": 0,
+    "e2eDelegationsAfterCleanup": 0,
+    "seedRunsForIdempotency": 2,
+    "phase4TablesPreserved": true,
+    "phase5MigrationAdditive": true
+  },
+  "realRuntimeValidated": [
+    "Local Next.js admin route protection and admin workspace",
+    "Local PostgreSQL policy loading, V1/V2 decisions, simulator and delegation lifecycle",
+    "Candidate discovery to authorization to authorized-only BGE input and provider-context boundary",
+    "System Admin segregation from restricted business content"
+  ],
+  "securityBoundary": {
+    "unauthorizedV1ChunksReachingBge": 0,
+    "unauthorizedV2ChunksReachingBge": 0,
+    "unauthorizedDelegatedChunksReachingBge": 0,
+    "unauthorizedContentReachingProviderContext": 0,
+    "explicitDenyBypasses": 0,
+    "restrictedGroupBypasses": 0,
+    "clearanceElevations": 0,
+    "systemAdminBusinessContentBypasses": 0
+  },
+  "testIntegrity": {
+    "phase5SecurityTestsDeleted": 0,
+    "criticalSuitesSkipped": 0,
+    "conditionalDatabaseSkip": "policy-loader.test.ts skips only when DATABASE_URL is absent; it executed in the final 112-case run"
+  },
+  "notLiveValidated": [
+    "No Gemini or OpenAI calls were made",
+    "No live Ragas evaluation was run",
+    "No production VietABank data, identity provider, network or infrastructure was exercised"
+  ],
+  "productionStagingPending": [
+    "Apply and validate the additive migration in staging under backup and rollback procedures",
+    "Replace synthetic KHDN fixtures with approved enterprise identity and organization data",
+    "Complete formal enterprise authorization, RLS and audit-retention review",
+    "Validate concurrency, connection resilience, load, monitoring and operational expiry processing",
+    "Obtain business, security, compliance and change-management approvals"
+  ],
+  "formatting": {
+    "phase5ApplicationAndTestFiles": "PASS except frozen src/modules/database/schema.ts baseline",
+    "repoWide": "PRE_EXISTING_BASELINE_FAILURE",
+    "unchangedBaselineFiles": [
+      "docs/architecture/phase-5-enterprise-authorization.md",
+      "docs/reporting/VAB_INTELLIGENCE_PROJECT_CONTEXT.md",
+      "docs/roadmap/phase-5-plan.md",
+      "drizzle/meta/_journal.json",
+      "drizzle/meta/0007_snapshot.json",
+      "src/modules/database/schema.ts"
+    ]
+  },
+  "phase5ReadyToFreeze": true,
+  "phase6MayBegin": true,
+  "productProductionReadyClaimed": false
+}

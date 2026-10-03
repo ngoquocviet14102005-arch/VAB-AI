@@ -603,19 +603,56 @@ export const adminService = {
       });
     }
 
-    // 6. Sync Functional Roles
-    await db
-      .delete(userFunctionalRoleAssignments)
+    // 6. Sync Functional Roles. The current admin form manages one org assignment,
+    // so selected roles must remain scoped to that org unit. Preserve an existing
+    // matching row when possible so an unchanged save stays idempotent.
+    const existingRoleAssignments = await db
+      .select({
+        id: userFunctionalRoleAssignments.id,
+        functionalRoleId: userFunctionalRoleAssignments.functionalRoleId,
+        orgUnitId: userFunctionalRoleAssignments.orgUnitId
+      })
+      .from(userFunctionalRoleAssignments)
       .where(eq(userFunctionalRoleAssignments.userId, input.userId));
+    const selectedRoleIds = new Set(input.functionalRoleIds);
 
-    if (input.functionalRoleIds.length > 0) {
-      await db.insert(userFunctionalRoleAssignments).values(
-        input.functionalRoleIds.map((rId) => ({
+    for (const assignment of existingRoleAssignments) {
+      if (!selectedRoleIds.has(assignment.functionalRoleId)) {
+        await db
+          .delete(userFunctionalRoleAssignments)
+          .where(eq(userFunctionalRoleAssignments.id, assignment.id));
+      }
+    }
+
+    for (const functionalRoleId of selectedRoleIds) {
+      const matchingAssignments = existingRoleAssignments
+        .filter((assignment) => assignment.functionalRoleId === functionalRoleId)
+        .sort((left, right) => {
+          const leftMatches = left.orgUnitId === input.orgUnitId ? 1 : 0;
+          const rightMatches = right.orgUnitId === input.orgUnitId ? 1 : 0;
+          return rightMatches - leftMatches;
+        });
+      const [keptAssignment, ...duplicateAssignments] = matchingAssignments;
+
+      if (keptAssignment) {
+        await db
+          .update(userFunctionalRoleAssignments)
+          .set({ orgUnitId: input.orgUnitId, assignedById: actorId })
+          .where(eq(userFunctionalRoleAssignments.id, keptAssignment.id));
+      } else {
+        await db.insert(userFunctionalRoleAssignments).values({
           userId: input.userId,
-          functionalRoleId: rId,
+          functionalRoleId,
+          orgUnitId: input.orgUnitId,
           assignedById: actorId
-        }))
-      );
+        });
+      }
+
+      for (const duplicate of duplicateAssignments) {
+        await db
+          .delete(userFunctionalRoleAssignments)
+          .where(eq(userFunctionalRoleAssignments.id, duplicate.id));
+      }
     }
 
     // 7. Sync Restricted Groups
