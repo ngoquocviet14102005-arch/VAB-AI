@@ -15,6 +15,7 @@ import {
   positions,
   restrictedGroupMemberships,
   restrictedGroups,
+  temporaryDelegations,
   userFunctionalRoleAssignments,
   userOrgAssignments,
   users
@@ -29,6 +30,7 @@ import {
   resolveAndEvaluate,
   buildFallbackPrincipalFromV1User
 } from "@/modules/authorization/application/compatibility-adapter";
+import type { AuthorizationContext } from "@/modules/authorization/domain/engine-v2";
 import {
   loadDocumentAccessPolicies,
   loadUserAccessPrincipalV2,
@@ -71,6 +73,11 @@ export interface AdminOverviewStats {
     totalDocuments: number;
     v2PoliciesCount: number;
     legacyV1Count: number;
+  };
+  delegations: {
+    total: number;
+    active: number;
+    pendingApproval: number;
   };
 }
 
@@ -216,6 +223,18 @@ export interface SimulationResult {
     reasonCode: string;
     description: string;
   }>;
+  activeDelegations?: Array<{
+    id: string;
+    fromUserId: string;
+    orgUnitId?: string;
+    positionCode?: string | null;
+    functionalRoleCodes?: string[];
+    clearance?: ClearanceLevel;
+    accessScope?: AccessScope;
+    validUntil: Date;
+    reason?: string;
+  }>;
+  decisionDependsOnDelegation?: boolean;
 }
 
 // ─── Service Implementation ───────────────────────────────────────────────────
@@ -228,7 +247,7 @@ export const adminService = {
     try {
       const db = getDb();
 
-      const [orgUnitRows, userRows, posRows, roleRows, groupRows, docRows, policyRows] =
+      const [orgUnitRows, userRows, posRows, roleRows, groupRows, docRows, policyRows, delRows] =
         await Promise.all([
           db.select({ id: orgUnits.id, code: orgUnits.code }).from(orgUnits),
           db.select({ id: users.id }).from(users),
@@ -236,7 +255,16 @@ export const adminService = {
           db.select({ id: functionalRoles.id }).from(functionalRoles),
           db.select({ id: restrictedGroups.id }).from(restrictedGroups),
           db.select({ id: documents.id }).from(documents),
-          db.select({ id: documentAccessPolicies.id }).from(documentAccessPolicies)
+          db.select({ id: documentAccessPolicies.id }).from(documentAccessPolicies),
+          db
+            .select({
+              id: temporaryDelegations.id,
+              status: temporaryDelegations.status,
+              validUntil: temporaryDelegations.validUntil,
+              permissionScope: temporaryDelegations.permissionScope,
+              approvedById: temporaryDelegations.approvedById
+            })
+            .from(temporaryDelegations)
         ]);
 
       const officialCodes = new Set(OFFICIAL_VAB_SKELETON_NODES.map((n) => n.code));
@@ -252,6 +280,23 @@ export const adminService = {
         .select({ userId: userOrgAssignments.userId })
         .from(userOrgAssignments);
       const uniqueAssignedUsers = new Set(assignedUserRows.map((r) => r.userId));
+
+      const now = new Date();
+      let activeDelCount = 0;
+      let pendingDelCount = 0;
+
+      for (const d of delRows) {
+        const isExpired = d.status === "ACTIVE" && d.validUntil <= now;
+        const scope = (d.permissionScope as Record<string, unknown>) ?? {};
+        const isPending =
+          scope.maximumClearance === "RESTRICTED" &&
+          !d.approvedById &&
+          d.status === "ACTIVE" &&
+          !isExpired;
+
+        if (isPending) pendingDelCount++;
+        else if (d.status === "ACTIVE" && !isExpired) activeDelCount++;
+      }
 
       return {
         orgUnits: {
@@ -276,6 +321,11 @@ export const adminService = {
           totalDocuments: docRows.length,
           v2PoliciesCount: policyRows.length,
           legacyV1Count: Math.max(0, docRows.length - policyRows.length)
+        },
+        delegations: {
+          total: delRows.length,
+          active: activeDelCount,
+          pendingApproval: pendingDelCount
         }
       };
     } catch {
@@ -290,7 +340,8 @@ export const adminService = {
         positions: { total: GENERIC_POSITIONS.length },
         functionalRoles: { total: GENERIC_FUNCTIONAL_ROLES.length },
         restrictedGroups: { total: RESTRICTED_GROUPS.length },
-        policies: { totalDocuments: 7, v2PoliciesCount: 7, legacyV1Count: 0 }
+        policies: { totalDocuments: 7, v2PoliciesCount: 7, legacyV1Count: 0 },
+        delegations: { total: 0, active: 0, pendingApproval: 0 }
       };
     }
   },
@@ -1020,8 +1071,13 @@ export const adminService = {
    * 6. Permission Simulator (MANDATORY)
    * Calls the EXACT same AuthorizationEngineV2 / compatibility path used by production authorization.
    */
-  async simulateAccess(input: { userId: string; documentId: string }): Promise<SimulationResult> {
+  async simulateAccess(input: {
+    userId: string;
+    documentId: string;
+    asOf?: string | Date;
+  }): Promise<SimulationResult> {
     const db = getDb();
+    const asOf = input.asOf ? new Date(input.asOf) : new Date();
 
     // 1. Load target user
     const [userRecord] = await db.select().from(users).where(eq(users.id, input.userId)).limit(1);
@@ -1036,14 +1092,21 @@ export const adminService = {
     if (!docRecord) throw new Error("DOCUMENT_NOT_FOUND");
 
     // 3. Load Org context
-    const context = await loadAuthorizationContext();
+    const baseContext = await loadAuthorizationContext();
+    const context: AuthorizationContext = {
+      ...baseContext,
+      asOf
+    };
 
     // 4. Load V2 policy for document
     const policyMap = await loadDocumentAccessPolicies([input.documentId]);
     const v2Policy = policyMap.get(input.documentId) ?? null;
 
     // 5. Load V2 principal for user
-    const principalV2 = await loadUserAccessPrincipalV2(input.userId);
+    const principalV2 = await loadUserAccessPrincipalV2(input.userId, {
+      asOf,
+      documentId: input.documentId
+    });
 
     // Lifecycle snapshot
     const lifecycle: DocumentLifecycleSnapshot = {
@@ -1155,7 +1218,19 @@ export const adminService = {
           outcome: s.outcome === "TERMINAL_ALLOW" ? ("ALLOW" as const) : s.outcome,
           reasonCode: s.reasonCode,
           description: s.detail
-        }))
+        })),
+        activeDelegations: principalV2?.activeDelegations?.map((delegation) => ({
+          id: delegation.id,
+          fromUserId: delegation.fromUserId,
+          orgUnitId: delegation.orgUnitId,
+          positionCode: delegation.positionCode,
+          functionalRoleCodes: delegation.functionalRoleCodes,
+          clearance: delegation.clearance,
+          accessScope: delegation.accessScope,
+          validUntil: delegation.validUntil,
+          reason: delegation.reason
+        })),
+        decisionDependsOnDelegation: (v2.usedDelegationIds?.length ?? 0) > 0
       };
     }
 
@@ -1197,7 +1272,19 @@ export const adminService = {
             ? "Tài liệu tuân thủ quy tắc phân quyền phòng ban Legacy V1"
             : "Tài liệu bị từ chối theo quy tắc phân quyền phòng ban Legacy V1"
         }
-      ]
+      ],
+      activeDelegations: principalV2?.activeDelegations?.map((delegation) => ({
+        id: delegation.id,
+        fromUserId: delegation.fromUserId,
+        orgUnitId: delegation.orgUnitId,
+        positionCode: delegation.positionCode,
+        functionalRoleCodes: delegation.functionalRoleCodes,
+        clearance: delegation.clearance,
+        accessScope: delegation.accessScope,
+        validUntil: delegation.validUntil,
+        reason: delegation.reason
+      })),
+      decisionDependsOnDelegation: false
     };
   }
 };

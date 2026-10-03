@@ -1,0 +1,68 @@
+{
+  "phase": "5D",
+  "scope": "secure temporary delegation workflows",
+  "date": "2026-10-03",
+  "branch": "phase-5d-delegation",
+  "baselineCommit": "358aacf713c5cbce88b9228027100b1a4cc0bc41",
+  "status": "VERIFIED",
+  "architecture": {
+    "authorizationEngine": "AuthorizationEngineV2",
+    "compatibilityPathPreserved": true,
+    "parallelEngineAdded": false,
+    "productionOrder": [
+      "identity",
+      "permanent V2 principal",
+      "active valid delegations",
+      "bounded delegated authority",
+      "V2/V1 compatibility authorization",
+      "authorized chunks",
+      "BGE reranker",
+      "provider"
+    ]
+  },
+  "verification": {
+    "mandatoryScenarios": { "passed": 18, "total": 18 },
+    "phase5AuthorizationAdminRegression": { "passed": 107, "total": 107 },
+    "playwrightPhase5D": { "passed": 3, "total": 3 },
+    "goldenRagRegression": { "passed": 34, "total": 34 },
+    "unauthorizedDelegatedChunksReachingBge": 0,
+    "unauthorizedDelegatedContentReachingProvider": 0,
+    "explicitDenyBypasses": 0,
+    "restrictedGroupBypasses": 0,
+    "clearanceElevations": 0,
+    "systemAdminBusinessContentBypasses": 0,
+    "permanentAssignmentMutations": 0,
+    "delegationFixtureDuplicates": 0,
+    "lint": "PASS",
+    "typecheck": "PASS",
+    "changedFilesPrettier": "PASS",
+    "repoWideFormatCheck": "PRE_EXISTING_BASELINE_FAILURE"
+  },
+  "databaseFixtures": {
+    "phase5bReseedRuns": 2,
+    "pilotOrgUnits": 6,
+    "demoUsers": 8,
+    "demoDocuments": 7,
+    "docBFunctionalRoleLinks": 1,
+    "syntheticFunctionalRoleAssignments": 7,
+    "syntheticFunctionalRoleAssignmentDuplicates": 0,
+    "temporaryDelegationsAfterCleanup": 0,
+    "e2eDelegationsAfterCleanup": 0
+  },
+  "auditEvents": [
+    "CREATE_DELEGATION",
+    "APPROVE_DELEGATION",
+    "REJECT_DELEGATION",
+    "REVOKE_DELEGATION",
+    "DELEGATION_EXPIRED",
+    "DELEGATION_USED"
+  ],
+  "externalProvidersCalled": false,
+  "liveRagasCalled": false,
+  "phase6Started": false,
+  "limitations": [
+    "Expiry is enforced immediately at authorization time and persisted/audited when delegation administration synchronizes the list; no background scheduler was added.",
+    "Delegation audit events use the existing ADMIN_ACCESS enum with a typed lifecycle action in metadata because the frozen schema has no dedicated delegation audit enum values.",
+    "The repo-wide Prettier check still reports six unchanged frozen/generated baseline files; every Phase 5D changed file passes Prettier."
+  ]
+}

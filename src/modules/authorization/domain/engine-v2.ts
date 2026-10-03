@@ -55,6 +55,8 @@ export function evaluateAuthorizationV2(
   const reasonCodes: ReasonCode[] = [];
   const now = context.asOf ?? new Date();
   const unitMap = buildOrgUnitMap(context.allOrgUnits);
+  let evaluatedClearance = principal?.effectiveClearance ?? null;
+  const usedDelegationIds = new Set<string>();
 
   // resolvedScope is set in step 6 and used in steps 9 and 10.
   let resolvedScope: AccessScope | null = null;
@@ -74,7 +76,7 @@ export function evaluateAuthorizationV2(
       reasonCodes,
       steps,
       matchedPolicyId: policy.policyId,
-      effectiveClearance: principal?.effectiveClearance ?? null,
+      effectiveClearance: evaluatedClearance,
       effectiveScope: null,
       engineVersion: "v2"
     };
@@ -98,9 +100,10 @@ export function evaluateAuthorizationV2(
       reasonCodes,
       steps,
       matchedPolicyId: policy.policyId,
-      effectiveClearance: principal?.effectiveClearance ?? null,
+      effectiveClearance: evaluatedClearance,
       effectiveScope,
-      engineVersion: "v2"
+      engineVersion: "v2",
+      usedDelegationIds: usedDelegationIds.size > 0 ? [...usedDelegationIds].sort() : undefined
     };
   }
 
@@ -153,6 +156,59 @@ export function evaluateAuthorizationV2(
     );
   }
 
+  // Resolve delegated authority against the exact document using the same engine.
+  // A delegation is usable only while the delegator's permanent principal can
+  // independently access this document. Malformed or chained principals fail closed.
+  const permanentAssignments = principal.orgAssignments.filter(
+    (assignment) => !assignment.isDelegated
+  );
+  const validDelegations = (principal.activeDelegations ?? [])
+    .filter((delegation) => {
+      if (
+        !delegation.id ||
+        !delegation.fromUserId ||
+        !delegation.delegatorPrincipal ||
+        delegation.delegatorPrincipal.userId !== delegation.fromUserId
+      ) {
+        return false;
+      }
+      if (
+        delegation.allowedDocumentIds &&
+        delegation.allowedDocumentIds.length > 0 &&
+        !delegation.allowedDocumentIds.includes(policy.documentId)
+      ) {
+        return false;
+      }
+
+      const permanentDelegator = {
+        ...delegation.delegatorPrincipal,
+        orgAssignments: delegation.delegatorPrincipal.orgAssignments.filter(
+          (assignment) => !assignment.isDelegated
+        ),
+        activeDelegations: undefined
+      } satisfies UserAccessPrincipalV2;
+      return (
+        evaluateAuthorizationV2(permanentDelegator, lifecycle, policy, context).decision === "ALLOW"
+      );
+    })
+    .sort((left, right) => left.id.localeCompare(right.id));
+  const validDelegationIds = new Set(validDelegations.map((delegation) => delegation.id));
+  const eligibleAssignments = [
+    ...permanentAssignments,
+    ...principal.orgAssignments.filter(
+      (assignment) =>
+        assignment.isDelegated &&
+        Boolean(assignment.delegationId) &&
+        validDelegationIds.has(assignment.delegationId!)
+    )
+  ];
+  const effectiveFunctionalRoleCodes = [
+    ...new Set([
+      ...principal.functionalRoleCodes,
+      ...validDelegations.flatMap((delegation) => delegation.functionalRoleCodes ?? [])
+    ])
+  ].sort();
+
   // ── Step 3: Explicit Deny ──────────────────────────────────────────────────
   // DENY is absolute — checked before ANY allow logic.
   {
@@ -164,7 +220,7 @@ export function evaluateAuthorizationV2(
         `User ${principal.userId} has an explicit DENY override on this document`
       );
     }
-    const userOrgUnitIds = principal.orgAssignments.map((a) => a.orgUnitId);
+    const userOrgUnitIds = eligibleAssignments.map((a) => a.orgUnitId);
     for (const deniedOrgUnitId of policy.deniedOrgUnitIds) {
       if (userOrgUnitIds.includes(deniedOrgUnitId)) {
         return deny(
@@ -205,24 +261,41 @@ export function evaluateAuthorizationV2(
 
   // ── Step 5: Clearance / Classification ───────────────────────────────────
   {
-    if (!hasSufficientClearance(principal.effectiveClearance, policy.minimumClearance)) {
+    const effectiveClearance =
+      eligibleAssignments.length > 0
+        ? deriveEffectiveClearance(eligibleAssignments.map((a) => a.clearance))
+        : principal.effectiveClearance;
+    evaluatedClearance = effectiveClearance;
+
+    if (!hasSufficientClearance(effectiveClearance, policy.minimumClearance)) {
       return deny(
         5,
         "Clearance",
         "CLEARANCE_INSUFFICIENT",
-        `User clearance ${principal.effectiveClearance} is below required ${policy.minimumClearance}`
+        `User clearance ${effectiveClearance} is below required ${policy.minimumClearance}`
       );
+    }
+    const permanentClearance =
+      permanentAssignments.length > 0
+        ? deriveEffectiveClearance(permanentAssignments.map((assignment) => assignment.clearance))
+        : principal.effectiveClearance;
+    if (!hasSufficientClearance(permanentClearance, policy.minimumClearance)) {
+      for (const assignment of eligibleAssignments) {
+        if (assignment.isDelegated && assignment.delegationId) {
+          usedDelegationIds.add(assignment.delegationId);
+        }
+      }
     }
     pass(
       5,
       "Clearance",
       "CLEARANCE_INSUFFICIENT",
-      `User clearance ${principal.effectiveClearance} ≥ required ${policy.minimumClearance}`
+      `User clearance ${effectiveClearance} ≥ required ${policy.minimumClearance}`
     );
   }
 
   // ── Step 6: Organizational Scope ─────────────────────────────────────────
-  // A user may have multiple org assignments. Check each assignment.
+  // A user may have multiple org assignments. Check each eligible assignment.
   {
     const allAllowed = [
       ...(policy.ownerOrgUnitId ? [policy.ownerOrgUnitId] : []),
@@ -241,11 +314,14 @@ export function evaluateAuthorizationV2(
       // No org restriction configured → unrestricted org scope
       orgScopeMatched = true;
     } else {
-      for (const assignment of principal.orgAssignments) {
+      for (const assignment of eligibleAssignments) {
         // BANK_WIDE scope always passes org scope check
         if (assignment.accessScope === "BANK_WIDE") {
           orgScopeMatched = true;
           matchedScope = "BANK_WIDE";
+          if (assignment.isDelegated && assignment.delegationId) {
+            usedDelegationIds.add(assignment.delegationId);
+          }
           break;
         }
 
@@ -254,6 +330,9 @@ export function evaluateAuthorizationV2(
           if (allAllowed.includes(assignment.orgUnitId)) {
             orgScopeMatched = true;
             matchedScope = "EXPLICIT";
+            if (assignment.isDelegated && assignment.delegationId) {
+              usedDelegationIds.add(assignment.delegationId);
+            }
             break;
           }
           continue;
@@ -268,6 +347,9 @@ export function evaluateAuthorizationV2(
           ) {
             orgScopeMatched = true;
             matchedScope = assignment.accessScope;
+            if (assignment.isDelegated && assignment.delegationId) {
+              usedDelegationIds.add(assignment.delegationId);
+            }
             break;
           }
           continue;
@@ -282,6 +364,9 @@ export function evaluateAuthorizationV2(
           ) {
             orgScopeMatched = true;
             matchedScope = "SELF_AND_DESCENDANTS";
+            if (assignment.isDelegated && assignment.delegationId) {
+              usedDelegationIds.add(assignment.delegationId);
+            }
             break;
           }
           // Check if document org unit is a descendant of the user's unit (user reaching downwards)
@@ -291,6 +376,9 @@ export function evaluateAuthorizationV2(
           if (reachesDocumentUnit) {
             orgScopeMatched = true;
             matchedScope = "SELF_AND_DESCENDANTS";
+            if (assignment.isDelegated && assignment.delegationId) {
+              usedDelegationIds.add(assignment.delegationId);
+            }
             break;
           }
           continue;
@@ -305,7 +393,7 @@ export function evaluateAuthorizationV2(
         "ORG_SCOPE_DENIED",
         `User's org units do not satisfy document org access policy. ` +
           `Allowed: [${allAllowed.join(", ")}], ` +
-          `User org units: [${principal.orgAssignments.map((a) => a.orgUnitId).join(", ")}]`
+          `User org units: [${eligibleAssignments.map((a) => a.orgUnitId).join(", ")}]`
       );
     }
     pass(
@@ -321,7 +409,7 @@ export function evaluateAuthorizationV2(
   // Empty allowedPositionCodes = unrestricted (NOT "nobody allowed").
   {
     if (policy.allowedPositionCodes.length > 0) {
-      const userPositionCodes = principal.orgAssignments
+      const userPositionCodes = eligibleAssignments
         .map((a) => a.positionCode)
         .filter((c): c is string => c !== null);
       const positionMatch = policy.allowedPositionCodes.some((code) =>
@@ -335,6 +423,16 @@ export function evaluateAuthorizationV2(
           `Document requires position in [${policy.allowedPositionCodes.join(", ")}]; ` +
             `user positions: [${userPositionCodes.join(", ")}]`
         );
+      }
+      for (const assignment of eligibleAssignments) {
+        if (
+          assignment.isDelegated &&
+          assignment.delegationId &&
+          assignment.positionCode &&
+          policy.allowedPositionCodes.includes(assignment.positionCode)
+        ) {
+          usedDelegationIds.add(assignment.delegationId);
+        }
       }
       pass(
         7,
@@ -354,7 +452,7 @@ export function evaluateAuthorizationV2(
   {
     if (policy.allowedFunctionalRoleCodes.length > 0) {
       const roleMatch = policy.allowedFunctionalRoleCodes.some((code) =>
-        principal.functionalRoleCodes.includes(code)
+        effectiveFunctionalRoleCodes.includes(code)
       );
       if (!roleMatch) {
         return deny(
@@ -362,14 +460,28 @@ export function evaluateAuthorizationV2(
           "Functional Role",
           "FUNCTIONAL_ROLE_DENIED",
           `Document requires functional role in [${policy.allowedFunctionalRoleCodes.join(", ")}]; ` +
-            `user roles: [${principal.functionalRoleCodes.join(", ")}]`
+            `user roles: [${effectiveFunctionalRoleCodes.join(", ")}]`
         );
+      }
+      const permanentRoleMatch = policy.allowedFunctionalRoleCodes.some((code) =>
+        principal.functionalRoleCodes.includes(code)
+      );
+      if (!permanentRoleMatch) {
+        for (const delegation of validDelegations) {
+          if (
+            (delegation.functionalRoleCodes ?? []).some((code) =>
+              policy.allowedFunctionalRoleCodes.includes(code)
+            )
+          ) {
+            usedDelegationIds.add(delegation.id);
+          }
+        }
       }
       pass(
         8,
         "Functional Role",
         "FUNCTIONAL_ROLE_DENIED",
-        `User holds a required functional role: [${principal.functionalRoleCodes
+        `User holds a required functional role: [${effectiveFunctionalRoleCodes
           .filter((c) => policy.allowedFunctionalRoleCodes.includes(c))
           .join(", ")}]`
       );

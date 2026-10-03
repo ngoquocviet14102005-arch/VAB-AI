@@ -2,13 +2,22 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Network, Users, ShieldAlert, FileKey, Compass } from "lucide-react";
+import {
+  LayoutDashboard,
+  Network,
+  Users,
+  ShieldAlert,
+  FileKey,
+  Compass,
+  UserCheck
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const adminTabs = [
   { label: "Tổng quan", href: "/app/admin", icon: LayoutDashboard, exact: true },
   { label: "Cơ cấu tổ chức", href: "/app/admin/organization", icon: Network },
   { label: "Người dùng & Phân quyền", href: "/app/admin/users", icon: Users },
+  { label: "Ủy quyền", href: "/app/admin/delegations", icon: UserCheck },
   { label: "Chính sách tài liệu", href: "/app/admin/policies", icon: FileKey },
   { label: "Nhóm giới hạn", href: "/app/admin/restricted-groups", icon: ShieldAlert },
   { label: "Mô phỏng truy cập", href: "/app/admin/simulator", icon: Compass }

@@ -9,6 +9,16 @@ export async function cleanSyntheticTestData(options = { verbose: true }) {
   const sql = postgres(url, { max: 1 });
 
   try {
+    // 0. Delete only Phase 5D synthetic delegations created by Playwright.
+    const deletedDelegations = await sql`
+      delete from temporary_delegations
+      where reason like 'E2E Phase 5D %'
+      returning id
+    `;
+    if (options.verbose) {
+      console.log(`[Clean] Deleted ${deletedDelegations.length} synthetic delegations.`);
+    }
+
     // 1. Delete citations referencing synthetic E2E test documents
     const syntheticDocIds = sql`select id from documents where title like 'Synthetic E2E SOP %'`;
     await sql`

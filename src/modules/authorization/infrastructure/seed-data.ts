@@ -1190,9 +1190,11 @@ export async function seedKhdnPilot(db: PostgresJsDatabase<Record<string, unknow
     for (const rCode of user.functionalRoleCodes) {
       const fRoleId = roleByCode.get(rCode);
       if (fRoleId) {
+        const roleOrdinal = GENERIC_FUNCTIONAL_ROLES.findIndex((role) => role.code === rCode) + 1;
         await db
           .insert(userFunctionalRoleAssignments)
           .values({
+            id: `71000000-0000-4000-9000-${user.id.slice(-6)}${String(roleOrdinal).padStart(6, "0")}`,
             userId: user.id,
             functionalRoleId: fRoleId,
             orgUnitId: user.orgUnitId

@@ -34,6 +34,7 @@ import {
 } from "@/modules/authorization/domain/engine-v2";
 import type { AuthorizationContext } from "@/modules/authorization/domain/engine-v2";
 import type { Source } from "@/modules/rag/application/answer";
+import { auditService } from "@/modules/audit/application/audit-service";
 import {
   loadDocumentAccessPolicies,
   loadUserAccessPrincipalV2,
@@ -227,6 +228,7 @@ export async function authorizeCandidates(
     engine: "v1" | "v2";
     reason: string;
   }> = [];
+  const delegatedUseEvents = new Map<string, { delegationId: string; documentId: string }>();
 
   for (const candidate of candidates) {
     const v2Policy = policyMap.get(candidate.documentId);
@@ -261,6 +263,12 @@ export async function authorizeCandidates(
         ...candidate,
         authorizationEngine: evalResult.authorizationEngine
       });
+      for (const delegationId of evalResult.v2Result?.usedDelegationIds ?? []) {
+        delegatedUseEvents.set(`${delegationId}:${candidate.documentId}`, {
+          delegationId,
+          documentId: candidate.documentId
+        });
+      }
     } else {
       denied.push({
         sourceId: candidate.id,
@@ -270,6 +278,23 @@ export async function authorizeCandidates(
       });
     }
   }
+
+  await Promise.all(
+    [...delegatedUseEvents.values()].map(({ delegationId, documentId }) =>
+      auditService.record({
+        actorId: user.id,
+        action: "ADMIN_ACCESS",
+        resourceType: "temporary_delegation",
+        resourceId: delegationId,
+        outcome: "SUCCESS",
+        metadata: {
+          action: "DELEGATION_USED",
+          delegationId,
+          documentId
+        }
+      })
+    )
+  );
 
   return { authorized, denied };
 }

@@ -7,7 +7,8 @@ import {
   ShieldAlert,
   FileKey,
   Layers,
-  Sparkles
+  Sparkles,
+  UserCheck
 } from "lucide-react";
 import { adminService } from "@/modules/admin/application/admin-service";
 import { EmbeddingDiagnostics } from "@/components/embedding-diagnostics";
@@ -64,6 +65,14 @@ export default async function AdminOverviewPage() {
       icon: FileKey,
       href: "/app/admin/policies",
       accent: "bg-purple-50 text-purple-700"
+    },
+    {
+      title: "Ủy quyền tạm thời",
+      value: stats.delegations?.active ?? 0,
+      subtitle: `${stats.delegations?.total ?? 0} tổng • ${stats.delegations?.pendingApproval ?? 0} chờ duyệt`,
+      icon: UserCheck,
+      href: "/app/admin/delegations",
+      accent: "bg-teal-50 text-teal-700"
     }
   ];
 

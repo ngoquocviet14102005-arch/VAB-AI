@@ -295,6 +295,43 @@ export function PermissionSimulatorView({
                       : "Không"}
                   </span>
                 </div>
+                {simulationResult.activeDelegations &&
+                  simulationResult.activeDelegations.length > 0 && (
+                    <div className="pt-2 border-t border-[#E6EBF2] space-y-1">
+                      <div
+                        data-testid="simulation-delegation-dependency"
+                        className={`rounded-md px-2 py-1 text-[11px] font-semibold ${
+                          simulationResult.decisionDependsOnDelegation
+                            ? "bg-teal-50 text-teal-800"
+                            : "bg-slate-50 text-slate-600"
+                        }`}
+                      >
+                        {simulationResult.decisionDependsOnDelegation
+                          ? "Quyết định này phụ thuộc vào ủy quyền đang hiệu lực."
+                          : "Quyết định này không phụ thuộc vào ủy quyền đang hiệu lực."}
+                      </div>
+                      <span className="text-xs font-semibold text-[#1756A9] block">
+                        Ủy quyền tạm thời đang áp dụng ({simulationResult.activeDelegations.length}
+                        ):
+                      </span>
+                      {simulationResult.activeDelegations.map((del) => (
+                        <div
+                          key={del.id}
+                          className="rounded-md bg-blue-50/70 p-2 text-[11px] text-blue-900 border border-blue-200 space-y-0.5"
+                        >
+                          {del.reason && (
+                            <div className="italic font-medium">&quot;{del.reason}&quot;</div>
+                          )}
+                          <div className="flex justify-between text-[#667085]">
+                            <span>Hiệu lực đến:</span>
+                            <span className="font-mono text-[#102D5C]">
+                              {new Date(del.validUntil).toLocaleDateString("vi-VN")}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
               </div>
             </div>
 
