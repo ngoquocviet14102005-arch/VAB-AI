@@ -177,7 +177,9 @@ databaseDescribe("Phase 2 PostgreSQL verification", () => {
   it("contains the complete idempotent synthetic seed", async () => {
     const [counts] = await sqlClient<
       {
-        users: number;
+        phase2Users: number;
+        phase5Users: number;
+        totalDemoUsers: number;
         roles: number;
         departments: number;
         userRoles: number;
@@ -190,11 +192,18 @@ databaseDescribe("Phase 2 PostgreSQL verification", () => {
       }[]
     >`
       select
-        (select count(*)::int from users where email like '%@demo.local') as users,
+        (select count(*)::int from users where id in (
+          '00000000-0000-4000-8000-000000000001',
+          '00000000-0000-4000-8000-000000000002',
+          '00000000-0000-4000-8000-000000000003',
+          '00000000-0000-4000-8000-000000000004'
+        )) as "phase2Users",
+        (select count(*)::int from users where id::text like '60000000-0000-4000-9000-%') as "phase5Users",
+        (select count(*)::int from users where email like '%@demo.local') as "totalDemoUsers",
         (select count(*)::int from roles) as roles,
         (select count(*)::int from departments) as departments,
-        (select count(*)::int from user_roles ur join users u on u.id = ur.user_id where u.email like '%@demo.local') as "userRoles",
-        (select count(*)::int from user_departments ud join users u on u.id = ud.user_id where u.email like '%@demo.local') as "userDepartments",
+        (select count(*)::int from user_roles ur join users u on u.id = ur.user_id where u.id::text like '00000000-0000-4000-8000-%') as "userRoles",
+        (select count(*)::int from user_departments ud join users u on u.id = ud.user_id where u.id::text like '00000000-0000-4000-8000-%') as "userDepartments",
         (select count(*)::int from documents where slug like 'demo-%') as documents,
         (select count(*)::int from document_permissions p join documents d on d.id = p.document_id where d.slug like 'demo-%') as permissions,
         (select count(*)::int from document_versions v join documents d on d.id = v.document_id where d.slug like 'demo-%') as versions,
@@ -212,8 +221,24 @@ databaseDescribe("Phase 2 PostgreSQL verification", () => {
       from document_versions v join documents d on d.id = v.document_id
       where d.slug like 'demo-%'
     `;
+    const phase2Users = await sqlClient<{ id: string; email: string }[]>`
+      select id, email from users where id in (
+        '00000000-0000-4000-8000-000000000001',
+        '00000000-0000-4000-8000-000000000002',
+        '00000000-0000-4000-8000-000000000003',
+        '00000000-0000-4000-8000-000000000004'
+      ) order by id
+    `;
+    expect(phase2Users.map((u) => u.email)).toEqual([
+      "employee@demo.local",
+      "manager@demo.local",
+      "admin@demo.local",
+      "credit.employee@demo.local"
+    ]);
     expect(counts).toEqual({
-      users: 4,
+      phase2Users: 4,
+      phase5Users: 8,
+      totalDemoUsers: 12,
       roles: 3,
       departments: 7,
       userRoles: 4,

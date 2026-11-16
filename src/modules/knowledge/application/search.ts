@@ -6,10 +6,11 @@ import { aiConfig } from "@/modules/ai/application/config";
 import { providers, validateVector } from "@/modules/ai/infrastructure/providers";
 import { analyzeQuery, type Source } from "@/modules/rag/application/answer";
 import { DeterministicReranker, fuse, scopedChunks } from "@/modules/rag/application/retrieval";
-import { documentAuthorizationScope } from "@/modules/rag/application/scope";
+import { candidateAuthorizationScope } from "@/modules/rag/application/scope";
 import { embeddingFingerprint } from "@/modules/rag/application/embeddings";
 import { piiRedactor } from "@/modules/security/application/pii";
 import { auditService } from "@/modules/audit/application/audit-service";
+import { authorizeCandidates } from "@/modules/authorization/application/compatibility-adapter";
 
 type SearchMode = "lexical" | "vector" | "hybrid";
 type SearchFilters = {
@@ -31,14 +32,15 @@ type Row = Source & {
 
 function historicalScope(user: AuthenticatedUser) {
   return sql`select c.id,c.document_id as "documentId",c.document_version_id as "documentVersionId",
-    d.title,v.version,c.content,d.classification,d.type as "documentType",d.status,v.status as "versionStatus",d.effective_at as "effectiveAt",
+    d.title,v.version,c.content,d.classification,d.type as "documentType",d.status,v.status as "versionStatus",
+    v.processing_status as "processingStatus",d.owner_id as "ownerId",d.effective_at as "effectiveAt",
     c.page_number as "pageNumber",c.sheet_name as "sheetName",c.section,c.heading,
     d.owner_department_id as "departmentId",dep.name as department,d.tags,
     d.external_ai_processing_allowed as "externalAllowed",c.embedding,c.embedding_status,c.embedding_model,c.embedding_provider,c.embedding_hash
     from documents d join document_versions v on v.document_id=d.id
     join document_chunks c on c.document_version_id=v.id and c.document_id=d.id
     left join departments dep on dep.id=d.owner_department_id
-    where ${documentAuthorizationScope(user)} and d.ai_processing_allowed=true
+    where ${candidateAuthorizationScope(user)} and d.ai_processing_allowed=true
       and v.status in ('SUPERSEDED','EXPIRED') and v.processing_status='INDEX_READY'`;
 }
 
@@ -118,10 +120,27 @@ export async function searchKnowledge(
       vector = [];
     }
   }
+  // Deduplicate discovered candidates across lexical and vector discovery
+  const discoveredMap = new Map<string, Row>();
+  for (const c of [...lexical, ...vector]) {
+    discoveredMap.set(c.id, c);
+  }
+  const discovered = Array.from(discoveredMap.values());
+
+  // Apply authorization gate before ranking, pagination, or exposing any excerpts
+  const isHistorical = Boolean(input.filters.historical);
+  const { authorized } = await authorizeCandidates(discovered, user, {
+    mode: isHistorical ? "HISTORICAL_REVIEW" : "RETRIEVAL"
+  });
+  const authorizedIds = new Set(authorized.map((s) => s.id));
+
+  const authorizedLexical = lexical.filter((s) => authorizedIds.has(s.id));
+  const authorizedVector = vector.filter((s) => authorizedIds.has(s.id));
+
   const ranked =
     input.mode === "hybrid"
-      ? fuse(lexical, vector)
-      : new DeterministicReranker().rank(input.mode === "lexical" ? lexical : vector);
+      ? fuse(authorizedLexical, authorizedVector)
+      : new DeterministicReranker().rank(input.mode === "lexical" ? authorizedLexical : authorizedVector);
   const start = (input.page - 1) * input.pageSize;
   const page = ranked.slice(start, start + input.pageSize) as Row[];
   await auditService.record({

@@ -3,6 +3,7 @@ import { authorizeApi } from "@/modules/auth/application/api-authorization";
 import { getCaseFile, removeCaseFile } from "@/modules/cases/application/files";
 import { objectStorage } from "@/modules/files/infrastructure/local-object-storage";
 import { auditService } from "@/modules/audit/application/audit-service";
+import { verifyRequestOrigin } from "@/modules/security/application/origin-guard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,7 +41,15 @@ export async function GET(_request: Request, context: Context) {
   }
 }
 
-export async function DELETE(_request: Request, context: Context) {
+export async function DELETE(request: Request, context: Context) {
+  const originCheck = verifyRequestOrigin(request);
+  if (!originCheck.valid) {
+    return Response.json(
+      { error: "FORBIDDEN_ORIGIN", message: "Yêu cầu bị từ chối do nguồn gốc không hợp lệ." },
+      { status: 403 }
+    );
+  }
+
   const auth = await authorizeApi("workspace:access");
   if (auth.response) return auth.response;
   const { id, fileId } = await context.params;

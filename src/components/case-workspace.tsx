@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import Link from "next/link";
 import {
   Archive,
@@ -22,6 +22,7 @@ import {
   X
 } from "lucide-react";
 import { SourceViewer, type SourceReference } from "./source-viewer";
+import { CaseAnalysisIcon } from "./icons/v-line-icons";
 import { canTransitionCase, type CaseStatus } from "@/modules/cases/domain/types";
 
 const statuses = [
@@ -127,9 +128,15 @@ function formatDate(iso: string | null) {
   }
 }
 
-export function CaseWorkspace({ departments }: { departments: { id: string; name: string }[] }) {
-  const [items, setItems] = useState<CaseListItem[]>([]);
-  const [loaded, setLoaded] = useState(false);
+export function CaseWorkspace({
+  departments,
+  initialCases
+}: {
+  departments: { id: string; name: string }[];
+  initialCases?: CaseListItem[];
+}) {
+  const [items, setItems] = useState<CaseListItem[]>(initialCases ?? []);
+  const [loaded, setLoaded] = useState(Boolean(initialCases));
   const [selected, setSelected] = useState<CaseDetail>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -148,6 +155,12 @@ export function CaseWorkspace({ departments }: { departments: { id: string; name
   const [escalation, setEscalation] = useState("");
   const [targetDepartmentId, setTargetDepartmentId] = useState("");
   const [source, setSource] = useState<SourceReference>();
+  const openerRef = useRef<HTMLElement | null>(null);
+  const detailDrawerRef = useRef<HTMLDivElement>(null);
+  const detailCloseBtnRef = useRef<HTMLButtonElement>(null);
+  const sourceOpenerRef = useRef<HTMLElement | null>(null);
+  const sourceRef = useRef<SourceReference | undefined>(undefined);
+  sourceRef.current = source;
 
   async function refresh() {
     const data = await request("/api/cases?page=1&pageSize=50");
@@ -155,7 +168,12 @@ export function CaseWorkspace({ departments }: { departments: { id: string; name
     setLoaded(true);
   }
 
-  async function open(id: string) {
+  async function open(id: string, triggerEl?: HTMLElement) {
+    if (triggerEl) {
+      openerRef.current = triggerEl;
+    } else if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {
+      openerRef.current = document.activeElement;
+    }
     setBusy(true);
     setError("");
     try {
@@ -169,7 +187,60 @@ export function CaseWorkspace({ departments }: { departments: { id: string; name
     }
   }
 
+  const closeDetail = useCallback(() => {
+    setSelected(undefined);
+    history.replaceState(null, "", "/app/cases");
+    if (openerRef.current && typeof openerRef.current.focus === "function") {
+      try {
+        openerRef.current.focus();
+      } catch {}
+    }
+  }, []);
+
   useEffect(() => {
+    if (!selected) return;
+
+    if (detailCloseBtnRef.current) {
+      detailCloseBtnRef.current.focus();
+    } else if (detailDrawerRef.current) {
+      detailDrawerRef.current.focus();
+    }
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (sourceRef.current) return;
+
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        closeDetail();
+      } else if (e.key === "Tab") {
+        if (!detailDrawerRef.current) return;
+        const focusable = detailDrawerRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey) {
+          if (document.activeElement === first || !detailDrawerRef.current.contains(document.activeElement)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (document.activeElement === last || !detailDrawerRef.current.contains(document.activeElement)) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selected, closeDetail]);
+
+  useEffect(() => {
+    if (initialCases && initialCases.length > 0) return;
     const timeout = window.setTimeout(() => {
       void refresh()
         .then(() => {
@@ -244,14 +315,24 @@ export function CaseWorkspace({ departments }: { departments: { id: string; name
   });
 
   return (
-    <div className="space-y-4">
+    <div className="chat-workspace w-full max-w-[930px] mx-auto py-1">
+      {/* Workspace Heading matching prototype */}
+      <header className="workspace-heading mb-6">
+        <h1 id="cases-title" tabIndex={-1} className="text-[25px] font-semibold tracking-[-0.03em] leading-[1.3] text-[var(--ink)]">
+          Tình huống nghiệp vụ
+        </h1>
+        <p className="text-[12px] text-[var(--muted)] mt-2">
+          Theo dõi thông tin cần bổ sung và căn cứ cho bước xử lý tiếp theo.
+        </p>
+      </header>
+
       {/* Filter and Actions Bar */}
-      <div className="rounded-xl border border-[#E6EBF2] bg-white p-3 shadow-sm">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-          <div className="relative min-w-0 flex-1">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-64 max-w-full">
             <Search
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]"
-              size={17}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]"
+              size={16}
             />
             <input
               type="text"
@@ -261,56 +342,54 @@ export function CaseWorkspace({ departments }: { departments: { id: string; name
               placeholder="Tìm case theo mã, tiêu đề…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="form-input min-h-10 !pl-9 pr-3 text-xs placeholder:text-[#94A3B8]"
+              className="w-full rounded-lg border border-[var(--input-line)] bg-[var(--surface)] py-1.5 pl-9 pr-3 text-xs text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--blue)] focus:outline-none"
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="form-input min-h-10 !w-32 shrink-0 text-xs"
-              aria-label="Lọc trạng thái"
-            >
-              <option value="ALL">Mọi trạng thái</option>
-              <option value="OPEN">Mới mở</option>
-              <option value="INVESTIGATING">Đang xử lý</option>
-              <option value="WAITING_FOR_INFORMATION">Chờ thông tin</option>
-              <option value="ESCALATED">Đã chuyển cấp</option>
-              <option value="RESOLVED">Đã giải quyết</option>
-            </select>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-lg border border-[var(--input-line)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--ink)] focus:border-[var(--blue)] focus:outline-none"
+            aria-label="Lọc trạng thái"
+          >
+            <option value="ALL">Mọi trạng thái</option>
+            <option value="OPEN">Mới mở</option>
+            <option value="INVESTIGATING">Đang xử lý</option>
+            <option value="WAITING_FOR_INFORMATION">Chờ thông tin</option>
+            <option value="ESCALATED">Đã chuyển cấp</option>
+            <option value="RESOLVED">Đã giải quyết</option>
+          </select>
 
-            <select
-              value={departmentFilter}
-              onChange={(e) => setDepartmentFilter(e.target.value)}
-              className="form-input min-h-10 !w-32 shrink-0 text-xs"
-              aria-label="Lọc phòng ban"
-            >
-              <option value="ALL">Mọi phòng ban</option>
-              {departments.map((d) => (
-                <option key={d.id} value={d.name}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
-
-            <button
-              type="button"
-              onClick={() => setCreateOpen(true)}
-              aria-label="Tạo case"
-              className="btn-primary min-h-10 text-xs shrink-0 px-4"
-            >
-              <Plus size={14} />
-              <span>Tạo tình huống</span>
-            </button>
-          </div>
+          <select
+            value={departmentFilter}
+            onChange={(e) => setDepartmentFilter(e.target.value)}
+            className="rounded-lg border border-[var(--input-line)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--ink)] focus:border-[var(--blue)] focus:outline-none"
+            aria-label="Lọc phòng ban"
+          >
+            <option value="ALL">Mọi phòng ban</option>
+            {departments.map((d) => (
+              <option key={d.id} value={d.name}>
+                {d.name}
+              </option>
+            ))}
+          </select>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setCreateOpen(true)}
+          aria-label="Tạo case"
+          className="btn-primary text-xs h-8 px-3.5 inline-flex items-center gap-1.5"
+        >
+          <Plus size={14} />
+          <span>Tạo tình huống</span>
+        </button>
       </div>
 
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-[#EC2938]"
+          className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-[var(--brand-red,#ec2027)] mb-4"
         >
           <strong>Lỗi:</strong> {error}
         </div>
@@ -320,7 +399,7 @@ export function CaseWorkspace({ departments }: { departments: { id: string; name
         <div
           role="status"
           aria-live="polite"
-          className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 mb-4"
         >
           {notice}
         </div>
@@ -332,114 +411,109 @@ export function CaseWorkspace({ departments }: { departments: { id: string; name
         </p>
       )}
 
-      {/* Main Layout: Split list & detail */}
-      <div className="grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
-        {/* Case List Sidebar (Masked in Playwright test) */}
-        <aside
-          className={`rounded-xl border border-[#E6EBF2] bg-white p-3 shadow-sm h-fit lg:block ${
-            selected ? "hidden lg:block" : "block"
-          }`}
-          aria-label="Danh sách tình huống"
-        >
-          <div className="mb-2 flex items-center justify-between text-xs text-[#667085] px-1 pb-2 border-b border-[#E6EBF2]">
-            <span className="font-semibold text-[#102D5C]">Danh sách ({filteredItems.length})</span>
-          </div>
+      {/* Case Grid: 2-column card grid matching prototype */}
+      <div className="case-grid grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        {!loaded && (
+          <>
+            <div className="skeleton h-44 w-full rounded-xl" />
+            <div className="skeleton h-44 w-full rounded-xl" />
+          </>
+        )}
 
-          <div className="max-h-[68vh] space-y-1.5 overflow-y-auto">
-            {!loaded && (
-              <div className="space-y-2 p-1">
-                <div className="skeleton h-20 w-full" />
-                <div className="skeleton h-20 w-full" />
-                <div className="skeleton h-20 w-full" />
-              </div>
-            )}
-
-            {filteredItems.map((item) => (
-              <button
-                key={item.id}
-                onClick={() => void open(item.id)}
-                className={`w-full rounded-lg border p-3 text-left transition ${
-                  selected?.id === item.id
-                    ? "border-[#1756A9] bg-[#EBF3FC] shadow-xs"
-                    : "border-[#E6EBF2] hover:border-[#CFE0F2] hover:bg-[#F8FAFC]"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-xs font-bold text-[#1756A9]">{item.reference}</span>
-                  <span className="text-[11px] text-[#667085]">{formatDate(item.updatedAt)}</span>
-                </div>
-                <p className="mt-1 line-clamp-1 text-xs font-semibold text-[#102D5C]">
-                  {item.title}
-                </p>
-                <div className="mt-2.5 flex items-center justify-between gap-2">
-                  <Status value={item.status} />
-                  <span className="text-[10px] text-[#667085]">{item.department ?? "Nội bộ"}</span>
-                </div>
-              </button>
-            ))}
-
-            {loaded && !filteredItems.length && (
-              <div className="py-8 text-center text-xs text-[#667085]">
-                Không tìm thấy tình huống phù hợp.
-              </div>
-            )}
-          </div>
-        </aside>
-
-        {/* Case Detail Main Panel */}
-        <main className="min-w-0">
-          {!selected && (
-            <div className="rounded-xl border border-[#E6EBF2] bg-white p-12 text-center shadow-sm">
-              <div className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-[#EBF3FC] text-[#1756A9]">
-                <BriefcaseBusiness size={22} />
-              </div>
-              <h2 className="mt-3 text-sm font-semibold text-[#102D5C]">
-                Chọn hoặc tạo một tình huống
+        {filteredItems.map((item) => (
+          <article
+            key={item.id}
+            className="case-card border border-[var(--line)] rounded-xl p-5 bg-[var(--surface)] shadow-sm hover:border-[var(--blue)] transition-colors flex flex-col justify-between"
+          >
+            <div>
+              <CaseAnalysisIcon size={32} className="text-[var(--blue)] mb-4" />
+              <h2 className="text-[15px] font-semibold leading-[1.4] text-[var(--ink)]">
+                {item.title}
               </h2>
-              <p className="mt-1 text-xs text-[#667085]">
-                Chi tiết tình huống, tài liệu bằng chứng và nhật ký sự kiện sẽ hiển thị tại đây.
+              <p className="text-[12px] text-[var(--muted)] mt-2">
+                {item.department ?? "Tình huống mẫu · Bộ phận vận hành"} · {item.reference}
               </p>
+              <span className="case-status inline-block text-[10px] text-[var(--blue)] bg-[var(--art-fill)] rounded px-2 py-1 mt-3 font-medium">
+                {{
+                  OPEN: "Mới mở",
+                  INVESTIGATING: "Đang xử lý",
+                  WAITING_FOR_INFORMATION: "Cần bổ sung thông tin",
+                  ESCALATED: "Đã chuyển cấp",
+                  RESOLVED: "Đã giải quyết",
+                  ARCHIVED: "Đã lưu trữ"
+                }[item.status] ?? item.status}
+              </span>
             </div>
-          )}
-
-          {selected && (
-            <div className="space-y-4">
-              {/* Back button on mobile */}
+            <div className="mt-5 pt-3 border-t border-[var(--line)]/50">
               <button
                 type="button"
-                className="btn-secondary text-xs lg:hidden"
-                onClick={() => {
-                  setSelected(undefined);
-                  history.replaceState(null, "", "/app/cases");
+                onClick={(e) => {
+                  openerRef.current = e.currentTarget;
+                  void open(item.id, e.currentTarget);
                 }}
+                className="source-chip text-xs font-medium text-[var(--blue)] hover:underline inline-flex items-center gap-1 cursor-pointer"
               >
-                <ArrowLeft size={14} />
-                <span>Quay lại danh sách</span>
+                Xem căn cứ liên quan ↗
               </button>
+            </div>
+          </article>
+        ))}
 
-              {/* Case Overview Card */}
-              <div className="rounded-xl border border-[#E6EBF2] bg-white p-5 shadow-sm">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <span className="text-xs font-bold text-[#1756A9]">{selected.reference}</span>
-                    <h2 className="mt-1 text-lg font-bold text-[#102D5C]">{selected.title}</h2>
-                    <div className="mt-2 flex flex-wrap gap-2 text-xs text-[#667085]">
-                      <span className="inline-flex items-center gap-1 rounded bg-[#F0F4FA] px-2 py-0.5 font-medium">
-                        <UserRound size={11} /> {selected.owner ?? "Chưa phân công"}
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded bg-[#F0F4FA] px-2 py-0.5 font-medium">
-                        <Building2 size={11} /> {selected.department ?? "Nội bộ"}
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded bg-[#F0F4FA] px-2 py-0.5 font-medium">
-                        <ShieldCheck size={11} />{" "}
-                        {priorityLabels[selected.priority] ?? selected.priority}
-                      </span>
-                    </div>
-                  </div>
-                  <Status value={selected.status} testId="case-current-status" />
+        {loaded && !filteredItems.length && (
+          <div className="col-span-full py-12 text-center text-xs text-[var(--muted)] border border-[var(--line)] rounded-xl bg-[var(--surface)]">
+            Không tìm thấy tình huống phù hợp.
+          </div>
+        )}
+      </div>
+
+      {/* Detail Slide-over Drawer when selected is set */}
+      {selected && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Chi tiết tình huống: ${selected.title}`}
+          className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs"
+          onClick={closeDetail}
+        >
+          <div
+            ref={detailDrawerRef}
+            tabIndex={-1}
+            className="w-full max-w-2xl h-full bg-[var(--surface)] border-l border-[var(--line)] overflow-y-auto p-6 text-[var(--ink)] shadow-2xl space-y-4 outline-none"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header with Close */}
+            <div className="flex items-start justify-between gap-4 pb-3 border-b border-[var(--line)]">
+              <div>
+                <span className="text-xs font-bold text-[var(--blue)]">{selected.reference}</span>
+                <h2 className="text-lg font-bold text-[var(--ink)] mt-1">{selected.title}</h2>
+                <div className="mt-2 flex flex-wrap gap-2 text-xs text-[var(--muted)]">
+                  <span className="inline-flex items-center gap-1 rounded bg-[var(--surface-soft)] px-2 py-0.5 font-medium">
+                    <UserRound size={11} /> {selected.owner ?? "Chưa phân công"}
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded bg-[var(--surface-soft)] px-2 py-0.5 font-medium">
+                    <Building2 size={11} /> {selected.department ?? "Nội bộ"}
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded bg-[var(--surface-soft)] px-2 py-0.5 font-medium">
+                    <ShieldCheck size={11} />{" "}
+                    {priorityLabels[selected.priority] ?? selected.priority}
+                  </span>
                 </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Status value={selected.status} testId="case-current-status" />
+                <button
+                  ref={detailCloseBtnRef}
+                  type="button"
+                  className="rounded-lg p-1.5 text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink)]"
+                  onClick={closeDetail}
+                  aria-label="Đóng chi tiết tình huống"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+            </div>
 
-                <p className="mt-4 whitespace-pre-wrap text-xs leading-relaxed text-[#14213D] border-t border-[#E6EBF2] pt-3">
+            <p className="mt-4 whitespace-pre-wrap text-xs leading-relaxed text-[#14213D] border-t border-[#E6EBF2] pt-3">
                   {selected.description || "Chưa có mô tả chi tiết."}
                 </p>
 
@@ -527,7 +601,6 @@ export function CaseWorkspace({ departments }: { departments: { id: string; name
                     </Link>
                   </div>
                 )}
-              </div>
 
               {/* Linked Content: Messages, Citations, Files */}
               <div className="grid gap-4 md:grid-cols-2">
@@ -563,7 +636,10 @@ export function CaseWorkspace({ departments }: { departments: { id: string; name
                       <button
                         key={c.id}
                         type="button"
-                        onClick={() => setSource({ kind: "citation", id: c.id })}
+                        onClick={(e) => {
+                          sourceOpenerRef.current = e.currentTarget;
+                          setSource({ kind: "citation", id: c.id });
+                        }}
                         className="inline-flex items-center gap-1 rounded-lg border border-[#E6EBF2] bg-[#F8FAFC] px-2.5 py-1 text-xs font-medium text-[#102D5C] hover:border-[#2588E8]"
                       >
                         <BookOpenCheck size={12} className="text-[#1756A9]" />
@@ -716,9 +792,8 @@ export function CaseWorkspace({ departments }: { departments: { id: string; name
                 </div>
               </div>
             </div>
-          )}
-        </main>
-      </div>
+          </div>
+        )}
 
       {/* Create Case Modal Dialog */}
       {createOpen && (
@@ -851,7 +926,11 @@ export function CaseWorkspace({ departments }: { departments: { id: string; name
       )}
 
       {/* Source Viewer Drawer */}
-      <SourceViewer source={source} onClose={() => setSource(undefined)} />
+      <SourceViewer
+        source={source}
+        triggerRef={sourceOpenerRef}
+        onClose={() => setSource(undefined)}
+      />
     </div>
   );
 }

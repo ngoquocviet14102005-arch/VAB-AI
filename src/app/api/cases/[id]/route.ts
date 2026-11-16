@@ -2,6 +2,7 @@ import { z } from "zod";
 import { authorizeApi } from "@/modules/auth/application/api-authorization";
 import { getCaseDetail, updateCase, CaseError } from "@/modules/cases/application/service";
 import { CASE_STATUSES } from "@/modules/cases/domain/types";
+import { verifyRequestOrigin } from "@/modules/security/application/origin-guard";
 
 type Context = { params: Promise<{ id: string }> };
 export async function GET(_request: Request, context: Context) {
@@ -20,6 +21,14 @@ export async function GET(_request: Request, context: Context) {
 }
 
 export async function PATCH(request: Request, context: Context) {
+  const originCheck = verifyRequestOrigin(request);
+  if (!originCheck.valid) {
+    return Response.json(
+      { error: "FORBIDDEN_ORIGIN", message: "Yêu cầu bị từ chối do nguồn gốc không hợp lệ." },
+      { status: 403 }
+    );
+  }
+
   const auth = await authorizeApi("workspace:access");
   if (auth.response) return auth.response;
   const { id } = await context.params;

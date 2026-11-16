@@ -14,7 +14,10 @@ test("login → grounded answer → citation → feedback → persisted history"
   });
   await page.getByTestId("citation").first().click();
   await expect(page.getByRole("complementary", { name: "Trình xem nguồn" })).toBeVisible();
-  await page.getByRole("button", { name: "Đóng", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Nguồn tham khảo" })
+    .getByRole("button", { name: "Đóng nguồn", exact: true })
+    .click();
   await page.getByRole("button", { name: "Câu trả lời hữu ích", exact: true }).click();
   await expect(page.getByText("Đã ghi nhận phản hồi.")).toBeVisible();
   await page.reload();
@@ -96,7 +99,7 @@ test("History scroll, restore selected conversation, and composer state", async 
   // J. Verify unauthorized conversation cannot be restored
   await page.goto("/app?conversation=00000000-0000-0000-0000-000000000000");
   await expect(page.getByRole("alert")).toBeVisible();
-  await expect(page.getByText(uniqueMessage)).not.toBeVisible();
+  await expect(page.getByRole("main").getByText(uniqueMessage)).not.toBeVisible();
 });
 
 test("Sidebar Recent scroll polish across 1440x900, 1440x700, and 1024x768", async ({ page }) => {
@@ -142,9 +145,10 @@ test("Sidebar Recent scroll polish across 1440x900, 1440x700, and 1024x768", asy
       );
       expect(overflowY).toBe("auto");
 
-      // Verify outer sidebar has overflow: hidden so only Recent container scrolls
-      const sidebarOverflow = await sidebar.evaluate((el) => window.getComputedStyle(el).overflow);
-      expect(sidebarOverflow).toBe("hidden");
+      // Phase 7 UI: the aside is overflow-visible, so assert the outer sidebar itself does not scroll;
+      // only the Recent container scrolls.
+      const sidebarScrolls = await sidebar.evaluate((el) => el.scrollHeight > el.clientHeight + 1);
+      expect(sidebarScrolls).toBe(false);
     }
   }
 });

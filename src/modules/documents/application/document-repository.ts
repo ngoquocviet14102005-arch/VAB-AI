@@ -13,6 +13,18 @@ import {
   users
 } from "@/modules/database/schema";
 import { canUserViewDocument, type DocumentAcl } from "../domain/access-policy";
+import type { SecurityClassification } from "../domain/governance";
+import {
+  loadDocumentAccessPolicies,
+  loadUserAccessPrincipalV2,
+  loadAuthorizationContext
+} from "@/modules/authorization/application/policy-loader";
+import { evaluateAuthorizationV2, type AuthorizationContext } from "@/modules/authorization/domain/engine-v2";
+import type {
+  DocumentAccessPolicyV2,
+  DocumentLifecycleSnapshot,
+  UserAccessPrincipalV2
+} from "@/modules/authorization/domain/types";
 
 export type DocumentListItem = {
   id: string;
@@ -58,6 +70,103 @@ async function permissionsFor(documentIds: string[]): Promise<Map<string, Docume
     result.set(row.documentId, list);
   }
   return result;
+}
+
+export type V2AuthorizationCache = {
+  policyMap?: Map<string, DocumentAccessPolicyV2 | "INVALID">;
+  policyLoadError?: boolean;
+  principal?: UserAccessPrincipalV2 | null;
+  principalLoadError?: boolean;
+  context?: AuthorizationContext;
+  contextLoadError?: boolean;
+  aclLoadError?: boolean;
+};
+
+export async function isDocumentAuthorized(
+  user: AuthenticatedUser,
+  doc: {
+    id: string;
+    classification: string;
+    ownerId?: string | null;
+    ownerDepartmentId?: string | null;
+    status?: string | null;
+    effectiveAt?: Date | null;
+    expiresAt?: Date | null;
+    aiProcessingAllowed?: boolean | null;
+  },
+  permissions: DocumentAcl[],
+  v2Cache?: V2AuthorizationCache
+): Promise<boolean> {
+  if (v2Cache?.policyLoadError) {
+    // Policy load failed -> fail closed, NEVER fallback to V1!
+    return false;
+  }
+  if (v2Cache?.principalLoadError || v2Cache?.contextLoadError) {
+    return false;
+  }
+
+  let policyMap = v2Cache?.policyMap;
+  if (!policyMap) {
+    try {
+      policyMap = await loadDocumentAccessPolicies([doc.id]);
+    } catch {
+      // System error loading policy -> fail-closed (DENY), NEVER fallback to V1!
+      return false;
+    }
+  }
+
+  // If document has a V2 policy: evaluate with AuthorizationEngineV2 in RESOURCE_ACCESS mode
+  if (policyMap.has(doc.id)) {
+    const policy = policyMap.get(doc.id);
+    if (!policy || policy === "INVALID") return false; // Corrupt policy -> fail-closed
+
+    let principal: UserAccessPrincipalV2 | null = v2Cache?.principal ?? null;
+    if (principal === null) {
+      try {
+        principal = await loadUserAccessPrincipalV2(user.id);
+      } catch {
+        return false;
+      }
+    }
+    if (!principal) return false;
+
+    let context: AuthorizationContext | undefined = v2Cache?.context;
+    if (!context) {
+      try {
+        context = await loadAuthorizationContext();
+      } catch {
+        return false;
+      }
+    }
+
+    const lifecycle: DocumentLifecycleSnapshot = {
+      status: (doc.status as DocumentLifecycleSnapshot["status"]) ?? "ACTIVE",
+      processingStatus: "INDEX_READY",
+      aiProcessingAllowed: doc.aiProcessingAllowed ?? true,
+      effectiveAt: doc.effectiveAt ? new Date(doc.effectiveAt) : null,
+      expiresAt: doc.expiresAt ? new Date(doc.expiresAt) : null
+    };
+
+    // Use RESOURCE_ACCESS mode: enforces clearance, restricted groups, explicit denies,
+    // and org scope, while permitting authorized admins/managers to manage DRAFT and EXPIRED documents.
+    const v2Result = evaluateAuthorizationV2(principal, lifecycle, policy, context, {
+      mode: "RESOURCE_ACCESS"
+    });
+    return v2Result.decision === "ALLOW";
+  }
+
+  // Only if confirmed that no V2 policy exists in DB: evaluate with V1
+  // If ACL loading encountered a system error, fail closed! Never fallback to owner/department.
+  if (v2Cache?.aclLoadError) {
+    return false;
+  }
+
+  return canUserViewDocument(user, {
+    classification: doc.classification as SecurityClassification,
+    ownerId: doc.ownerId,
+    ownerDepartmentId: doc.ownerDepartmentId,
+    permissions
+  });
 }
 
 export async function listAuthorizedDocuments(
@@ -111,15 +220,54 @@ export async function listAuthorizedDocuments(
     .where(conditions.length ? and(...conditions) : undefined)
     .orderBy(desc(documents.updatedAt));
 
-  const aclMap = await permissionsFor(documentRows.map((row) => row.id));
-  const allowed = documentRows.filter((row) =>
-    canUserViewDocument(user, {
-      classification: row.classification,
-      ownerId: row.ownerId,
-      ownerDepartmentId: row.ownerDepartmentId,
-      permissions: aclMap.get(row.id) ?? []
-    })
-  );
+  let aclMap = new Map<string, DocumentAcl[]>();
+  let aclLoadError = false;
+  try {
+    aclMap = await permissionsFor(documentRows.map((row) => row.id));
+  } catch (err) {
+    console.error("[DocumentRepository] Failed to load permissions in listAuthorizedDocuments:", err);
+    aclLoadError = true;
+  }
+
+  let policyMap: Map<string, DocumentAccessPolicyV2 | "INVALID"> = new Map();
+  let policyLoadError = false;
+  try {
+    policyMap = await loadDocumentAccessPolicies(documentRows.map((row) => row.id));
+  } catch {
+    policyLoadError = true;
+  }
+
+  let principal: UserAccessPrincipalV2 | null = null;
+  let principalLoadError = false;
+  try {
+    principal = await loadUserAccessPrincipalV2(user.id);
+  } catch {
+    principalLoadError = true;
+  }
+
+  let orgContext: AuthorizationContext = { allOrgUnits: [] };
+  let contextLoadError = false;
+  try {
+    orgContext = await loadAuthorizationContext();
+  } catch {
+    contextLoadError = true;
+  }
+
+  const v2Cache: V2AuthorizationCache = {
+    policyMap,
+    policyLoadError,
+    principal,
+    principalLoadError,
+    context: orgContext,
+    contextLoadError,
+    aclLoadError
+  };
+  const allowed: typeof documentRows = [];
+  for (const row of documentRows) {
+    if (await isDocumentAuthorized(user, row, aclMap.get(row.id) ?? [], v2Cache)) {
+      allowed.push(row);
+    }
+  }
   const versions = allowed.length
     ? await getDb()
         .select()
@@ -181,15 +329,8 @@ export async function getAuthorizedDocument(user: AuthenticatedUser, documentId:
     .limit(1);
   if (!document) return null;
   const aclMap = await permissionsFor([documentId]);
-  if (
-    !canUserViewDocument(user, {
-      classification: document.classification,
-      ownerId: document.ownerId,
-      ownerDepartmentId: document.ownerDepartmentId,
-      permissions: aclMap.get(documentId) ?? []
-    })
-  )
-    return null;
+  const authorized = await isDocumentAuthorized(user, document, aclMap.get(documentId) ?? []);
+  if (!authorized) return null;
   const versions = await getDb()
     .select()
     .from(documentVersions)

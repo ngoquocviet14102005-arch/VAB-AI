@@ -23,13 +23,14 @@ const adminTabs = [
   { label: "Mô phỏng truy cập", href: "/app/admin/simulator", icon: Compass }
 ];
 
-export function AdminNavTabs() {
-  const pathname = usePathname();
+export function AdminNavTabs({ currentPath }: { currentPath?: string } = {}) {
+  const routerPathname = usePathname();
+  const pathname = currentPath ?? routerPathname ?? "";
 
   return (
     <nav
       aria-label="Admin Navigation"
-      className="mb-6 flex flex-wrap items-center gap-1.5 border-b border-[#E6EBF2] pb-3"
+      className="admin-tabs mb-6 flex items-center gap-1 overflow-x-auto border-b border-[var(--line)] pb-2.5 scrollbar-thin"
     >
       {adminTabs.map((tab) => {
         const Icon = tab.icon;
@@ -41,14 +42,15 @@ export function AdminNavTabs() {
           <Link
             key={tab.href}
             href={tab.href}
+            aria-selected={isActive}
             className={cn(
-              "inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all sm:text-sm",
+              "inline-flex min-h-[38px] items-center gap-2 rounded-[7px] px-3.5 py-2 text-[13px] font-medium whitespace-nowrap transition-colors",
               isActive
-                ? "bg-[#1756A9] text-white shadow-xs"
-                : "text-[#475467] hover:bg-[#F2F6FB] hover:text-[#102D5C]"
+                ? "bg-[var(--art-fill,#e2ecf9)] text-[var(--blue,#1756a9)] font-semibold"
+                : "text-[var(--muted,#61718a)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink)]"
             )}
           >
-            <Icon size={16} className={isActive ? "text-white" : "text-[#667085]"} />
+            <Icon size={16} className={isActive ? "text-[var(--blue,#1756a9)]" : "text-[var(--muted,#61718a)]"} />
             <span>{tab.label}</span>
           </Link>
         );

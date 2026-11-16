@@ -6,6 +6,13 @@ const port = Number(process.env.PORT ?? 3000);
 const app = next({ dev: true, hostname, port });
 const handle = app.getRequestHandler();
 
+process.on("uncaughtException", (err) => {
+  console.error("[SERVER FATAL] uncaughtException:", err);
+});
+process.on("unhandledRejection", (reason) => {
+  console.error("[SERVER FATAL] unhandledRejection:", reason);
+});
+
 await app.prepare();
 const server = createServer((request, response) => handle(request, response));
 await new Promise((resolve, reject) => {

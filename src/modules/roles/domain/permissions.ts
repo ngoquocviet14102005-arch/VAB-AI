@@ -1,4 +1,4 @@
-export const ROLE_CODES = ["EMPLOYEE", "MANAGER", "ADMIN"] as const;
+export const ROLE_CODES = ["EMPLOYEE", "MANAGER", "ADMIN", "SYSTEM_ADMIN"] as const;
 export type RoleCode = (typeof ROLE_CODES)[number];
 
 export const PERMISSIONS = [
@@ -14,7 +14,8 @@ export type Permission = (typeof PERMISSIONS)[number];
 const rolePermissions: Record<RoleCode, ReadonlySet<Permission>> = {
   EMPLOYEE: new Set(["workspace:access", "documents:read"]),
   MANAGER: new Set(["workspace:access", "documents:read", "cases:manage", "documents:manage"]),
-  ADMIN: new Set(PERMISSIONS)
+  ADMIN: new Set(PERMISSIONS),
+  SYSTEM_ADMIN: new Set(["workspace:access", "admin:access", "audit:read"])
 };
 
 export function hasRole(roles: readonly RoleCode[], role: RoleCode): boolean {
@@ -22,5 +23,5 @@ export function hasRole(roles: readonly RoleCode[], role: RoleCode): boolean {
 }
 
 export function hasPermission(roles: readonly RoleCode[], permission: Permission): boolean {
-  return roles.some((role) => rolePermissions[role].has(permission));
+  return roles.some((role) => rolePermissions[role]?.has(permission) ?? false);
 }

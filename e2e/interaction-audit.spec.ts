@@ -35,13 +35,17 @@ test("login, shell navigation, disabled-feature cleanup and logout", async ({ pa
   await page.getByRole("button", { name: "Hiện mật khẩu" }).focus();
   await page.keyboard.press("Enter");
   await expect(passwordInput).toHaveAttribute("type", "text");
-  await expect(page.getByText("Cần cấp lại mật khẩu? Liên hệ quản trị viên IT.")).toBeVisible();
+  await page.getByRole("button", { name: "Cần hỗ trợ?" }).click();
+  const helpDialog = page.getByRole("dialog", { name: "Hỗ trợ đăng nhập" });
+  await expect(helpDialog).toContainText("Liên hệ quản trị viên IT");
+  await helpDialog.getByRole("button", { name: "Đã hiểu" }).click();
+  await expect(helpDialog).toBeHidden();
   await expect(page.getByText("Ghi nhớ đăng nhập")).toHaveCount(0);
 
   await page.getByLabel("Email nội bộ").fill("employee@demo.local");
   await passwordInput.fill("Incorrect!2026");
   await page.getByRole("button", { name: "Đăng nhập an toàn" }).click();
-  await expect(page.getByText("Email or password is incorrect.")).toBeVisible();
+  await expect(page.getByText("Email hoặc mật khẩu không chính xác.")).toBeVisible();
   runtimeErrors.length = 0; // The expected 401 is intentionally exercised above.
   await passwordInput.fill(password);
   await page.getByRole("button", { name: "Đăng nhập an toàn" }).click();
@@ -51,9 +55,9 @@ test("login, shell navigation, disabled-feature cleanup and logout", async ({ pa
   await expect(page.getByRole("link", { name: "Kiểm toán" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Thông báo" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Thu gọn sidebar" }).click();
-  await expect(page.getByRole("button", { name: "Mở rộng sidebar" })).toBeVisible();
-  await page.getByRole("button", { name: "Mở rộng sidebar" }).click();
+  await page.getByRole("button", { name: "Thu gọn thanh điều hướng" }).click();
+  await expect(page.getByRole("button", { name: "Mở rộng thanh điều hướng" })).toBeVisible();
+  await page.getByRole("button", { name: "Mở rộng thanh điều hướng" }).click();
 
   await page.getByRole("link", { name: "Tình huống" }).click();
   await expect(page).toHaveURL(/\/app\/cases/);
@@ -62,11 +66,17 @@ test("login, shell navigation, disabled-feature cleanup and logout", async ({ pa
   await expect(page.getByRole("button", { name: "Tải tài liệu lên" })).toHaveCount(0);
   await page.getByRole("link", { name: "Lịch sử" }).click();
   await expect(page).toHaveURL(/\/app\/history/);
-  await page.getByRole("link", { name: "Mở tìm kiếm tri thức" }).click();
+  await page.getByRole("link", { name: "Kho tri thức" }).click();
   await expect(page).toHaveURL(/\/app\/knowledge/);
-  await page.getByRole("link", { name: "Cài đặt" }).click();
-  await expect(page).toHaveURL(/\/app\/settings/);
-  await page.getByRole("button", { name: "Đăng xuất" }).click();
+  await page.getByRole("button", { name: "Mở menu tài khoản" }).first().click();
+  await page.getByRole("menuitem", { name: "Cài đặt" }).click();
+  // Phase 7 UI: Settings is a drawer dialog, not a /app/settings route.
+  const settingsDrawer = page.getByRole("dialog", { name: /Cài đặt/ });
+  await expect(settingsDrawer).toBeVisible();
+  await settingsDrawer.getByRole("button", { name: "Đóng cài đặt" }).click();
+  await expect(settingsDrawer).toBeHidden();
+  await page.getByRole("button", { name: "Mở menu tài khoản" }).first().click();
+  await page.getByRole("menuitem", { name: "Đăng xuất" }).click();
   await expect(page).toHaveURL(/\/login/);
   await page.goto("/app");
   await expect(page).toHaveURL(/\/login\?from=/);
@@ -77,9 +87,13 @@ test("login, shell navigation, disabled-feature cleanup and logout", async ({ pa
 test("chat controls work end-to-end with disabled research control", async ({ page, context }) => {
   test.setTimeout(120_000);
   const runtimeErrors = watchRuntimeErrors(page);
-  await context.grantPermissions(["clipboard-read", "clipboard-write"], {
-    origin: "http://127.0.0.1:3000"
-  });
+  const origins = ["http://127.0.0.1:3000"];
+  if (process.env.APP_URL && !origins.includes(process.env.APP_URL)) {
+    origins.push(process.env.APP_URL);
+  }
+  for (const origin of origins) {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin });
+  }
   await login(page);
 
   const deepResearch = page.getByRole("button", { name: /Nghiên cứu sâu/ });
@@ -133,10 +147,30 @@ test("chat controls work end-to-end with disabled research control", async ({ pa
   });
   await expect(page.getByText("interaction-audit.txt")).toBeVisible({ timeout: 30_000 });
 
+  let releaseAbortStream: (() => void) | null = null;
+  const abortBarrier = new Promise<void>((resolve) => {
+    releaseAbortStream = resolve;
+  });
+  let holdNextChat = true;
+
+  await page.route("**/api/chat", async (route) => {
+    if (holdNextChat) {
+      holdNextChat = false;
+      await abortBarrier;
+      await route.continue().catch(() => {});
+    } else {
+      await route.continue();
+    }
+  });
+
   await page.getByLabel("Câu hỏi", { exact: true }).fill("Hãy hủy yêu cầu thử nghiệm này");
   await page.getByRole("button", { name: "Gửi câu hỏi" }).click();
-  await page.getByRole("button", { name: "Dừng câu trả lời" }).click();
+  const stopButton = page.getByRole("button", { name: "Dừng câu trả lời" });
+  await expect(stopButton).toBeVisible({ timeout: 15_000 });
+  await stopButton.click();
+  releaseAbortStream?.();
   await expect(page.getByText("Đã hủy yêu cầu.")).toBeVisible({ timeout: 30_000 });
+  await page.unroute("**/api/chat");
 
   await page.getByRole("button", { name: "Cuộc hội thoại mới" }).click();
   await page.getByLabel("Câu hỏi", { exact: true }).fill("How do I verify identity evidence?");
@@ -146,8 +180,8 @@ test("chat controls work end-to-end with disabled research control", async ({ pa
   const sourceViewer = page.getByRole("complementary", { name: "Trình xem nguồn" });
   await expect(sourceViewer).toBeVisible();
   await expect(sourceViewer.getByRole("button", { name: "Tùy chọn tài liệu" })).toHaveCount(0);
-  await sourceViewer.getByRole("button", { name: "Trích đoạn khác" }).click();
-  await sourceViewer.getByRole("button", { name: "Thông tin tài liệu" }).click();
+  await sourceViewer.getByRole("tab", { name: "Trích đoạn", exact: true }).click();
+  await sourceViewer.getByRole("tab", { name: "Thông tin tài liệu", exact: true }).click();
   const downloadUrl = await sourceViewer
     .getByRole("link", { name: "Tải đúng phiên bản nguồn" })
     .getAttribute("href");
@@ -177,14 +211,17 @@ test("knowledge filters, reset and authorized source opening work", async ({ pag
 
   await page.getByLabel("Từ khóa tìm kiếm").fill("identity evidence");
   await page.getByRole("button", { name: "Tìm kiếm" }).click();
-  await expect(page.getByText(/Tìm thấy \d+ tài liệu phù hợp/)).toBeVisible({ timeout: 30_000 });
   const result = page.locator('button[aria-label="Customer identity verification SOP"]').first();
+  await expect(result).toBeVisible({ timeout: 30_000 });
   await result.click();
   const sourceViewer = page.getByRole("complementary", { name: "Trình xem nguồn" });
   await expect(sourceViewer).toBeVisible();
-  await sourceViewer.getByRole("button", { name: "Trích đoạn khác" }).click();
+  await sourceViewer.getByRole("tab", { name: "Trích đoạn", exact: true }).click();
   await expect(sourceViewer.getByText("Nguồn tham khảo")).toBeVisible();
-  await sourceViewer.getByRole("button", { name: "Đóng", exact: true }).click();
+  await sourceViewer
+    .getByRole("dialog", { name: "Nguồn tham khảo" })
+    .getByRole("button", { name: "Đóng nguồn", exact: true })
+    .click();
 
   expect(runtimeErrors).toEqual([]);
 });
@@ -202,7 +239,7 @@ test("admin, audit, document refresh and settings controls are functional", asyn
   await page.getByRole("button", { name: "Xử lý tối đa 50 đoạn đủ điều kiện" }).click();
   await expect(page.getByRole("status")).toContainText("Ready:", { timeout: 60_000 });
 
-  await page.getByRole("link", { name: "Kiểm toán" }).click();
+  await page.getByRole("link", { name: "Kiểm toán", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Nhật ký kiểm toán" })).toBeVisible();
   await page.getByRole("link", { name: "Tài liệu" }).click();
   await expect(page.getByRole("button", { name: "Tải tài liệu lên" })).toBeVisible();
@@ -227,19 +264,18 @@ test("mobile navigation, chat history and case detail drawers support touch and 
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page);
 
-  await page.getByRole("button", { name: "Mở menu" }).click();
+  await page.getByRole("button", { name: "Mở menu điều hướng" }).click();
   const appSidebar = page.getByRole("complementary", { name: "Thanh điều hướng bên" });
   await expect(appSidebar).toBeInViewport();
   await page.keyboard.press("Escape");
   await expect(appSidebar).not.toBeInViewport();
 
-  await page.getByRole("button", { name: "Lịch sử hội thoại" }).click();
-  const historyDrawer = page.getByRole("complementary", { name: "Lịch sử hội thoại" });
-  await expect(historyDrawer).toBeInViewport();
-  await page.keyboard.press("Escape");
-  await expect(historyDrawer).not.toBeInViewport();
+  // Phase 7 UI: the chat history drawer has no opener on mobile; history is reached via the nav link.
+  await page.getByRole("button", { name: "Mở menu điều hướng" }).click();
+  await appSidebar.getByRole("link", { name: "Lịch sử", exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/history/);
 
-  await page.getByRole("button", { name: "Mở menu" }).click();
+  await page.getByRole("button", { name: "Mở menu điều hướng" }).click();
   await appSidebar.getByRole("link", { name: "Tình huống" }).click();
   await page.getByRole("button", { name: "Tạo case" }).click();
   const marker = randomUUID().slice(0, 8);
@@ -247,7 +283,8 @@ test("mobile navigation, chat history and case detail drawers support touch and 
   await dialog.getByLabel("Tiêu đề tình huống").fill(`Mobile audit ${marker}`);
   await dialog.getByLabel("Mô tả chi tiết").fill("Synthetic mobile interaction audit.");
   await dialog.getByRole("button", { name: "Tạo tình huống" }).click();
-  await expect(page.getByRole("button", { name: "Quay lại danh sách" })).toBeVisible({
+  const caseDetail = page.getByRole("dialog", { name: /^Chi tiết tình huống: / });
+  await expect(caseDetail).toBeVisible({
     timeout: 30_000
   });
   await page.getByLabel("Độ ưu tiên tình huống").selectOption("HIGH");
@@ -260,12 +297,13 @@ test("mobile navigation, chat history and case detail drawers support touch and 
   await expect(
     page.getByLabel("Trạng thái tình huống").locator('option[value="ESCALATED"]')
   ).toHaveCount(0);
-  await page.getByRole("button", { name: "Quay lại danh sách" }).click();
-  await expect(page.getByRole("complementary", { name: "Danh sách tình huống" })).toBeVisible();
+  await caseDetail.getByRole("button", { name: "Đóng chi tiết tình huống" }).click();
+  await expect(caseDetail).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Tình huống nghiệp vụ" })).toBeVisible();
 
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto("/app");
-  await expect(page.getByRole("button", { name: "Mở menu" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Mở menu điều hướng" })).toHaveCount(0);
   await expect(page.getByRole("complementary", { name: "Thanh điều hướng bên" })).toBeInViewport();
 
   expect(runtimeErrors).toEqual([]);

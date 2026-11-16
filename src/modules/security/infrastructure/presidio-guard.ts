@@ -13,7 +13,7 @@
  *   If PII_GUARD=presidio and Presidio fails, times out, or is unavailable:
  *   THE SYSTEM FAILS CLOSED. Unmasked text is NEVER transmitted to an external provider.
  */
-import { spawn } from "node:child_process";
+import * as childProcess from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -63,119 +63,324 @@ export class PiiGuardError extends Error {
   }
 }
 
-class PythonProcessError extends Error {
-  stdout?: string;
-  code?: number | null;
+/**
+ * Strict allowlists for all error taxonomy identifiers.
+ * Any identifier outside these sets is mapped to a safe generic constant.
+ * This guarantees zero echo of raw input, sentinels, or unvalidated worker identifiers.
+ */
+export const ALLOWED_WORKER_ERROR_TYPES = new Set<string>([
+  "MemoryAllocationFailure",
+  "MemoryError",
+  "ValueError",
+  "TypeError",
+  "KeyError",
+  "RuntimeError",
+  "ImportError",
+  "ModuleNotFoundError",
+  "AttributeError",
+  "IndexError",
+  "FileNotFoundError",
+  "TimeoutError",
+  "GuardReturnedError",
+  "JSONDecodeError",
+  "SystemExit",
+  "KeyboardInterrupt",
+  "Exception"
+]);
 
-  constructor(message: string, code?: number | null, stdout?: string) {
-    super(message);
+export const ALLOWED_SPAWN_CODES = new Set<string>([
+  "ENOENT",
+  "EACCES",
+  "EPERM",
+  "EINVAL",
+  "EPIPE",
+  "ETIMEDOUT",
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ENOTFOUND",
+  "EBADF",
+  "EMFILE",
+  "ENFILE",
+  "ESRCH",
+  "ECHILD",
+  "SPAWN_ERROR"
+]);
+
+export const ALLOWED_ERROR_NAMES = new Set<string>([
+  "Error",
+  "TypeError",
+  "RangeError",
+  "ReferenceError",
+  "SyntaxError",
+  "URIError",
+  "EvalError",
+  "AbortError",
+  "TimeoutError",
+  "PythonProcessError",
+  "PiiGuardError"
+]);
+
+/**
+ * Validates an exit code to integer or null.
+ */
+export function sanitizeExitCode(raw: unknown): number | null {
+  if (typeof raw === "number" && Number.isInteger(raw)) {
+    return raw;
+  }
+  return null;
+}
+
+/**
+ * Validates a worker errorType identifier against the strict allowlist.
+ * If not recognized, maps to a safe generic constant.
+ */
+export function sanitizeWorkerErrorType(raw: unknown): string {
+  if (typeof raw === "string" && ALLOWED_WORKER_ERROR_TYPES.has(raw)) {
+    return raw;
+  }
+  return "PROCESS_ERROR";
+}
+
+/**
+ * Validates a spawn error code against the strict allowlist.
+ * If not recognized, maps to "SPAWN_ERROR".
+ */
+export function sanitizeSpawnErrorCode(raw: unknown): string {
+  if (typeof raw === "string" && ALLOWED_SPAWN_CODES.has(raw)) {
+    return raw;
+  }
+  return "SPAWN_ERROR";
+}
+
+/**
+ * Validates an Error.name against the strict allowlist.
+ * If not recognized, maps to "UNKNOWN_ERROR".
+ */
+export function sanitizeErrorName(raw: unknown): string {
+  if (typeof raw === "string" && ALLOWED_ERROR_NAMES.has(raw)) {
+    return raw;
+  }
+  return "UNKNOWN_ERROR";
+}
+
+/**
+ * General taxonomy sanitizer for public error reasons.
+ * Accepts only known allowlisted types, valid spawn codes, valid error names,
+ * or safe integer exit code descriptors (e.g. "EXIT_1").
+ * Any unknown string maps to "PROCESS_ERROR" or "EXIT_<code?".
+ */
+export function sanitizeReasonTaxonomy(raw: unknown, exitCode?: number | null): string {
+  if (typeof raw === "string") {
+    if (ALLOWED_WORKER_ERROR_TYPES.has(raw)) return raw;
+    if (ALLOWED_SPAWN_CODES.has(raw)) return raw;
+    if (ALLOWED_ERROR_NAMES.has(raw)) return raw;
+    if (raw === "PROCESS_ERROR" || raw === "BATCH_PROCESS_ERROR" || raw === "UNKNOWN_ERROR" || raw === "UNAVAILABLE") {
+      return raw;
+    }
+    const exitMatch = raw.match(/^EXIT_(-?\d{1,10})$/);
+    if (exitMatch) {
+      return raw;
+    }
+  }
+  if (exitCode !== undefined && exitCode !== null) {
+    return `EXIT_${exitCode}`;
+  }
+  return "PROCESS_ERROR";
+}
+
+export class PythonProcessError extends Error {
+  code: number | null;
+  errorType: string;
+  isMemError: boolean;
+  attempts: number;
+
+  constructor(code?: number | null, errorType?: string, isMemError?: boolean, attempts = 1) {
+    const safeCode = sanitizeExitCode(code);
+    const safeType = sanitizeReasonTaxonomy(errorType, safeCode);
+    super(`Presidio process terminated with exit code ${safeCode ?? "unknown"} [${safeType}]`);
     this.name = "PythonProcessError";
-    this.code = code;
-    this.stdout = stdout;
+    this.code = safeCode;
+    this.errorType = safeType;
+    this.isMemError = Boolean(isMemError);
+    this.attempts = typeof attempts === "number" && Number.isInteger(attempts) && attempts > 0 ? attempts : 1;
   }
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 
-/** Invokes the Presidio Python script safely with JSON over stdin/stdout. */
-function runPythonScript(
+/**
+ * Invokes the Presidio Python script safely with JSON over stdin/stdout.
+ *
+ * Operational & Retry Contract:
+ * - Subprocess timeout is enforced per attempt (default 30,000ms).
+ * - Timeouts and non-memory process failures fail-closed immediately without retry.
+ * - Transient memory failures (isMemError) are retried up to 2 times (3 attempts max).
+ * - Backoff budget: 1200ms after attempt 1, 2400ms after attempt 2 (max backoff 3600ms).
+ * - Privacy guarantee: Raw stderr, stdout, or process memory dumps are NEVER exposed
+ *   in error messages, details, or telemetry.
+ */
+async function runPythonScript(
   pythonExecutable: string,
   args: string[],
   stdinData?: string,
-  timeoutMs = DEFAULT_TIMEOUT_MS
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  spawnProcess: SpawnProcessFn = childProcess.spawn
 ): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(pythonExecutable, args, {
-      stdio: ["pipe", "pipe", "pipe"],
-      windowsHide: true,
-      env: {
-        ...process.env,
-        PYTHONIOENCODING: "utf-8",
-        PYTHONUTF8: "1"
-      }
-    });
+  const executeOnce = (attemptIndex: number): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const child = spawnProcess(pythonExecutable, args, {
+        stdio: ["pipe", "pipe", "pipe"],
+        windowsHide: true,
+        env: {
+          ...process.env,
+          PYTHONIOENCODING: "utf-8",
+          PYTHONUTF8: "1",
+          OPENBLAS_NUM_THREADS: "1",
+          MKL_NUM_THREADS: "1",
+          OMP_NUM_THREADS: "1",
+          BLIS_NUM_THREADS: "1"
+        }
+      });
 
-    const chunks: Buffer[] = [];
-    const errChunks: Buffer[] = [];
-    let totalStdoutLen = 0;
-    let totalStderrLen = 0;
-    const MAX_BUFFER = 10 * 1024 * 1024; // 10MB safety cap
+      const chunks: Buffer[] = [];
+      const errChunks: Buffer[] = [];
+      let totalStdoutLen = 0;
+      let totalStderrLen = 0;
+      const MAX_BUFFER = 10 * 1024 * 1024; // 10MB safety cap
 
-    child.stdout.on("data", (chunk: Buffer) => {
-      totalStdoutLen += chunk.length;
-      if (totalStdoutLen <= MAX_BUFFER) {
-        chunks.push(chunk);
-      }
-    });
-
-    child.stderr.on("data", (chunk: Buffer) => {
-      totalStderrLen += chunk.length;
-      if (totalStderrLen <= MAX_BUFFER) {
-        errChunks.push(chunk);
-      }
-    });
-
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      try {
-        child.kill("SIGTERM");
-      } catch {
-        // ignore
-      }
-      const fallbackTimer = setTimeout(() => {
-        try {
-          if (!child.killed) {
-            child.kill("SIGKILL");
+      if (child.stdout) {
+        child.stdout.on("data", (chunk: Buffer) => {
+          totalStdoutLen += chunk.length;
+          if (totalStdoutLen <= MAX_BUFFER) {
+            chunks.push(chunk);
           }
+        });
+      }
+
+      if (child.stderr) {
+        child.stderr.on("data", (chunk: Buffer) => {
+          totalStderrLen += chunk.length;
+          if (totalStderrLen <= MAX_BUFFER) {
+            errChunks.push(chunk);
+          }
+        });
+      }
+
+      let timedOut = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        try {
+          child.kill("SIGTERM");
         } catch {
           // ignore
         }
-      }, 1000);
-      fallbackTimer.unref();
+        const fallbackTimer = setTimeout(() => {
+          try {
+            if (!child.killed) {
+              child.kill("SIGKILL");
+            }
+          } catch {
+            // ignore
+          }
+        }, 1000);
+        fallbackTimer.unref();
 
-      reject(
-        new PiiGuardError(
-          `PII Guard process exceeded timeout of ${timeoutMs}ms. Outbound transmission blocked.`,
-          "PII_GUARD_TIMEOUT"
-        )
-      );
-    }, timeoutMs);
-
-    child.on("close", (code) => {
-      clearTimeout(timer);
-      if (timedOut) return;
-      const stdoutStr = Buffer.concat(chunks).toString("utf-8");
-      if (code === 0) {
-        resolve(stdoutStr);
-      } else {
-        const errText = Buffer.concat(errChunks).toString("utf-8");
-        const err = new PythonProcessError(
-          `Presidio process exited with code ${code}: ${errText.slice(0, 200)}`,
-          code,
-          stdoutStr
+        reject(
+          new PiiGuardError(
+            `PII Guard process exceeded timeout of ${timeoutMs}ms. Outbound transmission blocked.`,
+            "PII_GUARD_TIMEOUT"
+          )
         );
-        reject(err);
+      }, timeoutMs);
+
+      child.on("close", (code) => {
+        clearTimeout(timer);
+        if (timedOut) return;
+        const stdoutStr = Buffer.concat(chunks).toString("utf-8");
+        if (code === 0) {
+          resolve(stdoutStr);
+        } else {
+          const errText = Buffer.concat(errChunks).toString("utf-8");
+          const safeCode = sanitizeExitCode(code);
+          let errorType: string | undefined;
+          let isMemError = safeCode === 3221226505; // STATUS_FATAL_APP_EXIT / heap failure
+          let hasStructuredEnvelope = false;
+
+          // 1. Structured JSON inspection on stdout
+          if (stdoutStr.trim().length > 0) {
+            try {
+              const parsedErr = JSON.parse(stdoutStr.trim());
+              if (parsedErr && typeof parsedErr === "object") {
+                hasStructuredEnvelope = true;
+                if (parsedErr.isMemoryError === true) {
+                  isMemError = true;
+                  errorType = "MemoryAllocationFailure";
+                } else {
+                  isMemError = false;
+                  if (typeof parsedErr.errorType === "string") {
+                    errorType = sanitizeWorkerErrorType(parsedErr.errorType);
+                  }
+                }
+              }
+            } catch {
+              // Ignore non-JSON stdout
+            }
+          }
+
+          // 2. Unstructured / legacy fallback: Only evaluate if no valid structured envelope was present
+          if (!hasStructuredEnvelope) {
+            if (
+              /MemoryError|bli_malloc|OpenBLAS|allocate|alloc\(\)|thinc|numpy/i.test(errText) ||
+              /MemoryError|bli_malloc|OpenBLAS|allocate/i.test(stdoutStr)
+            ) {
+              isMemError = true;
+              errorType = "MemoryAllocationFailure";
+            }
+          }
+
+          if (!errorType) {
+            errorType = safeCode !== null ? `EXIT_${safeCode}` : "PROCESS_ERROR";
+          }
+
+          // Strict privacy guarantee: NEVER concatenate errText or stdoutStr into message or details
+          const err = new PythonProcessError(safeCode, errorType, isMemError, attemptIndex + 1);
+          reject(err);
+        }
+      });
+
+      child.on("error", (err) => {
+        clearTimeout(timer);
+        if (timedOut) return;
+        const safeErrorType = sanitizeSpawnErrorCode((err as { code?: unknown })?.code);
+        reject(new PythonProcessError(null, safeErrorType, false, attemptIndex + 1));
+      });
+
+      if (child.stdin) {
+        if (stdinData !== undefined) {
+          child.stdin.on("error", () => {
+            // Ignore EPIPE if child exited early
+          });
+          child.stdin.write(stdinData, "utf-8", () => {
+            child.stdin?.end();
+          });
+        } else {
+          child.stdin.end();
+        }
       }
     });
 
-    child.on("error", (err) => {
-      clearTimeout(timer);
-      if (timedOut) return;
-      reject(err);
-    });
-
-    if (stdinData !== undefined) {
-      child.stdin.on("error", () => {
-        // Ignore EPIPE if child exited early
-      });
-      child.stdin.write(stdinData, "utf-8", () => {
-        child.stdin.end();
-      });
-    } else {
-      child.stdin.end();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await executeOnce(attempt);
+    } catch (err) {
+      if (attempt < 2 && err instanceof PythonProcessError && err.isMemError) {
+        await new Promise((r) => setTimeout(r, 1200 * (attempt + 1)));
+        continue;
+      }
+      throw err;
     }
-  });
+  }
+  throw new Error("Presidio execution loop terminated unexpectedly");
 }
 
 function resolveDefaultPython(): string {
@@ -215,11 +420,18 @@ export interface PyPresidioBatchResult {
   error?: string;
 }
 
+export type SpawnProcessFn = (
+  command: string,
+  args: ReadonlyArray<string>,
+  options: childProcess.SpawnOptions
+) => childProcess.ChildProcess;
+
 export interface PresidioAdapterOptions {
   pythonExecutable?: string;
   scriptPath?: string;
   timeoutMs?: number;
   customRunner?: (text: string, options?: PiiGuardOptions) => Promise<PiiGuardResult>;
+  spawnProcess?: SpawnProcessFn;
 }
 
 /**
@@ -264,12 +476,14 @@ export class PresidioPiiGuardAdapter implements PiiGuardAdapter {
     text: string,
     options?: PiiGuardOptions
   ) => Promise<PiiGuardResult>;
+  private readonly spawnProcess: SpawnProcessFn;
 
   constructor(opts: PresidioAdapterOptions = {}) {
     this.pythonExecutable = opts.pythonExecutable ?? resolveDefaultPython();
     this.scriptPath = opts.scriptPath ?? PRESIDIO_SCRIPT;
     this.timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.customRunner = opts.customRunner;
+    this.spawnProcess = opts.spawnProcess ?? childProcess.spawn;
   }
 
   async mask(text: string, options: PiiGuardOptions = {}): Promise<PiiGuardResult> {
@@ -299,12 +513,13 @@ export class PresidioPiiGuardAdapter implements PiiGuardAdapter {
         this.pythonExecutable,
         [this.scriptPath],
         payload,
-        timeoutMs
+        timeoutMs,
+        this.spawnProcess
       );
 
       const parsed = JSON.parse(stdout.trim()) as PyPresidioSingleResult;
       if (parsed.error) {
-        throw new Error(parsed.error);
+        throw new PythonProcessError(0, "GuardReturnedError", false);
       }
 
       return {
@@ -319,11 +534,30 @@ export class PresidioPiiGuardAdapter implements PiiGuardAdapter {
       if (err instanceof PiiGuardError) {
         throw err;
       }
-      const failureReason = err instanceof Error ? err.message : String(err);
+
+      let safeReason = "PROCESS_ERROR";
+      let exitCode: number | null = null;
+      let attempts = 1;
+
+      if (err instanceof PythonProcessError) {
+        exitCode = sanitizeExitCode(err.code);
+        attempts = typeof err.attempts === "number" && Number.isInteger(err.attempts) ? err.attempts : 1;
+        safeReason = sanitizeReasonTaxonomy(err.errorType, exitCode);
+      } else if (err instanceof Error) {
+        safeReason = sanitizeErrorName(err.name);
+      }
+
+      const safeDetails = JSON.stringify({
+        phase: "execution",
+        reason: safeReason,
+        exitCode,
+        attempts
+      });
+
       throw new PiiGuardError(
-        `PII Guard execution failed: ${failureReason.slice(0, 150)}. Outbound transmission blocked.`,
+        `PII Guard execution failed (${safeReason}). Outbound transmission blocked.`,
         "PREVENTED_PII_LEAK_ON_GUARD_FAILURE",
-        failureReason
+        safeDetails
       );
     }
   }
@@ -347,12 +581,13 @@ export class PresidioPiiGuardAdapter implements PiiGuardAdapter {
         this.pythonExecutable,
         [this.scriptPath],
         payload,
-        timeoutMs
+        timeoutMs,
+        this.spawnProcess
       );
 
       const parsed = JSON.parse(stdout.trim()) as PyPresidioBatchResult;
       if (parsed.error) {
-        throw new Error(parsed.error);
+        throw new PythonProcessError(0, "GuardReturnedError", false);
       }
 
       return parsed.results.map((res) => ({
@@ -367,11 +602,30 @@ export class PresidioPiiGuardAdapter implements PiiGuardAdapter {
       if (err instanceof PiiGuardError) {
         throw err;
       }
-      const failureReason = err instanceof Error ? err.message : String(err);
+
+      let safeReason = "BATCH_PROCESS_ERROR";
+      let exitCode: number | null = null;
+      let attempts = 1;
+
+      if (err instanceof PythonProcessError) {
+        exitCode = sanitizeExitCode(err.code);
+        attempts = typeof err.attempts === "number" && Number.isInteger(err.attempts) ? err.attempts : 1;
+        safeReason = sanitizeReasonTaxonomy(err.errorType, exitCode);
+      } else if (err instanceof Error) {
+        safeReason = sanitizeErrorName(err.name);
+      }
+
+      const safeDetails = JSON.stringify({
+        phase: "batch_execution",
+        reason: safeReason,
+        exitCode,
+        attempts
+      });
+
       throw new PiiGuardError(
-        `PII Guard batch execution failed: ${failureReason.slice(0, 150)}. Outbound transmission blocked.`,
+        `PII Guard batch execution failed (${safeReason}). Outbound transmission blocked.`,
         "PREVENTED_PII_LEAK_ON_GUARD_FAILURE",
-        failureReason
+        safeDetails
       );
     }
   }
@@ -407,19 +661,15 @@ export async function isPresidioAvailable(pythonExecutable?: string): Promise<{
     };
     return result;
   } catch (err: unknown) {
-    if (err instanceof PythonProcessError && err.stdout) {
-      try {
-        const parsed = JSON.parse(err.stdout.trim());
-        if (typeof parsed.available === "boolean") {
-          return parsed;
-        }
-      } catch {
-        // ignore parse error
-      }
+    let safeReason = "UNAVAILABLE";
+    if (err instanceof PythonProcessError) {
+      safeReason = sanitizeReasonTaxonomy(err.errorType, sanitizeExitCode(err.code));
+    } else if (err instanceof Error) {
+      safeReason = sanitizeErrorName(err.name);
     }
     return {
       available: false,
-      reason: err instanceof Error ? err.message : String(err)
+      reason: safeReason
     };
   }
 }

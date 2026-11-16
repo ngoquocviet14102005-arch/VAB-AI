@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import type { ChildProcess } from "node:child_process";
+import { EventEmitter } from "node:events";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   NoopPiiGuardAdapter,
   PresidioPiiGuardAdapter,
@@ -211,6 +213,344 @@ describe("Presidio PII Guard Adapter", { timeout: 30000 }, () => {
         const piiErr = err as PiiGuardError;
         expect(piiErr.code).toBe("PII_GUARD_TIMEOUT");
         expect(piiErr.message).not.toContain("0912345678");
+      }
+    });
+  });
+
+  describe("PII-DIAG-01: Zero-Leak Diagnostics, Fail-Closed Error Path & Finite Retry Boundary", () => {
+    interface MockChildProcess extends EventEmitter {
+      stdout: EventEmitter;
+      stderr: EventEmitter;
+      stdin: {
+        on: ReturnType<typeof vi.fn>;
+        write: ReturnType<typeof vi.fn>;
+        end: ReturnType<typeof vi.fn>;
+      };
+      kill: ReturnType<typeof vi.fn>;
+    }
+
+    function createMockChild(
+      behavior: (child: MockChildProcess, stdinChunks: string[]) => void
+    ): ChildProcess {
+      const child = new EventEmitter() as unknown as MockChildProcess;
+      child.stdout = new EventEmitter();
+      child.stderr = new EventEmitter();
+      const stdinChunks: string[] = [];
+      child.stdin = {
+        on: vi.fn(),
+        write: vi.fn((data: string, _enc: unknown, cb?: () => void) => {
+          stdinChunks.push(data);
+          cb?.();
+        }),
+        end: vi.fn(() => {
+          queueMicrotask(() => {
+            behavior(child, stdinChunks);
+          });
+        })
+      };
+      child.kill = vi.fn();
+      return child as unknown as ChildProcess;
+    }
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("positive control: adapter executes normally and returns masked text without error", async () => {
+      const spawnProcess = () =>
+        createMockChild((child) => {
+          child.stdout.emit(
+            "data",
+            Buffer.from(
+              JSON.stringify({
+                maskedText: "Khách hàng SĐT <PII_PHONE>",
+                detectedEntities: [{ entityType: "VN_PHONE", start: 15, end: 25, score: 0.95 }],
+                guardEngine: "presidio",
+                fallbackUsed: false,
+                processingLatencyMs: 10
+              })
+            )
+          );
+          child.emit("close", 0);
+        });
+
+      const adapter = new PresidioPiiGuardAdapter({ timeoutMs: 5000, spawnProcess });
+      const result = await adapter.mask("Khách hàng SĐT 0912345678");
+      expect(result.maskedText).toBe("Khách hàng SĐT <PII_PHONE>");
+      expect(result.detectedEntities).toHaveLength(1);
+      expect(result.fallbackUsed).toBe(false);
+    });
+
+    it("worker stderr echo sentinel (single mask): message, details and serialized error contain ZERO sentinel", async () => {
+      const sentinel = "SYNTHETIC_PII_0912345678";
+      const spawnProcess = () =>
+        createMockChild((child) => {
+          child.stderr.emit("data", Buffer.from(`Worker crashed unexpectedly on input: ${sentinel}`));
+          child.emit("close", 1);
+        });
+
+      const adapter = new PresidioPiiGuardAdapter({ timeoutMs: 5000, spawnProcess });
+      let thrownError: PiiGuardError | undefined;
+      try {
+        await adapter.mask(`User note: ${sentinel}`);
+      } catch (err) {
+        thrownError = err as PiiGuardError;
+      }
+
+      expect(thrownError).toBeInstanceOf(PiiGuardError);
+      expect(thrownError?.code).toBe("PREVENTED_PII_LEAK_ON_GUARD_FAILURE");
+      expect(thrownError?.message).not.toContain(sentinel);
+      expect(thrownError?.details).not.toContain(sentinel);
+      expect(JSON.stringify(thrownError)).not.toContain(sentinel);
+    });
+
+    it("worker stderr echo sentinel (batch maskBatch): message, details and serialized error contain ZERO sentinel", async () => {
+      const sentinel = "SYNTHETIC_BATCH_CCCD_001099012345";
+      const spawnProcess = () =>
+        createMockChild((child) => {
+          child.stderr.emit("data", Buffer.from(`Batch worker fatal error with: ${sentinel}`));
+          child.emit("close", 1);
+        });
+
+      const adapter = new PresidioPiiGuardAdapter({ timeoutMs: 5000, spawnProcess });
+      let thrownError: PiiGuardError | undefined;
+      try {
+        await adapter.maskBatch([`Doc A with ${sentinel}`, "Doc B without PII"]);
+      } catch (err) {
+        thrownError = err as PiiGuardError;
+      }
+
+      expect(thrownError).toBeInstanceOf(PiiGuardError);
+      expect(thrownError?.code).toBe("PREVENTED_PII_LEAK_ON_GUARD_FAILURE");
+      expect(thrownError?.message).not.toContain(sentinel);
+      expect(thrownError?.details).not.toContain(sentinel);
+      expect(JSON.stringify(thrownError)).not.toContain(sentinel);
+    });
+
+    it("worker stdout JSON error with sentinel: arbitrary errorType maps to generic PROCESS_ERROR; message and details contain ZERO sentinel", async () => {
+      const sentinel = "SYNTHETIC_STK_1029384756";
+      let spawnCount = 0;
+      const spawnProcess = () => {
+        spawnCount++;
+        return createMockChild((child) => {
+          child.stdout.emit(
+            "data",
+            Buffer.from(
+              JSON.stringify({
+                error: `Validation failed on ${sentinel}`,
+                errorType: `CustomWorkerValidationError_${sentinel}`,
+                isMemoryError: false
+              })
+            )
+          );
+          child.emit("close", 1);
+        });
+      };
+
+      const adapter = new PresidioPiiGuardAdapter({ timeoutMs: 5000, spawnProcess });
+      let thrownError: PiiGuardError | undefined;
+      try {
+        await adapter.mask(`Account: ${sentinel}`);
+      } catch (err) {
+        thrownError = err as PiiGuardError;
+      }
+
+      expect(spawnCount).toBe(1); // Non-memory error does not retry
+      expect(thrownError).toBeInstanceOf(PiiGuardError);
+      expect(thrownError?.code).toBe("PREVENTED_PII_LEAK_ON_GUARD_FAILURE");
+      expect(thrownError?.message).not.toContain(sentinel);
+      expect(thrownError?.message).not.toContain("CustomWorkerValidationError");
+      expect(thrownError?.details).not.toContain(sentinel);
+      expect(thrownError?.details).not.toContain("CustomWorkerValidationError");
+      expect(thrownError?.details).toContain("PROCESS_ERROR");
+    });
+
+    it("worker stdout JSON with known allowlisted errorType: preserves known taxonomy identifier and executes exactly 1 spawn", async () => {
+      let spawnCount = 0;
+      const spawnProcess = () => {
+        spawnCount++;
+        return createMockChild((child) => {
+          child.stdout.emit(
+            "data",
+            Buffer.from(
+              JSON.stringify({
+                error: "Guard execution failed",
+                errorType: "ValueError",
+                isMemoryError: false
+              })
+            )
+          );
+          child.emit("close", 1);
+        });
+      };
+
+      const adapter = new PresidioPiiGuardAdapter({ timeoutMs: 5000, spawnProcess });
+      let thrownError: PiiGuardError | undefined;
+      try {
+        await adapter.mask("Valid input testing ValueError handling");
+      } catch (err) {
+        thrownError = err as PiiGuardError;
+      }
+
+      expect(spawnCount).toBe(1); // isMemoryError: false must never retry
+      expect(thrownError).toBeInstanceOf(PiiGuardError);
+      expect(thrownError?.code).toBe("PREVENTED_PII_LEAK_ON_GUARD_FAILURE");
+      expect(thrownError?.details).toContain('"reason":"ValueError"');
+      expect(thrownError?.details).toContain('"attempts":1');
+    });
+
+    it("spawn error with sentinel code maps to SPAWN_ERROR; message and details contain ZERO sentinel", async () => {
+      const sentinel = "SYNTHETIC_SPAWN_CODE_987654321";
+      let spawnCount = 0;
+      const spawnProcess = () => {
+        spawnCount++;
+        return createMockChild((child) => {
+          child.emit("error", Object.assign(new Error("Synthetic spawn failure"), { code: sentinel }));
+        });
+      };
+
+      const adapter = new PresidioPiiGuardAdapter({ timeoutMs: 5000, spawnProcess });
+      let thrownError: PiiGuardError | undefined;
+      try {
+        await adapter.mask(`User text with ${sentinel}`);
+      } catch (err) {
+        thrownError = err as PiiGuardError;
+      }
+
+      expect(spawnCount).toBe(1);
+      expect(thrownError).toBeInstanceOf(PiiGuardError);
+      expect(thrownError?.code).toBe("PREVENTED_PII_LEAK_ON_GUARD_FAILURE");
+      expect(thrownError?.message).not.toContain(sentinel);
+      expect(thrownError?.details).not.toContain(sentinel);
+      expect(thrownError?.details).toContain("SPAWN_ERROR");
+    });
+
+    it("spawn error with known code (ENOENT) preserves allowlisted code", async () => {
+      let spawnCount = 0;
+      const spawnProcess = () => {
+        spawnCount++;
+        return createMockChild((child) => {
+          child.emit("error", Object.assign(new Error("File not found"), { code: "ENOENT" }));
+        });
+      };
+
+      const adapter = new PresidioPiiGuardAdapter({ timeoutMs: 5000, spawnProcess });
+      let thrownError: PiiGuardError | undefined;
+      try {
+        await adapter.mask("Testing ENOENT spawn code preservation");
+      } catch (err) {
+        thrownError = err as PiiGuardError;
+      }
+
+      expect(spawnCount).toBe(1);
+      expect(thrownError).toBeInstanceOf(PiiGuardError);
+      expect(thrownError?.code).toBe("PREVENTED_PII_LEAK_ON_GUARD_FAILURE");
+      expect(thrownError?.details).toContain('"reason":"ENOENT"');
+    });
+
+    it("isPresidioAvailable sanitizes error reasons against allowlist and never leaks sentinels", async () => {
+      const sentinel = "SYNTHETIC_AVAIL_SENTINEL_12345";
+      const result = await isPresidioAvailable("non_existent_python_binary_path_" + sentinel);
+      expect(result.available).toBe(false);
+      expect(result.reason).toBeDefined();
+      expect(result.reason).not.toContain(sentinel);
+    });
+
+    it("finite retry on synthetic memory error then success: retries once, records backoff, succeeds without leak", async () => {
+      let spawnCount = 0;
+      const spawnProcess = () => {
+        spawnCount++;
+        const currentAttempt = spawnCount;
+        return createMockChild((child) => {
+          if (currentAttempt === 1) {
+            child.stderr.emit("data", Buffer.from("MemoryError: unable to allocate array"));
+            child.emit("close", 1);
+          } else {
+            child.stdout.emit(
+              "data",
+              Buffer.from(
+                JSON.stringify({
+                  maskedText: "Khách hàng SĐT <PII_PHONE>",
+                  detectedEntities: [],
+                  guardEngine: "presidio",
+                  fallbackUsed: false,
+                  processingLatencyMs: 5
+                })
+              )
+            );
+            child.emit("close", 0);
+          }
+        });
+      };
+
+      const adapter = new PresidioPiiGuardAdapter({ timeoutMs: 5000, spawnProcess });
+      const result = await adapter.mask("Khách hàng SĐT 0912345678");
+      expect(spawnCount).toBe(2);
+      expect(result.maskedText).toBe("Khách hàng SĐT <PII_PHONE>");
+    });
+
+    it("finite retry exhausted on persistent memory error: exhausts 3 attempts, fails closed without fallback to Noop", async () => {
+      let spawnCount = 0;
+      const spawnProcess = () => {
+        spawnCount++;
+        return createMockChild((child) => {
+          child.stderr.emit("data", Buffer.from("MemoryError: unable to allocate 400MB block"));
+          child.emit("close", 1);
+        });
+      };
+
+      const adapter = new PresidioPiiGuardAdapter({ timeoutMs: 5000, spawnProcess });
+      let thrownError: PiiGuardError | undefined;
+      try {
+        await adapter.mask("Sensitive text never to be returned raw");
+      } catch (err) {
+        thrownError = err as PiiGuardError;
+      }
+
+      expect(spawnCount).toBe(3);
+      expect(thrownError).toBeInstanceOf(PiiGuardError);
+      expect(thrownError?.code).toBe("PREVENTED_PII_LEAK_ON_GUARD_FAILURE");
+      expect(thrownError?.details).toContain("MemoryAllocationFailure");
+      expect(thrownError?.details).toContain('"attempts":3');
+    });
+
+    it("timeout fails closed immediately without retry: spawn count is 1, code is PII_GUARD_TIMEOUT", async () => {
+      let spawnCount = 0;
+      const spawnProcess = () => {
+        spawnCount++;
+        return createMockChild(() => {
+          // Never emit close or stdout - force timeout
+        });
+      };
+
+      const adapter = new PresidioPiiGuardAdapter({ timeoutMs: 50, spawnProcess });
+      let thrownError: PiiGuardError | undefined;
+      try {
+        await adapter.mask("Text with timeout");
+      } catch (err) {
+        thrownError = err as PiiGuardError;
+      }
+
+      expect(spawnCount).toBe(1); // Exactly 1 attempt - NO retry on timeout
+      expect(thrownError).toBeInstanceOf(PiiGuardError);
+      expect(thrownError?.code).toBe("PII_GUARD_TIMEOUT");
+    });
+
+    it("verifies NoopPiiGuardAdapter is never used as fallback for failure and never returns unmasked text on error", async () => {
+      const spawnProcess = () =>
+        createMockChild((child) => {
+          child.emit("error", new Error("Spawn failure"));
+        });
+
+      const presidioAdapter = new PresidioPiiGuardAdapter({ timeoutMs: 1000, spawnProcess });
+      const rawSecret = "Confidential Banking String 123456";
+
+      // Must reject with PiiGuardError fail-closed, NEVER return raw text or switch to Noop
+      await expect(presidioAdapter.mask(rawSecret)).rejects.toThrow(PiiGuardError);
+      try {
+        await presidioAdapter.mask(rawSecret);
+      } catch (err) {
+        expect((err as PiiGuardError).message).not.toContain(rawSecret);
       }
     });
   });

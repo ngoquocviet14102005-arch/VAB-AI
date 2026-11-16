@@ -4,6 +4,7 @@ import { getAuthorizedDocument } from "@/modules/documents/application/document-
 import { metadataUpdateSchema } from "@/modules/documents/application/schemas";
 import { updateDocumentMetadata } from "@/modules/documents/application/document-service";
 import { hasPermission } from "@/modules/roles/domain/permissions";
+import { verifyRequestOrigin } from "@/modules/security/application/origin-guard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,6 +35,14 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
 }
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
+  const originResult = verifyRequestOrigin(request);
+  if (!originResult.valid) {
+    return NextResponse.json(
+      { error: "Forbidden: Invalid request origin.", code: "FORBIDDEN_ORIGIN" },
+      { status: 403 }
+    );
+  }
+
   const authorization = await authorizeApi("admin:access");
   if ("response" in authorization) return authorization.response;
   const parsed = metadataUpdateSchema.safeParse(await request.json().catch(() => null));

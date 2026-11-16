@@ -25,10 +25,14 @@
   },
   "include": [
     "next-env.d.ts",
-    "**/*.ts",
-    "**/*.tsx",
+    "next.config.ts",
+    "vitest.config.mts",
+    "src/**/*.ts",
+    "src/**/*.tsx",
     ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts"
+    ".next/dev/types/**/*.ts",
+    "scripts/**/*.ts",
+    "evaluation/**/*.ts"
   ],
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", "docs", "project-management", "tmp", ".data"]
 }

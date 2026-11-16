@@ -39,6 +39,13 @@ export interface AuthorizationContext {
 
 // ─── Engine entry point ───────────────────────────────────────────────────────
 
+export type AuthorizationEvaluationMode = "RETRIEVAL" | "RESOURCE_ACCESS" | "HISTORICAL_REVIEW";
+
+export interface EvaluationOptions {
+  now?: Date;
+  mode?: AuthorizationEvaluationMode;
+}
+
 /**
  * Evaluate authorization for a V2 principal against a V2 document policy.
  *
@@ -49,11 +56,17 @@ export function evaluateAuthorizationV2(
   principal: UserAccessPrincipalV2 | null,
   lifecycle: DocumentLifecycleSnapshot,
   policy: DocumentAccessPolicyV2,
-  context: AuthorizationContext
+  context: AuthorizationContext,
+  options?: Date | EvaluationOptions
 ): AuthorizationResult {
   const steps: AuthorizationStep[] = [];
   const reasonCodes: ReasonCode[] = [];
-  const now = context.asOf ?? new Date();
+  const evalMode: AuthorizationEvaluationMode =
+    options && !(options instanceof Date) && options.mode ? options.mode : "RETRIEVAL";
+  const now =
+    options instanceof Date
+      ? options
+      : (options?.now ?? context.asOf ?? new Date());
   const unitMap = buildOrgUnitMap(context.allOrgUnits);
   let evaluatedClearance = principal?.effectiveClearance ?? null;
   const usedDelegationIds = new Set<string>();
@@ -116,44 +129,93 @@ export function evaluateAuthorizationV2(
   // ── Step 2: Document Lifecycle Eligibility ─────────────────────────────────
   {
     const { status, processingStatus, effectiveAt, expiresAt } = lifecycle;
-    if (status !== "ACTIVE") {
-      return deny(
+
+    if (evalMode === "RESOURCE_ACCESS") {
+      // In Resource Access mode (Document Management, metadata, activation, admin/owner view):
+      // The user is managing or viewing the document resource. Lifecycle states like
+      // DRAFT, SUPERSEDED, and EXPIRED are valid targets for authorized users.
+      // Steps 3-10 (deny, restricted group, clearance, org scope, roles) still apply strictly.
+      pass(
         2,
         "Lifecycle",
         "DOCUMENT_NOT_ACTIVE",
-        `Document status is ${status}; must be ACTIVE`
+        `Resource access mode: lifecycle state is ${status} (processing: ${processingStatus})`
       );
-    }
-    if (processingStatus !== "INDEX_READY") {
-      return deny(
+    } else if (evalMode === "HISTORICAL_REVIEW") {
+      // In Historical Review mode:
+      // Superseded or expired indexed documents are eligible for historical audit/search.
+      // DRAFT or future documents are never eligible.
+      if (status === "DRAFT") {
+        return deny(
+          2,
+          "Lifecycle",
+          "DOCUMENT_NOT_ACTIVE",
+          "Draft documents cannot be used in historical review"
+        );
+      }
+      if (processingStatus !== "INDEX_READY") {
+        return deny(
+          2,
+          "Lifecycle",
+          "DOCUMENT_NOT_ACTIVE",
+          `Processing status is ${processingStatus}; must be INDEX_READY`
+        );
+      }
+      if (effectiveAt && effectiveAt > now) {
+        return deny(
+          2,
+          "Lifecycle",
+          "DOCUMENT_NOT_ACTIVE",
+          `Document effective_at ${effectiveAt.toISOString()} is in the future`
+        );
+      }
+      pass(
         2,
         "Lifecycle",
         "DOCUMENT_NOT_ACTIVE",
-        `Processing status is ${processingStatus}; must be INDEX_READY`
+        `Historical review mode: document status is ${status} (processing: ${processingStatus})`
       );
-    }
-    if (effectiveAt && effectiveAt > now) {
-      return deny(
+    } else {
+      // Default: RETRIEVAL mode (strict active knowledge for RAG answer generation)
+      if (status !== "ACTIVE") {
+        return deny(
+          2,
+          "Lifecycle",
+          "DOCUMENT_NOT_ACTIVE",
+          `Document status is ${status}; must be ACTIVE`
+        );
+      }
+      if (processingStatus !== "INDEX_READY") {
+        return deny(
+          2,
+          "Lifecycle",
+          "DOCUMENT_NOT_ACTIVE",
+          `Processing status is ${processingStatus}; must be INDEX_READY`
+        );
+      }
+      if (effectiveAt && effectiveAt > now) {
+        return deny(
+          2,
+          "Lifecycle",
+          "DOCUMENT_NOT_ACTIVE",
+          `Document effective_at ${effectiveAt.toISOString()} is in the future`
+        );
+      }
+      if (expiresAt && expiresAt <= now) {
+        return deny(
+          2,
+          "Lifecycle",
+          "DOCUMENT_NOT_ACTIVE",
+          `Document expired at ${expiresAt.toISOString()}`
+        );
+      }
+      pass(
         2,
         "Lifecycle",
         "DOCUMENT_NOT_ACTIVE",
-        `Document effective_at ${effectiveAt.toISOString()} is in the future`
+        "Document is ACTIVE, INDEX_READY, within date window"
       );
     }
-    if (expiresAt && expiresAt <= now) {
-      return deny(
-        2,
-        "Lifecycle",
-        "DOCUMENT_NOT_ACTIVE",
-        `Document expired at ${expiresAt.toISOString()}`
-      );
-    }
-    pass(
-      2,
-      "Lifecycle",
-      "DOCUMENT_NOT_ACTIVE",
-      "Document is ACTIVE, INDEX_READY, within date window"
-    );
   }
 
   // Resolve delegated authority against the exact document using the same engine.
@@ -451,39 +513,63 @@ export function evaluateAuthorizationV2(
   // Empty allowedFunctionalRoleCodes = unrestricted (NOT "nobody allowed").
   {
     if (policy.allowedFunctionalRoleCodes.length > 0) {
-      const roleMatch = policy.allowedFunctionalRoleCodes.some((code) =>
-        effectiveFunctionalRoleCodes.includes(code)
+      const allAllowed = [
+        ...(policy.ownerOrgUnitId ? [policy.ownerOrgUnitId] : []),
+        ...policy.allowedOrgUnitIds
+      ];
+
+      const permanentRoleAssignments = principal.functionalRoles
+        ? principal.functionalRoles
+        : principal.functionalRoleCodes.map((code) => ({ roleCode: code, orgUnitId: null }));
+
+      const delegatedRoleAssignments = validDelegations.flatMap((del) =>
+        (del.functionalRoleCodes ?? []).map((code) => ({
+          roleCode: code,
+          orgUnitId: del.orgUnitId ?? null,
+          delegationId: del.id
+        }))
       );
-      if (!roleMatch) {
+
+      const isRoleOrgScopeValid = (roleOrgUnitId: string | null) => {
+        if (!roleOrgUnitId) return true; // unscoped role applies bank-wide
+        if (allAllowed.length === 0) return true;
+        if (allAllowed.includes(roleOrgUnitId)) return true;
+        if (matchesOrgScope(roleOrgUnitId, allAllowed, policy.includeDescendants, unitMap)) return true;
+        return allAllowed.some((allowedId) => isDescendant(allowedId, roleOrgUnitId, unitMap));
+      };
+
+      const matchingAssignments = [
+        ...permanentRoleAssignments.map((a) => ({ ...a, delegationId: undefined })),
+        ...delegatedRoleAssignments
+      ].filter(
+        (a) =>
+          policy.allowedFunctionalRoleCodes.includes(a.roleCode) &&
+          isRoleOrgScopeValid(a.orgUnitId)
+      );
+
+      if (matchingAssignments.length === 0) {
         return deny(
           8,
           "Functional Role",
           "FUNCTIONAL_ROLE_DENIED",
           `Document requires functional role in [${policy.allowedFunctionalRoleCodes.join(", ")}]; ` +
-            `user roles: [${effectiveFunctionalRoleCodes.join(", ")}]`
+            `user roles: [${effectiveFunctionalRoleCodes.join(", ")}] do not satisfy requirement within document org scope`
         );
       }
-      const permanentRoleMatch = policy.allowedFunctionalRoleCodes.some((code) =>
-        principal.functionalRoleCodes.includes(code)
-      );
-      if (!permanentRoleMatch) {
-        for (const delegation of validDelegations) {
-          if (
-            (delegation.functionalRoleCodes ?? []).some((code) =>
-              policy.allowedFunctionalRoleCodes.includes(code)
-            )
-          ) {
-            usedDelegationIds.add(delegation.id);
-          }
+
+      for (const m of matchingAssignments) {
+        if (m.delegationId) {
+          usedDelegationIds.add(m.delegationId);
         }
       }
+
       pass(
         8,
         "Functional Role",
         "FUNCTIONAL_ROLE_DENIED",
-        `User holds a required functional role: [${effectiveFunctionalRoleCodes
-          .filter((c) => policy.allowedFunctionalRoleCodes.includes(c))
-          .join(", ")}]`
+        `User holds a required functional role within valid org scope: [${[
+          ...new Set(matchingAssignments.map((a) => a.roleCode))
+        ].join(", ")}]`
       );
     } else {
       pass(

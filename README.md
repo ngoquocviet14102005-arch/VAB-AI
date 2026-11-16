@@ -34,6 +34,7 @@ npm run db:check
 npm run db:migrate
 npm run db:seed
 npm run db:seed
+npm run db:seed:phase5b
 npm run test:db
 npm run dev
 ```
@@ -48,8 +49,11 @@ the migrations.
 
 Running `db:seed` twice is part of local verification. Synthetic users, memberships, permissions,
 documents, versions, chunks, and processing jobs are inserted idempotently.
+- `npm run db:seed`: Seeds foundational RBAC roles, departments, demo users, documents, and chunks.
+- `npm run db:seed:phase5b`: Seeds Phase 5B enterprise organizational structure, functional roles, positions, restricted groups, and sample V2 access policies.
+- `npm run db:seed:all`: Convenience runner executing both seed stages sequentially.
 
-Local originals are written below `.data/storage` in separate `quarantine`, `approved/originals`, `processed`, and `temporary` areas. Override the root with `OBJECT_STORAGE_LOCAL_ROOT`. Production must replace the local storage and development scanner adapters with approved S3-compatible storage and malware scanning services.
+Local originals are written below `.data/storage` in separate `quarantine`, `approved/originals`, `processed`, and `temporary` areas. Override the root with `OBJECT_STORAGE_LOCAL_ROOT`. When running in Docker, a named volume `vab_storage` is mounted to `/app/.data/storage` ensuring persistence across container restarts. Production must replace the local storage and development scanner adapters with approved S3-compatible storage and malware scanning services (e.g., ClamAV daemon).
 
 Open `http://localhost:3000`. For a full container build, run `docker compose --profile full up --build` after creating `.env.local`.
 

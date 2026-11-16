@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Archive,
   CalendarClock,
@@ -169,18 +169,49 @@ export function DocumentsWorkspace({
     }
   }
 
+  const activeDetailSessionRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  const closeDetail = useCallback(() => {
+    activeDetailSessionRef.current++;
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    setDetailLoading(false);
+    setSelected(undefined);
+  }, []);
+
   async function openDetail(id: string) {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const sessionId = ++activeDetailSessionRef.current;
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     setDetailLoading(true);
     setWorkspaceMessage("");
     try {
-      const response = await fetch(`/api/documents/${id}`, { cache: "no-store" });
+      const response = await fetch(`/api/documents/${id}`, {
+        cache: "no-store",
+        signal: controller.signal
+      });
+      if (activeDetailSessionRef.current !== sessionId) return;
       if (!response.ok) throw new Error("DETAIL_FAILED");
-      setSelected(await response.json());
-    } catch {
+      const data = await response.json();
+      if (activeDetailSessionRef.current !== sessionId) return;
+      setSelected(data);
+    } catch (err: unknown) {
+      if (activeDetailSessionRef.current !== sessionId) return;
+      if (err instanceof DOMException && err.name === "AbortError") return;
       setSelected(undefined);
       setWorkspaceMessage("Không thể mở tài liệu hoặc bạn không còn quyền truy cập.");
     } finally {
-      setDetailLoading(false);
+      if (activeDetailSessionRef.current === sessionId) {
+        setDetailLoading(false);
+        abortControllerRef.current = null;
+      }
     }
   }
 
@@ -405,7 +436,8 @@ export function DocumentsWorkspace({
           loading={detailLoading}
           canManage={canManage}
           directory={directory}
-          onClose={() => setSelected(undefined)}
+          hasNestedModal={Boolean(uploadOpen || newVersionFor)}
+          onClose={closeDetail}
           onRefresh={async () => selected && openDetail(selected.document.id)}
           onNewVersion={(document) => setNewVersionFor(document)}
         />
@@ -679,6 +711,15 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
+function getFocusableElements(container: HTMLElement | null): HTMLElement[] {
+  if (!container) return [];
+  return Array.from(
+    container.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )
+  );
+}
+
 function Modal({
   title,
   onClose,
@@ -688,19 +729,79 @@ function Modal({
   onClose(): void;
   children: React.ReactNode;
 }) {
-  useEffect(() => {
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
+  const modalRef = useRef<HTMLDivElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+
+  const handleClose = useCallback(() => {
+    onClose();
+    if (openerRef.current && typeof openerRef.current.focus === "function") {
+      openerRef.current.focus();
+    }
   }, [onClose]);
+
+  useEffect(() => {
+    if (!openerRef.current && typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {
+      openerRef.current = document.activeElement;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (openerRef.current && typeof openerRef.current.focus === "function") {
+        openerRef.current.focus();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (modalRef.current) {
+      const closeBtn = modalRef.current.querySelector<HTMLElement>('button[aria-label="Đóng"]');
+      if (closeBtn) {
+        closeBtn.focus();
+      } else {
+        const items = getFocusableElements(modalRef.current);
+        items[0]?.focus();
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Tab") {
+        if (!modalRef.current) return;
+        const items = getFocusableElements(modalRef.current);
+        if (items.length === 0) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+
+        if (event.shiftKey) {
+          if (document.activeElement === first || !modalRef.current.contains(document.activeElement)) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (document.activeElement === last || !modalRef.current.contains(document.activeElement)) {
+            event.preventDefault();
+            first.focus();
+          }
+        }
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        handleClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleClose]);
 
   return (
     <div
+      ref={modalRef}
       className="fixed inset-0 z-[80] grid place-items-center bg-[#071A33]/55 p-3 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
+      aria-labelledby="controlled-intake-dialog-title"
     >
       <div className="max-h-[94vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white shadow-2xl">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#E2ECF5] bg-white/95 px-6 py-4 backdrop-blur">
@@ -708,10 +809,10 @@ function Modal({
             <p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#2588E8]">
               Tiếp nhận có kiểm soát
             </p>
-            <h2 className="text-xl font-black text-[#102D5C]">{title}</h2>
+            <h2 id="controlled-intake-dialog-title" className="text-xl font-black text-[#102D5C]">{title}</h2>
           </div>
           <button
-            onClick={onClose}
+            onClick={handleClose}
             className="rounded-xl p-2 text-[#65758B] hover:bg-slate-100"
             aria-label="Đóng"
           >
@@ -729,6 +830,7 @@ function DetailDrawer({
   loading,
   canManage,
   directory,
+  hasNestedModal,
   onClose,
   onRefresh,
   onNewVersion
@@ -737,27 +839,111 @@ function DetailDrawer({
   loading: boolean;
   canManage: boolean;
   directory: Directory;
+  hasNestedModal?: boolean;
   onClose(): void;
   onRefresh(): void;
   onNewVersion(document: { id: string; title: string }): void;
 }) {
   const [tab, setTab] = useState<"overview" | "text" | "versions" | "permissions">("overview");
   const [message, setMessage] = useState("");
-  useEffect(() => {
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
+  const drawerRef = useRef<HTMLElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+  const hasEnteredFocusRef = useRef(false);
+
+  const handleClose = useCallback(() => {
+    onClose();
+    if (openerRef.current && typeof openerRef.current.focus === "function") {
+      openerRef.current.focus();
+    }
   }, [onClose]);
+
+  useEffect(() => {
+    if (!openerRef.current && typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {
+      if (document.activeElement !== document.body && !drawerRef.current?.contains(document.activeElement)) {
+        openerRef.current = document.activeElement;
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (openerRef.current && typeof openerRef.current.focus === "function") {
+        openerRef.current.focus();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!loading && detail && !hasEnteredFocusRef.current && drawerRef.current) {
+      hasEnteredFocusRef.current = true;
+      const closeBtn = drawerRef.current.querySelector<HTMLElement>('button[aria-label="Đóng"]');
+      if (closeBtn) {
+        closeBtn.focus();
+      } else {
+        const items = getFocusableElements(drawerRef.current);
+        items[0]?.focus();
+      }
+    }
+  }, [loading, detail]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Tab") {
+        if (hasNestedModal || !drawerRef.current) return;
+        if (typeof document !== "undefined") {
+          const dialogs = document.querySelectorAll('[role="dialog"]');
+          if (dialogs.length > 1) return;
+        }
+        const items = getFocusableElements(drawerRef.current);
+        if (items.length === 0) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+
+        if (event.shiftKey) {
+          if (document.activeElement === first || !drawerRef.current.contains(document.activeElement)) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (document.activeElement === last || !drawerRef.current.contains(document.activeElement)) {
+            event.preventDefault();
+            first.focus();
+          }
+        }
+      } else if (event.key === "Escape") {
+        if (hasNestedModal) return;
+        if (typeof document !== "undefined") {
+          const dialogs = document.querySelectorAll('[role="dialog"]');
+          if (dialogs.length > 1) return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        handleClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [hasNestedModal, handleClose]);
   if (loading || !detail)
     return (
       <div className="fixed inset-0 z-[70] flex justify-end bg-[#071A33]/25 backdrop-blur-sm">
+        <button className="flex-1" onClick={handleClose} aria-label="Đóng chi tiết" />
         <aside
           className="h-full w-full max-w-2xl space-y-5 bg-white p-6"
           role="status"
           aria-label="Đang tải chi tiết tài liệu"
         >
+          <div className="flex items-center justify-between pb-2 border-b border-[#E7EFF7]">
+            <span className="text-xs font-semibold text-[#65758B]">Đang tải chi tiết tài liệu...</span>
+            <button
+              type="button"
+              onClick={handleClose}
+              className="rounded-xl p-2 hover:bg-slate-100 text-[#65758B]"
+              aria-label="Đóng"
+            >
+              <X />
+            </button>
+          </div>
           <div className="skeleton h-8 w-4/5" />
           <div className="flex gap-2">
             <div className="skeleton h-7 w-24" />
@@ -799,8 +985,14 @@ function DetailDrawer({
   }
   return (
     <div className="fixed inset-0 z-[70] flex justify-end bg-[#071A33]/35 backdrop-blur-sm">
-      <button className="flex-1" onClick={onClose} aria-label="Đóng chi tiết" />
-      <aside className="h-full w-full max-w-3xl overflow-y-auto border-l border-[#DCE8F4] bg-[#F6FAFD] shadow-2xl">
+      <button className="flex-1" onClick={handleClose} aria-label="Đóng chi tiết" />
+      <aside
+        ref={drawerRef}
+        className="h-full w-full max-w-3xl overflow-y-auto border-l border-[#DCE8F4] bg-[#F6FAFD] shadow-2xl"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="document-detail-drawer-title"
+      >
         <div className="sticky top-0 z-10 border-b border-[#DCE8F4] bg-white/95 p-5 backdrop-blur">
           <div className="flex items-start justify-between gap-4">
             <div>
@@ -809,7 +1001,7 @@ function DetailDrawer({
                 <ClassificationBadge value={detail.document.classification} />
                 {latest && <ProcessingBadge value={latest.processingStatus} />}
               </div>
-              <h2 className="text-2xl font-semibold tracking-tight text-[#102D5C]">
+              <h2 id="document-detail-drawer-title" className="text-2xl font-semibold tracking-tight text-[#102D5C]">
                 {detail.document.title}
               </h2>
               <p className="mt-1 text-sm text-[#65758B]">
@@ -818,7 +1010,7 @@ function DetailDrawer({
               </p>
             </div>
             <button
-              onClick={onClose}
+              onClick={handleClose}
               className="rounded-xl p-2 hover:bg-slate-100"
               aria-label="Đóng"
             >

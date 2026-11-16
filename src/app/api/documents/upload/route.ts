@@ -8,11 +8,20 @@ import {
   processDocumentVersion
 } from "@/modules/documents/application/ingestion-service";
 import { FileValidationError } from "@/modules/files/application/file-validation";
+import { verifyRequestOrigin } from "@/modules/security/application/origin-guard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  const originResult = verifyRequestOrigin(request);
+  if (!originResult.valid) {
+    return NextResponse.json(
+      { error: "Forbidden: Invalid request origin." },
+      { status: 403 }
+    );
+  }
+
   const authorization = await authorizeApi("admin:access");
   if ("response" in authorization) return authorization.response;
   try {

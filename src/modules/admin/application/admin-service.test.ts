@@ -12,7 +12,9 @@ import {
 } from "@/modules/database/schema";
 import { eq, inArray } from "drizzle-orm";
 
-describe("adminService", () => {
+const suite = process.env.DATABASE_URL ? describe : describe.skip;
+
+suite("adminService", () => {
   it("getOverviewStats returns correct counts and breakdown", async () => {
     const stats = await adminService.getOverviewStats();
 

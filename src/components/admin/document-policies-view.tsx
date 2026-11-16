@@ -1,23 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import type {
   DocumentPolicyListItem,
   UpdateDocumentPolicyInput
 } from "@/modules/admin/application/admin-service";
 import type { ClearanceLevel } from "@/modules/authorization/domain/types";
-import {
-  Search,
-  Edit2,
-  ShieldAlert,
-  Building2,
-  CheckCircle2,
-  AlertTriangle,
-  X,
-  Check,
-  AlertCircle,
-  FileText
-} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface DocumentPoliciesViewProps {
@@ -41,6 +29,7 @@ export function DocumentPoliciesView({
 }: DocumentPoliciesViewProps) {
   const [policies, setPolicies] = useState<DocumentPolicyListItem[]>(initialPolicies);
   const [search, setSearch] = useState("");
+  const [clearanceFilter, setClearanceFilter] = useState<string>("");
   const [editingItem, setEditingItem] = useState<DocumentPolicyListItem | null>(null);
 
   // Form states
@@ -59,7 +48,12 @@ export function DocumentPoliciesView({
     null
   );
 
-  const openEditModal = (item: DocumentPolicyListItem) => {
+  const editOpenerRef = useRef<HTMLElement | null>(null);
+  const editDrawerRef = useRef<HTMLDivElement>(null);
+  const editCloseBtnRef = useRef<HTMLButtonElement>(null);
+
+  const openEditModal = (item: DocumentPolicyListItem, triggerEl?: HTMLElement) => {
+    editOpenerRef.current = triggerEl ?? (typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null);
     setEditingItem(item);
     setOwnerOrgUnitId(item.policy?.ownerOrgUnitId ?? allOrgUnits[0]?.id ?? "");
     setMinimumClearance(
@@ -75,10 +69,53 @@ export function DocumentPoliciesView({
     setFeedback(null);
   };
 
-  const closeEditModal = () => {
+  const closeEditModal = useCallback(() => {
     setEditingItem(null);
     setFeedback(null);
-  };
+    if (editOpenerRef.current && typeof editOpenerRef.current.focus === "function") {
+      try {
+        editOpenerRef.current.focus();
+      } catch {}
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!editingItem) return;
+    if (editCloseBtnRef.current) {
+      editCloseBtnRef.current.focus();
+    } else if (editDrawerRef.current) {
+      editDrawerRef.current.focus();
+    }
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        closeEditModal();
+      } else if (e.key === "Tab") {
+        if (!editDrawerRef.current) return;
+        const focusable = editDrawerRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey) {
+          if (document.activeElement === first || !editDrawerRef.current.contains(document.activeElement)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (document.activeElement === last || !editDrawerRef.current.contains(document.activeElement)) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [editingItem, closeEditModal]);
 
   const toggleArrayItem = (list: string[], setList: (v: string[]) => void, id: string) => {
     setList(list.includes(id) ? list.filter((i) => i !== id) : [...list, id]);
@@ -118,7 +155,7 @@ export function DocumentPoliciesView({
 
       setFeedback({
         type: "success",
-        text: "Đã cập nhật chính sách bảo mật tài liệu và ghi nhật ký kiểm toán."
+        text: "Đã cập nhật chính sách bảo mật tài liệu và ghi nhận nhật ký kiểm toán."
       });
 
       // Refresh list
@@ -143,144 +180,140 @@ export function DocumentPoliciesView({
 
   const filteredPolicies = policies.filter((p) => {
     const q = search.toLowerCase();
-    return (
+    const matchesClearance =
+      !clearanceFilter ||
+      (p.policy?.minimumClearance ?? p.classification) === clearanceFilter;
+    const matchesQuery =
       p.title.toLowerCase().includes(q) ||
       p.slug.toLowerCase().includes(q) ||
       (p.policy?.ownerOrgUnitName?.toLowerCase().includes(q) ?? false) ||
-      p.classification.toLowerCase().includes(q)
-    );
+      p.classification.toLowerCase().includes(q);
+    return matchesClearance && matchesQuery;
   });
 
   return (
-    <div className="space-y-4">
-      {/* Search Bar */}
-      <div className="surface-card flex items-center justify-between p-4">
-        <div className="relative flex-1 max-w-md">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#667085]" />
-          <input
-            type="text"
-            placeholder="Tìm theo tiêu đề, slug, đơn vị sở hữu..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-lg border border-[#D0D7E2] bg-white py-1.5 pl-9 pr-3 text-xs text-[#102D5C] placeholder:text-[#667085] focus:border-[#1756A9] focus:outline-none sm:text-sm"
-          />
-        </div>
-        <div className="text-xs font-medium text-[#667085]">
-          Hiển thị {filteredPolicies.length} / {policies.length} tài liệu
+    <div className="admin-view space-y-4">
+      {/* Subhead */}
+      <div className="admin-subhead">
+        <div>
+          <h2>Chính sách tài liệu</h2>
+          <p>Kiểm soát độ mật, phạm vi đơn vị và nhóm được tiếp cận.</p>
         </div>
       </div>
 
-      {/* Policies Table */}
-      <div className="surface-card overflow-x-auto">
-        <table className="w-full text-left text-xs sm:text-sm">
-          <thead className="border-b border-[#E6EBF2] bg-[#F8FAFC] text-[11px] font-semibold uppercase tracking-wider text-[#667085]">
+      {/* Toolbar */}
+      <div className="admin-toolbar">
+        <label htmlFor="admin-policy-query" className="admin-field admin-search">
+          <span>Tìm tài liệu</span>
+          <input
+            id="admin-policy-query"
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Tên tài liệu hoặc đơn vị chủ quản"
+          />
+        </label>
+        <label htmlFor="admin-policy-level" className="admin-field admin-filter">
+          <span>Mức độ mật</span>
+          <select
+            id="admin-policy-level"
+            value={clearanceFilter}
+            onChange={(e) => setClearanceFilter(e.target.value)}
+          >
+            <option value="">Tất cả mức độ</option>
+            {CLEARANCE_LEVELS.map((c) => (
+              <option key={c} value={c}>
+                {c === "RESTRICTED"
+                  ? "Tuyệt mật"
+                  : c === "CONFIDENTIAL"
+                    ? "Mật"
+                    : c === "INTERNAL"
+                      ? "Nội bộ"
+                      : "Công khai"}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span id="admin-policy-count" className="admin-count">
+          {filteredPolicies.length} / {policies.length} tài liệu
+        </span>
+      </div>
+
+      {/* Table */}
+      <div
+        className="admin-table-wrap"
+        role="region"
+        aria-label="Bảng chính sách tài liệu"
+        tabIndex={0}
+      >
+        <table className="admin-table">
+          <thead>
             <tr>
-              <th className="py-3 px-4">Tài liệu</th>
-              <th className="py-3 px-4">Phiên bản chính sách</th>
-              <th className="py-3 px-4">Đơn vị chủ quản</th>
-              <th className="py-3 px-4">Độ mật tối thiểu</th>
-              <th className="py-3 px-4">Ràng buộc nâng cao</th>
-              <th className="py-3 px-4 text-right">Thao tác</th>
+              <th scope="col">Tài liệu</th>
+              <th scope="col">Đơn vị chủ quản</th>
+              <th scope="col">Độ mật</th>
+              <th scope="col">Nhóm giới hạn</th>
+              <th scope="col">Thao tác</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#F0F4F8]">
+          <tbody id="admin-policy-rows">
             {filteredPolicies.length === 0 ? (
               <tr>
-                <td colSpan={6} className="py-8 text-center text-[#667085]">
-                  Không tìm thấy tài liệu nào.
+                <td colSpan={5}>
+                  <div className="admin-empty">
+                    Không tìm thấy tài liệu. Thử từ khóa hoặc mức độ mật khác.
+                  </div>
                 </td>
               </tr>
             ) : (
-              filteredPolicies.map((p) => {
-                const isV2 = p.policyType === "V2_POLICY";
+              filteredPolicies.map((item) => {
+                const clearance = item.policy?.minimumClearance ?? item.classification;
+                const clearanceLabel =
+                  clearance === "RESTRICTED"
+                    ? "Tuyệt mật"
+                    : clearance === "CONFIDENTIAL"
+                      ? "Mật"
+                      : clearance === "INTERNAL"
+                        ? "Nội bộ"
+                        : "Công khai";
+                const isWarn = clearance === "RESTRICTED" || clearance === "CONFIDENTIAL";
+                const groups = item.policy?.requiredRestrictedGroups || [];
+
                 return (
-                  <tr key={p.documentId} className="transition-colors hover:bg-[#F8FAFC]">
-                    <td className="py-3 px-4 max-w-xs">
-                      <div className="flex items-start gap-2">
-                        <FileText size={16} className="text-[#1756A9] shrink-0 mt-0.5" />
-                        <div>
-                          <div className="font-semibold text-[#102D5C] line-clamp-1">{p.title}</div>
-                          <div className="font-mono text-[11px] text-[#667085]">{p.slug}</div>
-                        </div>
-                      </div>
+                  <tr key={item.documentId}>
+                    <td>
+                      <strong>{item.title}</strong>
+                      <small>{item.slug}</small>
                     </td>
-
-                    <td className="py-3 px-4">
-                      {isV2 ? (
-                        <span
-                          data-testid={`badge-policy-v2-${p.documentId}`}
-                          className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-[#1756A9] border border-blue-200"
-                        >
-                          <CheckCircle2 size={12} />
-                          V2_POLICY
-                        </span>
-                      ) : (
-                        <span
-                          data-testid={`badge-policy-legacy-${p.documentId}`}
-                          className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 border border-slate-300"
-                        >
-                          LEGACY_V1
-                        </span>
-                      )}
-                    </td>
-
-                    <td className="py-3 px-4">
-                      {p.policy?.ownerOrgUnitName ? (
-                        <div className="flex items-center gap-1.5 font-medium text-[#102D5C]">
-                          <Building2 size={13} className="text-[#1756A9]" />
-                          <span>{p.policy.ownerOrgUnitName}</span>
-                        </div>
-                      ) : (
-                        <span className="text-[#98A2B3] italic">Chưa xác định</span>
-                      )}
-                    </td>
-
-                    <td className="py-3 px-4">
-                      <span
-                        className={cn(
-                          "inline-block rounded px-2 py-0.5 text-[11px] font-semibold",
-                          p.classification === "STRICTLY_CONFIDENTIAL"
-                            ? "bg-red-100 text-red-800"
-                            : p.classification === "RESTRICTED"
-                              ? "bg-purple-100 text-purple-800"
-                              : p.classification === "CONFIDENTIAL"
-                                ? "bg-blue-100 text-blue-800"
-                                : "bg-slate-100 text-slate-800"
-                        )}
-                      >
-                        {p.policy?.minimumClearance ?? p.classification}
+                    <td>{item.policy?.ownerOrgUnitName || "Chưa xác định"}</td>
+                    <td>
+                      <span className={cn("admin-badge", isWarn && "warn")}>
+                        {clearanceLabel}
                       </span>
                     </td>
-
-                    <td className="py-3 px-4">
-                      <div className="space-y-0.5 text-[11px] text-[#475467]">
-                        {p.policy?.requiredRestrictedGroups.length ? (
-                          <div className="flex items-center gap-1 text-amber-800 font-medium">
-                            <ShieldAlert size={12} />
-                            <span>{p.policy.requiredRestrictedGroups.length} nhóm giới hạn</span>
-                          </div>
-                        ) : null}
-                        {p.policy?.explicitUserDenies.length ? (
-                          <div className="flex items-center gap-1 text-red-700 font-semibold">
-                            <AlertTriangle size={12} />
-                            <span>{p.policy.explicitUserDenies.length} từ chối đích danh</span>
-                          </div>
-                        ) : null}
-                        {!p.policy?.requiredRestrictedGroups.length &&
-                          !p.policy?.explicitUserDenies.length && (
-                            <span className="text-[#98A2B3]">Tiêu chuẩn</span>
-                          )}
-                      </div>
+                    <td>
+                      {groups.length > 0 ? (
+                        <div className="admin-tags">
+                          {groups.map((g) => (
+                            <span key={g.id} className="admin-badge">
+                              {g.name}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <small className="text-[var(--muted)]">Không giới hạn theo nhóm</small>
+                      )}
                     </td>
-
-                    <td className="py-3 px-4 text-right">
+                    <td>
                       <button
                         type="button"
-                        onClick={() => openEditModal(p)}
-                        className="btn-secondary h-8 px-2.5 text-xs text-[#1756A9] hover:border-[#1756A9]"
+                        className="admin-link"
+                        data-admin-action="edit-policy"
+                        data-id={item.documentId}
+                        onClick={(e) => openEditModal(item, e.currentTarget)}
+                        aria-label={`Chỉnh chính sách ${item.title}`}
                       >
-                        <Edit2 size={13} />
-                        Cấu hình
+                        Chỉnh chính sách
                       </button>
                     </td>
                   </tr>
@@ -291,343 +324,167 @@ export function DocumentPoliciesView({
         </table>
       </div>
 
-      {/* Policy Edit Modal */}
+      {/* Edit Drawer */}
       {editingItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
-          <div className="surface-card max-h-[90vh] w-full max-w-3xl overflow-y-auto p-6 shadow-xl">
-            <div className="flex items-center justify-between border-b border-[#E6EBF2] pb-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="admin-policy-edit-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={closeEditModal}
+        >
+          <div
+            ref={editDrawerRef}
+            tabIndex={-1}
+            className="surface-card admin-drawer max-h-[90vh] w-full max-w-xl overflow-y-auto p-6 shadow-xl rounded-xl outline-none"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="workspace-drawer-header flex items-center justify-between border-b border-[var(--line)] pb-4 mb-4">
               <div>
-                <h3 className="text-base font-bold text-[#102D5C]">
-                  Cấu hình Chính sách Bảo mật Tài liệu
-                </h3>
-                <p className="font-medium text-xs text-[#475467]">{editingItem.title}</p>
-                <p className="font-mono text-[11px] text-[#667085]">{editingItem.slug}</p>
+                <h3 id="admin-policy-edit-title" className="text-base font-bold text-[var(--ink)]">Chính sách truy cập</h3>
+                <p className="text-xs text-[var(--muted)]">{editingItem.title}</p>
               </div>
               <button
+                ref={editCloseBtnRef}
                 type="button"
                 onClick={closeEditModal}
-                className="grid h-8 w-8 place-items-center rounded-lg text-[#667085] hover:bg-[#F0F4F8]"
+                className="admin-button"
+                aria-label="Đóng chỉnh sửa chính sách"
               >
-                <X size={18} />
+                Đóng
               </button>
             </div>
 
-            <form onSubmit={handleSave} className="mt-4 space-y-4">
+            <form onSubmit={handleSave} className="admin-form">
               {feedback && (
                 <div
                   className={cn(
-                    "flex items-center gap-2 rounded-lg p-3 text-xs",
+                    "p-3 rounded-lg text-xs",
                     feedback.type === "success"
-                      ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                      : "bg-red-50 text-red-800 border border-red-200"
+                      ? "bg-emerald-50 text-emerald-800"
+                      : "bg-red-50 text-red-800"
                   )}
                 >
-                  {feedback.type === "success" ? <Check size={16} /> : <AlertCircle size={16} />}
-                  <span>{feedback.text}</span>
+                  {feedback.text}
                 </div>
               )}
 
-              {/* Absolute Deny Warning Alert */}
-              <div className="rounded-lg border border-red-200 bg-red-50/80 p-3 text-xs text-red-900 leading-relaxed">
-                <div className="flex items-start gap-2">
-                  <AlertTriangle size={16} className="text-red-700 shrink-0 mt-0.5" />
-                  <div>
-                    <strong className="font-bold text-red-950">
-                      Quy tắc Cốt lõi: Explicit Deny là Tuyệt đối (Absolute Deny)
-                    </strong>
-                    <p className="mt-0.5">
-                      Bất kỳ cán bộ nào có tên trong danh sách <em>Explicit Denies</em> sẽ bị từ
-                      chối truy cập ngay lập tức ở Bước 3 của quy trình đánh giá, kể cả khi họ thuộc
-                      đúng phòng ban, có chức danh cao nhất hoặc thỏa mãn các điều kiện còn lại.
-                    </p>
-                  </div>
-                </div>
-              </div>
+              <label htmlFor="admin-policy-edit-org" className="admin-field">
+                <span>Đơn vị chủ quản</span>
+                <select
+                  id="admin-policy-edit-org"
+                  value={ownerOrgUnitId}
+                  onChange={(e) => setOwnerOrgUnitId(e.target.value)}
+                  required
+                >
+                  {allOrgUnits.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
 
-              {/* Owner Org Unit & Minimum Clearance */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-[#102D5C] mb-1">
-                    Đơn vị chủ quản (Owner Org Unit) *
-                  </label>
+              <div className="admin-form-grid">
+                <label htmlFor="admin-policy-edit-clearance" className="admin-field">
+                  <span>Độ mật tối thiểu</span>
                   <select
-                    value={ownerOrgUnitId}
-                    onChange={(e) => setOwnerOrgUnitId(e.target.value)}
-                    className="w-full rounded-lg border border-[#D0D7E2] bg-white p-2 text-xs sm:text-sm text-[#102D5C] focus:border-[#1756A9] focus:outline-none"
-                    required
-                  >
-                    {allOrgUnits.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.code} - {u.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#102D5C] mb-1">
-                    Độ mật tối thiểu (Minimum Clearance) *
-                  </label>
-                  <select
+                    id="admin-policy-edit-clearance"
                     value={minimumClearance}
                     onChange={(e) => setMinimumClearance(e.target.value as ClearanceLevel)}
-                    className="w-full rounded-lg border border-[#D0D7E2] bg-white p-2 text-xs sm:text-sm text-[#102D5C] focus:border-[#1756A9] focus:outline-none"
-                    required
                   >
                     {CLEARANCE_LEVELS.map((c) => (
                       <option key={c} value={c}>
-                        {c}
+                        {c === "RESTRICTED"
+                          ? "Tuyệt mật"
+                          : c === "CONFIDENTIAL"
+                            ? "Mật"
+                            : c === "INTERNAL"
+                              ? "Nội bộ"
+                              : "Công khai"}
                       </option>
                     ))}
                   </select>
-                </div>
-              </div>
-
-              {/* Include Descendants Checkbox */}
-              <div className="rounded-lg border border-[#E6EBF2] bg-[#F8FAFC] p-3">
-                <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-[#102D5C]">
-                  <input
-                    type="checkbox"
-                    checked={includeDescendants}
-                    onChange={(e) => setIncludeDescendants(e.target.checked)}
-                    className="rounded text-[#1756A9] focus:ring-0"
-                  />
-                  <span>Áp dụng cho toàn bộ đơn vị cấp dưới trực thuộc (Include Descendants)</span>
+                </label>
+                <label htmlFor="admin-policy-edit-descendants" className="admin-field">
+                  <span>Phạm vi cấp dưới</span>
+                  <select
+                    id="admin-policy-edit-descendants"
+                    value={includeDescendants ? "true" : "false"}
+                    onChange={(e) => setIncludeDescendants(e.target.value === "true")}
+                  >
+                    <option value="true">Bao gồm đơn vị cấp dưới</option>
+                    <option value="false">Chỉ đơn vị trực tiếp</option>
+                  </select>
                 </label>
               </div>
 
-              {/* Allowed Org Units Multi-select */}
-              <div>
-                <label className="block text-xs font-semibold text-[#102D5C] mb-1">
-                  Đơn vị được cấp quyền (Allowed Org Units - ngoài đơn vị chủ quản)
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-36 overflow-y-auto rounded-lg border border-[#E6EBF2] p-2 bg-[#F8FAFC]">
-                  {allOrgUnits.map((unit) => {
-                    const checked = allowedOrgUnitIds.includes(unit.id);
-                    return (
-                      <label
-                        key={unit.id}
-                        className={cn(
-                          "flex items-center gap-2 rounded p-1 text-xs cursor-pointer",
-                          checked
-                            ? "bg-blue-50 text-[#1756A9] font-medium"
-                            : "text-[#475467] hover:bg-white"
-                        )}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() =>
-                            toggleArrayItem(allowedOrgUnitIds, setAllowedOrgUnitIds, unit.id)
-                          }
-                          className="rounded text-[#1756A9] focus:ring-0"
-                        />
-                        <span className="truncate">
-                          {unit.code} - {unit.name}
-                        </span>
-                      </label>
-                    );
-                  })}
+              <fieldset>
+                <legend className="text-xs font-semibold text-[var(--ink)] mb-2">
+                  Vai trò được phép
+                </legend>
+                <div className="admin-check-list max-h-40 overflow-y-auto">
+                  {allFunctionalRoles.map((role) => (
+                    <label key={role.id} className="admin-check">
+                      <input
+                        type="checkbox"
+                        checked={allowedFunctionalRoleIds.includes(role.id)}
+                        onChange={() =>
+                          toggleArrayItem(
+                            allowedFunctionalRoleIds,
+                            setAllowedFunctionalRoleIds,
+                            role.id
+                          )
+                        }
+                      />
+                      <span>{role.name}</span>
+                    </label>
+                  ))}
                 </div>
-              </div>
+              </fieldset>
 
-              {/* Allowed Positions Multi-select */}
-              <div>
-                <label className="block text-xs font-semibold text-[#102D5C] mb-1">
-                  Chức danh bắt buộc (Allowed Positions - nếu để trống sẽ không lọc chức danh)
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-32 overflow-y-auto rounded-lg border border-[#E6EBF2] p-2 bg-[#F8FAFC]">
-                  {allPositions.map((pos) => {
-                    const checked = allowedPositionIds.includes(pos.id);
-                    return (
-                      <label
-                        key={pos.id}
-                        className={cn(
-                          "flex items-center gap-2 rounded p-1 text-xs cursor-pointer",
-                          checked
-                            ? "bg-blue-50 text-[#1756A9] font-medium"
-                            : "text-[#475467] hover:bg-white"
-                        )}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() =>
-                            toggleArrayItem(allowedPositionIds, setAllowedPositionIds, pos.id)
-                          }
-                          className="rounded text-[#1756A9] focus:ring-0"
-                        />
-                        <span className="truncate">
-                          {pos.code} - {pos.name}
-                        </span>
-                      </label>
-                    );
-                  })}
+              <fieldset>
+                <legend className="text-xs font-semibold text-[var(--ink)] mb-2">
+                  Nhóm giới hạn bắt buộc
+                </legend>
+                <div className="admin-check-list">
+                  {allRestrictedGroups.map((group) => (
+                    <label key={group.id} className="admin-check">
+                      <input
+                        type="checkbox"
+                        checked={requiredRestrictedGroupIds.includes(group.id)}
+                        onChange={() =>
+                          toggleArrayItem(
+                            requiredRestrictedGroupIds,
+                            setRequiredRestrictedGroupIds,
+                            group.id
+                          )
+                        }
+                      />
+                      <span>{group.name}</span>
+                    </label>
+                  ))}
                 </div>
-              </div>
+              </fieldset>
 
-              {/* Allowed Functional Roles Multi-select */}
-              <div>
-                <label className="block text-xs font-semibold text-[#102D5C] mb-1">
-                  Vai trò chức năng bắt buộc (Allowed Functional Roles - nếu để trống sẽ không lọc
-                  vai trò)
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-32 overflow-y-auto rounded-lg border border-[#E6EBF2] p-2 bg-[#F8FAFC]">
-                  {allFunctionalRoles.map((role) => {
-                    const checked = allowedFunctionalRoleIds.includes(role.id);
-                    return (
-                      <label
-                        key={role.id}
-                        className={cn(
-                          "flex items-center gap-2 rounded p-1 text-xs cursor-pointer",
-                          checked
-                            ? "bg-blue-50 text-[#1756A9] font-medium"
-                            : "text-[#475467] hover:bg-white"
-                        )}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() =>
-                            toggleArrayItem(
-                              allowedFunctionalRoleIds,
-                              setAllowedFunctionalRoleIds,
-                              role.id
-                            )
-                          }
-                          className="rounded text-[#1756A9] focus:ring-0"
-                        />
-                        <span className="truncate">
-                          {role.code} - {role.name}
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
+              <p className="admin-note">
+                Nếu chọn nhiều nhóm giới hạn, người dùng phải thuộc tất cả các nhóm đã chọn. Quyền
+                quản trị kỹ thuật không thay thế điều kiện này.
+              </p>
 
-              {/* Required Restricted Groups */}
-              <div>
-                <label className="block text-xs font-semibold text-[#102D5C] mb-1">
-                  Bắt buộc thuộc Nhóm giới hạn (Required Restricted Groups)
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg border border-[#E6EBF2] p-2 bg-[#F8FAFC]">
-                  {allRestrictedGroups.map((g) => {
-                    const checked = requiredRestrictedGroupIds.includes(g.id);
-                    return (
-                      <label
-                        key={g.id}
-                        className={cn(
-                          "flex items-center gap-2 rounded p-1.5 text-xs cursor-pointer",
-                          checked
-                            ? "bg-amber-50 text-amber-900 font-medium"
-                            : "text-[#475467] hover:bg-white"
-                        )}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() =>
-                            toggleArrayItem(
-                              requiredRestrictedGroupIds,
-                              setRequiredRestrictedGroupIds,
-                              g.id
-                            )
-                          }
-                          className="rounded text-amber-600 focus:ring-0"
-                        />
-                        <span className="truncate">{g.name}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Explicit Grants & Denies Dual Column */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-emerald-800 mb-1">
-                    Cấp quyền đích danh (Explicit User Grants)
-                  </label>
-                  <div className="max-h-36 overflow-y-auto rounded-lg border border-emerald-200 p-2 bg-emerald-50/40">
-                    {allUsers.map((u) => {
-                      const checked = explicitGrantIds.includes(u.id);
-                      return (
-                        <label
-                          key={u.id}
-                          className={cn(
-                            "flex items-center gap-2 rounded p-1 text-xs cursor-pointer",
-                            checked
-                              ? "bg-emerald-100/70 font-semibold text-emerald-900"
-                              : "text-[#475467] hover:bg-white"
-                          )}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() =>
-                              toggleArrayItem(explicitGrantIds, setExplicitGrantIds, u.id)
-                            }
-                            className="rounded text-emerald-600 focus:ring-0"
-                          />
-                          <span className="truncate">
-                            {u.name} ({u.email})
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-red-800 mb-1">
-                    Từ chối đích danh (Explicit User Denies - Tuyệt đối)
-                  </label>
-                  <div className="max-h-36 overflow-y-auto rounded-lg border border-red-200 p-2 bg-red-50/40">
-                    {allUsers.map((u) => {
-                      const checked = explicitDenyIds.includes(u.id);
-                      return (
-                        <label
-                          key={u.id}
-                          className={cn(
-                            "flex items-center gap-2 rounded p-1 text-xs cursor-pointer",
-                            checked
-                              ? "bg-red-100/80 font-semibold text-red-950"
-                              : "text-[#475467] hover:bg-white"
-                          )}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() =>
-                              toggleArrayItem(explicitDenyIds, setExplicitDenyIds, u.id)
-                            }
-                            className="rounded text-red-600 focus:ring-0"
-                          />
-                          <span className="truncate">
-                            {u.name} ({u.email})
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-
-              {/* Actions */}
-              <div className="flex items-center justify-end gap-2 border-t border-[#E6EBF2] pt-4">
+              <div className="admin-actions">
                 <button
                   type="button"
                   onClick={closeEditModal}
                   disabled={isSaving}
-                  className="btn-secondary text-xs sm:text-sm"
+                  className="admin-button"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="btn-primary text-xs sm:text-sm"
+                  className="admin-button primary"
                 >
                   {isSaving ? "Đang lưu..." : "Lưu chính sách"}
                 </button>

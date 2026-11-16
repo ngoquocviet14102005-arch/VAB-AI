@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   ClamAvFileScanner,
   ScannerSecurityError,
@@ -72,6 +72,25 @@ describe("ClamAV Malware Scanner Adapter", () => {
     it("returns ClamAvFileScanner when mode is clamav", () => {
       const clamav = getFileScanner(storage, "clamav");
       expect(clamav).toBeInstanceOf(ClamAvFileScanner);
+    });
+
+    it("throws when mode is invalid", () => {
+      expect(() => getFileScanner(storage, "invalid" as unknown as "dev")).toThrow("Invalid scanner configuration");
+    });
+
+    it("throws when NODE_ENV is production and dev scanner is requested", () => {
+      vi.stubEnv("NODE_ENV", "production");
+      vi.stubEnv("FILE_SCANNER", "dev");
+      expect(() => getFileScanner(storage, "dev")).toThrow("DevelopmentFileScanner cannot be used in production");
+      expect(() => getFileScanner(storage)).toThrow("DevelopmentFileScanner cannot be used in production");
+      vi.unstubAllEnvs();
+    });
+
+    it("rejects DevelopmentFileScanner in production even if FILE_SCANNER is dev", async () => {
+      vi.stubEnv("NODE_ENV", "production");
+      vi.stubEnv("FILE_SCANNER", "dev");
+      expect(() => new DevelopmentFileScanner(storage)).toThrow("A production malware scanner is required");
+      vi.unstubAllEnvs();
     });
 
     it("correctly reports offline state when daemon is not running", async () => {

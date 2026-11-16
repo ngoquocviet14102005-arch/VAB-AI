@@ -36,7 +36,10 @@ test("Phase 4 source reauthorization, case workflow, files and knowledge search"
     .getAttribute("href");
   expect(sourceDownloadUrl).toBeTruthy();
   expect((await page.request.get(sourceDownloadUrl!)).status()).toBe(200);
-  await page.getByRole("button", { name: "Đóng", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Nguồn tham khảo" })
+    .getByRole("button", { name: "Đóng nguồn", exact: true })
+    .click();
 
   const db = postgres(process.env.DATABASE_URL!, { max: 1 });
   const permissionId = randomUUID();
@@ -46,7 +49,10 @@ test("Phase 4 source reauthorization, case workflow, files and knowledge search"
     await selectedCitation.click();
     await expect(page.getByTestId("source-viewer")).toContainText("Nguồn không khả dụng");
     expect((await page.request.get(sourceDownloadUrl!)).status()).toBe(404);
-    await page.getByRole("button", { name: "Đóng", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "Nguồn tham khảo" })
+      .getByRole("button", { name: "Đóng nguồn", exact: true })
+      .click();
   } finally {
     await db`delete from document_permissions where id=${permissionId}`;
     await db.end();
@@ -59,7 +65,11 @@ test("Phase 4 source reauthorization, case workflow, files and knowledge search"
   await dialog.getByLabel("Mô tả tình huống").fill("Synthetic Phase 4 evidence review");
   await dialog.getByRole("button", { name: "Tạo tình huống", exact: true }).click();
   await expect(page).toHaveURL(/\/app\/cases\?case=/, { timeout: 30_000 });
-  await expect(page.getByRole("heading", { name: "E2E identity review" })).toBeVisible();
+  await expect(
+    page
+      .getByRole("dialog", { name: "Chi tiết tình huống: E2E identity review" })
+      .getByRole("heading", { name: "E2E identity review" })
+  ).toBeVisible();
   const caseId = new URL(page.url()).searchParams.get("case")!;
   await page.getByLabel("Tải tệp").setInputFiles({
     name: "phase4-evidence.txt",
@@ -100,7 +110,9 @@ test("Phase 4 source reauthorization, case workflow, files and knowledge search"
     .getByRole("button", { name: /Customer identity verification SOP/ })
     .first()
     .click();
-  await expect(page.getByTestId("source-viewer")).toContainText("Trích đoạn liên quan");
+  await expect(
+    page.getByTestId("source-viewer").getByRole("tab", { name: "Trích đoạn", exact: true })
+  ).toBeVisible();
 
   const other = await browser.newContext();
   const creditPage = await other.newPage();
@@ -113,7 +125,10 @@ test("Phase 4 source reauthorization, case workflow, files and knowledge search"
   await other.close();
 
   await page.goto(`/app/cases?case=${caseId}`);
-  await expect(page.getByRole("heading", { name: "E2E identity review" })).toBeVisible();
-  await page.getByRole("link", { name: "Mở cuộc hội thoại liên quan" }).click();
+  const reopenedCase = page.getByRole("dialog", {
+    name: "Chi tiết tình huống: E2E identity review"
+  });
+  await expect(reopenedCase.getByRole("heading", { name: "E2E identity review" })).toBeVisible();
+  await reopenedCase.getByRole("link", { name: "Mở cuộc hội thoại liên quan" }).click();
   await expect(page).toHaveURL(/\/app\?conversation=/);
 });

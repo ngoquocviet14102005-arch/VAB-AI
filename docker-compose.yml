@@ -17,8 +17,11 @@ services:
     profiles: ["full"]
     env_file: .env.local
     ports: ["3000:3000"]
+    volumes:
+      - vab_storage:/app/.data/storage
     depends_on:
       postgres:
         condition: service_healthy
 volumes:
   vab_postgres:
+  vab_storage:

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { and, eq, inArray } from "drizzle-orm";
+import { z } from "zod";
 import { getDb } from "@/modules/database/client";
 import {
   documentAccessPolicies,
@@ -126,15 +127,17 @@ export interface UserAdminItem {
   }>;
 }
 
-export interface UpdateUserAssignmentInput {
-  userId: string;
-  orgUnitId: string;
-  positionId?: string | null;
-  clearance: ClearanceLevel;
-  accessScope: AccessScope;
-  functionalRoleIds: string[];
-  restrictedGroupIds: string[];
-}
+export const updateUserAssignmentSchema = z.object({
+  userId: z.string().uuid(),
+  orgUnitId: z.string().uuid(),
+  positionId: z.string().uuid().nullable().optional(),
+  clearance: z.enum(["PUBLIC", "INTERNAL", "CONFIDENTIAL", "RESTRICTED"]),
+  accessScope: z.enum(["SELF", "ORG_UNIT", "SELF_AND_DESCENDANTS", "EXPLICIT", "BANK_WIDE"]),
+  functionalRoleIds: z.array(z.string().uuid()).default([]),
+  restrictedGroupIds: z.array(z.string().uuid()).default([])
+});
+
+export type UpdateUserAssignmentInput = z.infer<typeof updateUserAssignmentSchema>;
 
 export interface DocumentPolicyListItem {
   documentId: string;
@@ -160,18 +163,20 @@ export interface DocumentPolicyListItem {
   } | null;
 }
 
-export interface UpdateDocumentPolicyInput {
-  documentId: string;
-  ownerOrgUnitId: string;
-  minimumClearance: ClearanceLevel;
-  includeDescendants: boolean;
-  allowedOrgUnitIds: string[];
-  allowedPositionIds: string[];
-  allowedFunctionalRoleIds: string[];
-  requiredRestrictedGroupIds: string[];
-  explicitUserGrantIds: string[];
-  explicitUserDenyIds: string[];
-}
+export const updateDocumentPolicySchema = z.object({
+  documentId: z.string().uuid(),
+  ownerOrgUnitId: z.string().uuid(),
+  minimumClearance: z.enum(["PUBLIC", "INTERNAL", "CONFIDENTIAL", "RESTRICTED"]),
+  includeDescendants: z.boolean().default(false),
+  allowedOrgUnitIds: z.array(z.string().uuid()).default([]),
+  allowedPositionIds: z.array(z.string().uuid()).default([]),
+  allowedFunctionalRoleIds: z.array(z.string().uuid()).default([]),
+  requiredRestrictedGroupIds: z.array(z.string().uuid()).default([]),
+  explicitUserGrantIds: z.array(z.string().uuid()).default([]),
+  explicitUserDenyIds: z.array(z.string().uuid()).default([])
+});
+
+export type UpdateDocumentPolicyInput = z.infer<typeof updateDocumentPolicySchema>;
 
 export interface RestrictedGroupItem {
   id: string;
@@ -539,138 +544,161 @@ export const adminService = {
    */
   async updateUserAssignment(
     actorId: string,
-    input: UpdateUserAssignmentInput
+    rawInput: UpdateUserAssignmentInput
   ): Promise<{ success: boolean; message: string }> {
+    const input = updateUserAssignmentSchema.parse(rawInput);
     const db = getDb();
 
-    // 1. Validate user exists
-    const [targetUser] = await db
-      .select({ id: users.id })
-      .from(users)
-      .where(eq(users.id, input.userId))
-      .limit(1);
-    if (!targetUser) throw new Error("USER_NOT_FOUND");
+    await db.transaction(async (tx) => {
+      // 1. Validate user exists
+      const [targetUser] = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.id, input.userId))
+        .limit(1);
+      if (!targetUser) throw new Error("USER_NOT_FOUND");
 
-    // 2. Validate org unit exists
-    const [targetUnit] = await db
-      .select({ id: orgUnits.id })
-      .from(orgUnits)
-      .where(eq(orgUnits.id, input.orgUnitId))
-      .limit(1);
-    if (!targetUnit) throw new Error("ORG_UNIT_NOT_FOUND");
+      // 2. Validate org unit exists
+      const [targetUnit] = await tx
+        .select({ id: orgUnits.id })
+        .from(orgUnits)
+        .where(eq(orgUnits.id, input.orgUnitId))
+        .limit(1);
+      if (!targetUnit) throw new Error("ORG_UNIT_NOT_FOUND");
 
-    // 3. Validate clearance
-    const validClearances: ClearanceLevel[] = ["PUBLIC", "INTERNAL", "CONFIDENTIAL", "RESTRICTED"];
-    if (!validClearances.includes(input.clearance)) throw new Error("INVALID_CLEARANCE");
+      // 3. Validate position exists if provided
+      if (input.positionId) {
+        const [pos] = await tx
+          .select({ id: positions.id })
+          .from(positions)
+          .where(eq(positions.id, input.positionId))
+          .limit(1);
+        if (!pos) throw new Error("POSITION_NOT_FOUND");
+      }
 
-    // 4. Validate access scope
-    const validScopes: AccessScope[] = [
-      "SELF",
-      "ORG_UNIT",
-      "SELF_AND_DESCENDANTS",
-      "EXPLICIT",
-      "BANK_WIDE"
-    ];
-    if (!validScopes.includes(input.accessScope)) throw new Error("INVALID_ACCESS_SCOPE");
+      // 4. Validate functional roles exist
+      if (input.functionalRoleIds.length > 0) {
+        const uniqueRoleIds = [...new Set(input.functionalRoleIds)];
+        const rolesList = await tx
+          .select({ id: functionalRoles.id })
+          .from(functionalRoles)
+          .where(inArray(functionalRoles.id, uniqueRoleIds));
+        if (rolesList.length !== uniqueRoleIds.length) {
+          throw new Error("INVALID_FUNCTIONAL_ROLE_ID");
+        }
+      }
 
-    // 5. Update userOrgAssignments
-    const [existingAssignment] = await db
-      .select({ id: userOrgAssignments.id })
-      .from(userOrgAssignments)
-      .where(eq(userOrgAssignments.userId, input.userId))
-      .limit(1);
+      // 5. Validate restricted groups exist
+      if (input.restrictedGroupIds.length > 0) {
+        const uniqueGroupIds = [...new Set(input.restrictedGroupIds)];
+        const groupsList = await tx
+          .select({ id: restrictedGroups.id })
+          .from(restrictedGroups)
+          .where(inArray(restrictedGroups.id, uniqueGroupIds));
+        if (groupsList.length !== uniqueGroupIds.length) {
+          throw new Error("INVALID_RESTRICTED_GROUP_ID");
+        }
+      }
 
-    if (existingAssignment) {
-      await db
-        .update(userOrgAssignments)
-        .set({
+      // 6. Update userOrgAssignments
+      const [existingAssignment] = await tx
+        .select({ id: userOrgAssignments.id })
+        .from(userOrgAssignments)
+        .where(eq(userOrgAssignments.userId, input.userId))
+        .limit(1);
+
+      if (existingAssignment) {
+        await tx
+          .update(userOrgAssignments)
+          .set({
+            orgUnitId: input.orgUnitId,
+            positionId: input.positionId ?? null,
+            clearance: input.clearance,
+            accessScope: input.accessScope,
+            assignedById: actorId
+          })
+          .where(eq(userOrgAssignments.id, existingAssignment.id));
+      } else {
+        await tx.insert(userOrgAssignments).values({
+          userId: input.userId,
           orgUnitId: input.orgUnitId,
           positionId: input.positionId ?? null,
           clearance: input.clearance,
           accessScope: input.accessScope,
+          isPrimary: true,
           assignedById: actorId
+        });
+      }
+
+      // 7. Sync Functional Roles. The current admin form manages one org assignment,
+      // so selected roles must remain scoped to that org unit. Preserve an existing
+      // matching row when possible so an unchanged save stays idempotent.
+      const existingRoleAssignments = await tx
+        .select({
+          id: userFunctionalRoleAssignments.id,
+          functionalRoleId: userFunctionalRoleAssignments.functionalRoleId,
+          orgUnitId: userFunctionalRoleAssignments.orgUnitId
         })
-        .where(eq(userOrgAssignments.id, existingAssignment.id));
-    } else {
-      await db.insert(userOrgAssignments).values({
-        userId: input.userId,
-        orgUnitId: input.orgUnitId,
-        positionId: input.positionId ?? null,
-        clearance: input.clearance,
-        accessScope: input.accessScope,
-        isPrimary: true,
-        assignedById: actorId
-      });
-    }
+        .from(userFunctionalRoleAssignments)
+        .where(eq(userFunctionalRoleAssignments.userId, input.userId));
+      const selectedRoleIds = new Set(input.functionalRoleIds);
 
-    // 6. Sync Functional Roles. The current admin form manages one org assignment,
-    // so selected roles must remain scoped to that org unit. Preserve an existing
-    // matching row when possible so an unchanged save stays idempotent.
-    const existingRoleAssignments = await db
-      .select({
-        id: userFunctionalRoleAssignments.id,
-        functionalRoleId: userFunctionalRoleAssignments.functionalRoleId,
-        orgUnitId: userFunctionalRoleAssignments.orgUnitId
-      })
-      .from(userFunctionalRoleAssignments)
-      .where(eq(userFunctionalRoleAssignments.userId, input.userId));
-    const selectedRoleIds = new Set(input.functionalRoleIds);
-
-    for (const assignment of existingRoleAssignments) {
-      if (!selectedRoleIds.has(assignment.functionalRoleId)) {
-        await db
-          .delete(userFunctionalRoleAssignments)
-          .where(eq(userFunctionalRoleAssignments.id, assignment.id));
-      }
-    }
-
-    for (const functionalRoleId of selectedRoleIds) {
-      const matchingAssignments = existingRoleAssignments
-        .filter((assignment) => assignment.functionalRoleId === functionalRoleId)
-        .sort((left, right) => {
-          const leftMatches = left.orgUnitId === input.orgUnitId ? 1 : 0;
-          const rightMatches = right.orgUnitId === input.orgUnitId ? 1 : 0;
-          return rightMatches - leftMatches;
-        });
-      const [keptAssignment, ...duplicateAssignments] = matchingAssignments;
-
-      if (keptAssignment) {
-        await db
-          .update(userFunctionalRoleAssignments)
-          .set({ orgUnitId: input.orgUnitId, assignedById: actorId })
-          .where(eq(userFunctionalRoleAssignments.id, keptAssignment.id));
-      } else {
-        await db.insert(userFunctionalRoleAssignments).values({
-          userId: input.userId,
-          functionalRoleId,
-          orgUnitId: input.orgUnitId,
-          assignedById: actorId
-        });
+      for (const assignment of existingRoleAssignments) {
+        if (!selectedRoleIds.has(assignment.functionalRoleId)) {
+          await tx
+            .delete(userFunctionalRoleAssignments)
+            .where(eq(userFunctionalRoleAssignments.id, assignment.id));
+        }
       }
 
-      for (const duplicate of duplicateAssignments) {
-        await db
-          .delete(userFunctionalRoleAssignments)
-          .where(eq(userFunctionalRoleAssignments.id, duplicate.id));
+      for (const functionalRoleId of selectedRoleIds) {
+        const matchingAssignments = existingRoleAssignments
+          .filter((assignment) => assignment.functionalRoleId === functionalRoleId)
+          .sort((left, right) => {
+            const leftMatches = left.orgUnitId === input.orgUnitId ? 1 : 0;
+            const rightMatches = right.orgUnitId === input.orgUnitId ? 1 : 0;
+            return rightMatches - leftMatches;
+          });
+        const [keptAssignment, ...duplicateAssignments] = matchingAssignments;
+
+        if (keptAssignment) {
+          await tx
+            .update(userFunctionalRoleAssignments)
+            .set({ orgUnitId: input.orgUnitId, assignedById: actorId })
+            .where(eq(userFunctionalRoleAssignments.id, keptAssignment.id));
+        } else {
+          await tx.insert(userFunctionalRoleAssignments).values({
+            userId: input.userId,
+            functionalRoleId,
+            orgUnitId: input.orgUnitId,
+            assignedById: actorId
+          });
+        }
+
+        for (const duplicate of duplicateAssignments) {
+          await tx
+            .delete(userFunctionalRoleAssignments)
+            .where(eq(userFunctionalRoleAssignments.id, duplicate.id));
+        }
       }
-    }
 
-    // 7. Sync Restricted Groups
-    await db
-      .delete(restrictedGroupMemberships)
-      .where(eq(restrictedGroupMemberships.userId, input.userId));
+      // 8. Sync Restricted Groups
+      await tx
+        .delete(restrictedGroupMemberships)
+        .where(eq(restrictedGroupMemberships.userId, input.userId));
 
-    if (input.restrictedGroupIds.length > 0) {
-      await db.insert(restrictedGroupMemberships).values(
-        input.restrictedGroupIds.map((gId) => ({
-          userId: input.userId,
-          restrictedGroupId: gId,
-          grantedById: actorId
-        }))
-      );
-    }
+      if (input.restrictedGroupIds.length > 0) {
+        await tx.insert(restrictedGroupMemberships).values(
+          input.restrictedGroupIds.map((gId) => ({
+            userId: input.userId,
+            restrictedGroupId: gId,
+            grantedById: actorId
+          }))
+        );
+      }
+    });
 
-    // 8. Audit event
+    // 9. Audit event recorded only after commit
     await auditService.record({
       actorId,
       action: "ADMIN_ACCESS",
@@ -854,135 +882,208 @@ export const adminService = {
    */
   async updateDocumentPolicy(
     actorId: string,
-    input: UpdateDocumentPolicyInput
+    rawInput: UpdateDocumentPolicyInput
   ): Promise<{ success: boolean; message: string }> {
+    const input = updateDocumentPolicySchema.parse(rawInput);
     const db = getDb();
 
-    // 1. Validate document exists
-    const [doc] = await db
-      .select({ id: documents.id })
-      .from(documents)
-      .where(eq(documents.id, input.documentId))
-      .limit(1);
-    if (!doc) throw new Error("DOCUMENT_NOT_FOUND");
+    let policyId: string = "";
 
-    // 2. Validate owner org unit exists
-    const [ownerUnit] = await db
-      .select({ id: orgUnits.id })
-      .from(orgUnits)
-      .where(eq(orgUnits.id, input.ownerOrgUnitId))
-      .limit(1);
-    if (!ownerUnit) throw new Error("OWNER_ORG_UNIT_NOT_FOUND");
+    await db.transaction(async (tx) => {
+      // 1. Validate document exists
+      const [doc] = await tx
+        .select({ id: documents.id })
+        .from(documents)
+        .where(eq(documents.id, input.documentId))
+        .limit(1);
+      if (!doc) throw new Error("DOCUMENT_NOT_FOUND");
 
-    // 3. Upsert documentAccessPolicies
-    const [existingPolicy] = await db
-      .select({ id: documentAccessPolicies.id })
-      .from(documentAccessPolicies)
-      .where(eq(documentAccessPolicies.documentId, input.documentId))
-      .limit(1);
+      // 2. Validate owner org unit exists
+      const [ownerUnit] = await tx
+        .select({ id: orgUnits.id })
+        .from(orgUnits)
+        .where(eq(orgUnits.id, input.ownerOrgUnitId))
+        .limit(1);
+      if (!ownerUnit) throw new Error("OWNER_ORG_UNIT_NOT_FOUND");
 
-    let policyId: string;
-
-    if (existingPolicy) {
-      policyId = existingPolicy.id;
-      await db
-        .update(documentAccessPolicies)
-        .set({
-          ownerOrgUnitId: input.ownerOrgUnitId,
-          minimumClearance: input.minimumClearance,
-          includeDescendants: input.includeDescendants
-        })
-        .where(eq(documentAccessPolicies.id, policyId));
-    } else {
-      const [inserted] = await db
-        .insert(documentAccessPolicies)
-        .values({
-          documentId: input.documentId,
-          ownerOrgUnitId: input.ownerOrgUnitId,
-          minimumClearance: input.minimumClearance,
-          includeDescendants: input.includeDescendants,
-          createdById: actorId
-        })
-        .returning({ id: documentAccessPolicies.id });
-      policyId = inserted.id;
-    }
-
-    // 4. Sync allowed org units
-    await db.delete(documentPolicyOrgUnits).where(eq(documentPolicyOrgUnits.policyId, policyId));
-    if (input.allowedOrgUnitIds.length > 0) {
-      await db.insert(documentPolicyOrgUnits).values(
-        input.allowedOrgUnitIds.map((uId) => ({
-          policyId,
-          orgUnitId: uId,
-          effect: "ALLOW" as const
-        }))
-      );
-    }
-
-    // 5. Sync allowed positions
-    await db.delete(documentPolicyPositions).where(eq(documentPolicyPositions.policyId, policyId));
-    if (input.allowedPositionIds.length > 0) {
-      await db.insert(documentPolicyPositions).values(
-        input.allowedPositionIds.map((pId) => ({
-          policyId,
-          positionId: pId,
-          effect: "ALLOW" as const
-        }))
-      );
-    }
-
-    // 6. Sync allowed functional roles
-    await db
-      .delete(documentPolicyFunctionalRoles)
-      .where(eq(documentPolicyFunctionalRoles.policyId, policyId));
-    if (input.allowedFunctionalRoleIds.length > 0) {
-      await db.insert(documentPolicyFunctionalRoles).values(
-        input.allowedFunctionalRoleIds.map((rId) => ({
-          policyId,
-          functionalRoleId: rId,
-          effect: "ALLOW" as const
-        }))
-      );
-    }
-
-    // 7. Sync restricted groups
-    await db
-      .delete(documentPolicyRestrictedGroups)
-      .where(eq(documentPolicyRestrictedGroups.policyId, policyId));
-    if (input.requiredRestrictedGroupIds.length > 0) {
-      await db.insert(documentPolicyRestrictedGroups).values(
-        input.requiredRestrictedGroupIds.map((gId) => ({
-          policyId,
-          restrictedGroupId: gId
-        }))
-      );
-    }
-
-    // 8. Sync user overrides (Grants & Denies)
-    await db
-      .delete(documentPolicyUserOverrides)
-      .where(eq(documentPolicyUserOverrides.policyId, policyId));
-    const overrides: Array<{
-      policyId: string;
-      userId: string;
-      effect: "ALLOW" | "DENY";
-      grantedById: string;
-    }> = [];
-
-    // Explicit denies take absolute priority
-    for (const dId of input.explicitUserDenyIds) {
-      overrides.push({ policyId, userId: dId, effect: "DENY", grantedById: actorId });
-    }
-    for (const gId of input.explicitUserGrantIds) {
-      if (!input.explicitUserDenyIds.includes(gId)) {
-        overrides.push({ policyId, userId: gId, effect: "ALLOW", grantedById: actorId });
+      // 3. Validate allowed org units exist
+      if (input.allowedOrgUnitIds.length > 0) {
+        const uniqueOrgIds = [...new Set(input.allowedOrgUnitIds)];
+        const orgs = await tx
+          .select({ id: orgUnits.id })
+          .from(orgUnits)
+          .where(inArray(orgUnits.id, uniqueOrgIds));
+        if (orgs.length !== uniqueOrgIds.length) {
+          throw new Error("INVALID_ORG_UNIT_ID");
+        }
       }
-    }
-    if (overrides.length > 0) {
-      await db.insert(documentPolicyUserOverrides).values(overrides);
-    }
 
-    // 9. Audit event
+      // 4. Validate allowed positions exist
+      if (input.allowedPositionIds.length > 0) {
+        const uniquePosIds = [...new Set(input.allowedPositionIds)];
+        const pos = await tx
+          .select({ id: positions.id })
+          .from(positions)
+          .where(inArray(positions.id, uniquePosIds));
+        if (pos.length !== uniquePosIds.length) {
+          throw new Error("INVALID_POSITION_ID");
+        }
+      }
+
+      // 5. Validate allowed functional roles exist
+      if (input.allowedFunctionalRoleIds.length > 0) {
+        const uniqueRoleIds = [...new Set(input.allowedFunctionalRoleIds)];
+        const rolesList = await tx
+          .select({ id: functionalRoles.id })
+          .from(functionalRoles)
+          .where(inArray(functionalRoles.id, uniqueRoleIds));
+        if (rolesList.length !== uniqueRoleIds.length) {
+          throw new Error("INVALID_FUNCTIONAL_ROLE_ID");
+        }
+      }
+
+      // 6. Validate required restricted groups exist
+      if (input.requiredRestrictedGroupIds.length > 0) {
+        const uniqueGroupIds = [...new Set(input.requiredRestrictedGroupIds)];
+        const grps = await tx
+          .select({ id: restrictedGroups.id })
+          .from(restrictedGroups)
+          .where(inArray(restrictedGroups.id, uniqueGroupIds));
+        if (grps.length !== uniqueGroupIds.length) {
+          throw new Error("INVALID_RESTRICTED_GROUP_ID");
+        }
+      }
+
+      // 7. Validate user overrides exist
+      const allUserIds = [...new Set([...input.explicitUserGrantIds, ...input.explicitUserDenyIds])];
+      if (allUserIds.length > 0) {
+        const usrs = await tx
+          .select({ id: users.id })
+          .from(users)
+          .where(inArray(users.id, allUserIds));
+        if (usrs.length !== allUserIds.length) {
+          throw new Error("INVALID_USER_ID");
+        }
+      }
+
+      // 8. Upsert documentAccessPolicies
+      const [existingPolicy] = await tx
+        .select({ id: documentAccessPolicies.id })
+        .from(documentAccessPolicies)
+        .where(eq(documentAccessPolicies.documentId, input.documentId))
+        .limit(1);
+
+      if (existingPolicy) {
+        policyId = existingPolicy.id;
+        await tx
+          .update(documentAccessPolicies)
+          .set({
+            ownerOrgUnitId: input.ownerOrgUnitId,
+            minimumClearance: input.minimumClearance,
+            includeDescendants: input.includeDescendants,
+            updatedAt: new Date()
+          })
+          .where(eq(documentAccessPolicies.id, policyId));
+      } else {
+        const [inserted] = await tx
+          .insert(documentAccessPolicies)
+          .values({
+            documentId: input.documentId,
+            ownerOrgUnitId: input.ownerOrgUnitId,
+            minimumClearance: input.minimumClearance,
+            includeDescendants: input.includeDescendants,
+            createdById: actorId
+          })
+          .returning({ id: documentAccessPolicies.id });
+        policyId = inserted.id;
+      }
+
+      // 9. Sync allowed org units - PRESERVE explicit DENY rows!
+      await tx
+        .delete(documentPolicyOrgUnits)
+        .where(
+          and(
+            eq(documentPolicyOrgUnits.policyId, policyId),
+            eq(documentPolicyOrgUnits.effect, "ALLOW")
+          )
+        );
+      if (input.allowedOrgUnitIds.length > 0) {
+        await tx.insert(documentPolicyOrgUnits).values(
+          input.allowedOrgUnitIds.map((uId) => ({
+            policyId,
+            orgUnitId: uId,
+            effect: "ALLOW" as const
+          }))
+        );
+      }
+
+      // 10. Sync allowed positions
+      await tx
+        .delete(documentPolicyPositions)
+        .where(eq(documentPolicyPositions.policyId, policyId));
+      if (input.allowedPositionIds.length > 0) {
+        await tx.insert(documentPolicyPositions).values(
+          input.allowedPositionIds.map((pId) => ({
+            policyId,
+            positionId: pId,
+            effect: "ALLOW" as const
+          }))
+        );
+      }
+
+      // 11. Sync allowed functional roles
+      await tx
+        .delete(documentPolicyFunctionalRoles)
+        .where(eq(documentPolicyFunctionalRoles.policyId, policyId));
+      if (input.allowedFunctionalRoleIds.length > 0) {
+        await tx.insert(documentPolicyFunctionalRoles).values(
+          input.allowedFunctionalRoleIds.map((rId) => ({
+            policyId,
+            functionalRoleId: rId,
+            effect: "ALLOW" as const
+          }))
+        );
+      }
+
+      // 12. Sync restricted groups
+      await tx
+        .delete(documentPolicyRestrictedGroups)
+        .where(eq(documentPolicyRestrictedGroups.policyId, policyId));
+      if (input.requiredRestrictedGroupIds.length > 0) {
+        await tx.insert(documentPolicyRestrictedGroups).values(
+          input.requiredRestrictedGroupIds.map((gId) => ({
+            policyId,
+            restrictedGroupId: gId
+          }))
+        );
+      }
+
+      // 13. Sync user overrides (Grants & Denies)
+      await tx
+        .delete(documentPolicyUserOverrides)
+        .where(eq(documentPolicyUserOverrides.policyId, policyId));
+      const overrides: Array<{
+        policyId: string;
+        userId: string;
+        effect: "ALLOW" | "DENY";
+        grantedById: string;
+      }> = [];
+
+      // Explicit denies take absolute priority
+      for (const dId of input.explicitUserDenyIds) {
+        overrides.push({ policyId, userId: dId, effect: "DENY", grantedById: actorId });
+      }
+      for (const gId of input.explicitUserGrantIds) {
+        if (!input.explicitUserDenyIds.includes(gId)) {
+          overrides.push({ policyId, userId: gId, effect: "ALLOW", grantedById: actorId });
+        }
+      }
+      if (overrides.length > 0) {
+        await tx.insert(documentPolicyUserOverrides).values(overrides);
+      }
+    });
+
+    // 14. Audit event
     await auditService.record({
       actorId,
       action: "DOCUMENT_PERMISSION_UPDATE",

@@ -5,9 +5,14 @@ async function stabilize(page: Page) {
   await page.addStyleTag({
     content: `
       nextjs-portal { display: none !important; }
+      aside[aria-label="Thanh điều hướng bên"] [aria-label="Lịch sử hội thoại"] { display: none !important; }
     `
   });
 }
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-10-01T19:43:00+07:00"));
+});
 
 async function login(page: Page) {
   await page.goto("/login");
@@ -28,7 +33,7 @@ test("visual · login", async ({ page }) => {
 test("visual · empty chat", async ({ page }) => {
   test.skip(!process.env.DATABASE_URL, "Requires the synthetic database.");
   await login(page);
-  await expect(page.getByRole("heading", { name: /An/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Hôm nay bạn cần hỗ trợ gì?" })).toBeVisible();
   await expect(page).toHaveScreenshot("chat-empty.png", {
     animations: "disabled",
     mask: [
@@ -79,8 +84,10 @@ test("visual · cases", async ({ page }) => {
   await login(page);
   await page.goto("/app/cases");
   await stabilize(page);
-  await expect(page.getByRole("heading", { name: "Tình huống", exact: true })).toBeVisible();
-  await expect(page.getByText("Chọn hoặc tạo một tình huống")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("heading", { name: "Tình huống nghiệp vụ", level: 1 })).toBeVisible();
+  await expect(page.getByText("Không tìm thấy tình huống phù hợp.")).toBeVisible({
+    timeout: 15_000
+  });
   await expect(page).toHaveScreenshot("cases.png", {
     animations: "disabled",
     mask: [
@@ -94,6 +101,6 @@ test("visual · mobile chat", async ({ page }) => {
   test.skip(!process.env.DATABASE_URL, "Requires the synthetic database.");
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page);
-  await expect(page.getByRole("button", { name: "Lịch sử hội thoại" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mở menu điều hướng" })).toBeVisible();
   await expect(page).toHaveScreenshot("chat-mobile.png", { animations: "disabled" });
 });

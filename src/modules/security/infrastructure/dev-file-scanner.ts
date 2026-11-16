@@ -25,11 +25,15 @@ export function inspectDevelopmentSignatures(bytes: Uint8Array) {
 export class DevelopmentFileScanner implements FileScanner {
   readonly engineName = "dev" as const;
 
-  constructor(private readonly storage: ObjectStorage) {}
+  constructor(private readonly storage: ObjectStorage) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("A production malware scanner is required in production environment");
+    }
+  }
 
   async scan(input: { storageKey: string; mimeType: string; fileName: string }) {
-    if (process.env.NODE_ENV === "production" && process.env.FILE_SCANNER !== "dev") {
-      throw new Error("A production malware scanner is required");
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("A production malware scanner is required in production environment");
     }
     const started = Date.now();
     const bytes = await this.storage.read(input.storageKey);

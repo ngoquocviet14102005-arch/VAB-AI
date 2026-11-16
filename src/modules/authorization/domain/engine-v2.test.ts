@@ -758,4 +758,76 @@ describe("Retrieval Authorization Boundary (pure logic)", () => {
     });
     expect(v2Result.authorizationEngine).toBe("v2");
   });
+
+  describe("F05 Scoped Functional Roles", () => {
+    it("denies access when functional role is scoped to org-a but document is in org-b", () => {
+      const userPrincipal = {
+        ...khdnEmployee(),
+        orgAssignments: [
+          {
+            orgUnitId: "org-b",
+            positionCode: null,
+            clearance: "INTERNAL" as const,
+            accessScope: "ORG_UNIT" as const,
+            isPrimary: true
+          }
+        ],
+        functionalRoleCodes: ["RELATIONSHIP_MANAGER"],
+        functionalRoles: [{ roleCode: "RELATIONSHIP_MANAGER", orgUnitId: "org-a" }]
+      };
+      const policy = basePolicy({
+        ownerOrgUnitId: "org-b",
+        allowedFunctionalRoleCodes: ["RELATIONSHIP_MANAGER"]
+      });
+      const res = evaluateAuthorizationV2(userPrincipal, activeLifecycle(), policy, ctx);
+      expect(res.decision).toBe("DENY");
+      expect(res.reasonCodes).toContain("FUNCTIONAL_ROLE_DENIED");
+    });
+
+    it("allows access when functional role is scoped to the matching org-b", () => {
+      const userPrincipal = {
+        ...khdnEmployee(),
+        orgAssignments: [
+          {
+            orgUnitId: "org-b",
+            positionCode: null,
+            clearance: "INTERNAL" as const,
+            accessScope: "ORG_UNIT" as const,
+            isPrimary: true
+          }
+        ],
+        functionalRoleCodes: ["RELATIONSHIP_MANAGER"],
+        functionalRoles: [{ roleCode: "RELATIONSHIP_MANAGER", orgUnitId: "org-b" }]
+      };
+      const policy = basePolicy({
+        ownerOrgUnitId: "org-b",
+        allowedFunctionalRoleCodes: ["RELATIONSHIP_MANAGER"]
+      });
+      const res = evaluateAuthorizationV2(userPrincipal, activeLifecycle(), policy, ctx);
+      expect(res.decision).toBe("ALLOW");
+    });
+
+    it("allows access when functional role is unscoped (orgUnitId is null)", () => {
+      const userPrincipal = {
+        ...khdnEmployee(),
+        orgAssignments: [
+          {
+            orgUnitId: "org-b",
+            positionCode: null,
+            clearance: "INTERNAL" as const,
+            accessScope: "ORG_UNIT" as const,
+            isPrimary: true
+          }
+        ],
+        functionalRoleCodes: ["RELATIONSHIP_MANAGER"],
+        functionalRoles: [{ roleCode: "RELATIONSHIP_MANAGER", orgUnitId: null }]
+      };
+      const policy = basePolicy({
+        ownerOrgUnitId: "org-b",
+        allowedFunctionalRoleCodes: ["RELATIONSHIP_MANAGER"]
+      });
+      const res = evaluateAuthorizationV2(userPrincipal, activeLifecycle(), policy, ctx);
+      expect(res.decision).toBe("ALLOW");
+    });
+  });
 });

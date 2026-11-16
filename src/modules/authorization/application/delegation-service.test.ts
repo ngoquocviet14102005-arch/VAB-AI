@@ -22,11 +22,17 @@ import { retrieve } from "@/modules/rag/application/retrieval";
 import type { RerankerAdapter, RerankerOutput } from "@/modules/rag/infrastructure/bge-reranker";
 import type { AuthenticatedUser } from "@/modules/auth/domain/types";
 
-describe(
+const suite = process.env.DATABASE_URL ? describe : describe.skip;
+
+suite(
   "Phase 5D — Temporary Delegation & Enterprise Operations Workflows",
   { timeout: 30000 },
   () => {
-    const db = getDb();
+    const db = new Proxy({} as ReturnType<typeof getDb>, {
+      get(_target, prop) {
+        return Reflect.get(getDb(), prop);
+      }
+    });
 
     // Test Users from KHDN Pilot
     const headUser = KHDN_DEMO_USERS.find((u) => u.email === "head.khdn.sme@demo.local")!;

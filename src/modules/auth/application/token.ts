@@ -20,7 +20,8 @@ export async function createSessionToken(user: AuthenticatedUser): Promise<strin
     lastName: user.lastName,
     roles: user.roles,
     departmentIds: user.departmentIds,
-    departmentCodes: user.departmentCodes
+    departmentCodes: user.departmentCodes,
+    sessionVersion: user.sessionVersion ?? 1
   })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(user.id)
@@ -49,7 +50,8 @@ export async function readSessionToken(token?: string): Promise<AuthenticatedUse
       departmentIds: Array.isArray(payload.departmentIds) ? payload.departmentIds.map(String) : [],
       departmentCodes: Array.isArray(payload.departmentCodes)
         ? payload.departmentCodes.map(String)
-        : []
+        : [],
+      sessionVersion: typeof payload.sessionVersion === "number" ? payload.sessionVersion : 1
     };
   } catch {
     return null;

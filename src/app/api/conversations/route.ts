@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { authorizeApi } from "@/modules/auth/application/api-authorization";
 import { listConversations, createConversation } from "@/modules/conversations/application/service";
+import { verifyRequestOrigin } from "@/modules/security/application/origin-guard";
+
 export async function GET() {
   const auth = await authorizeApi("workspace:access");
   if (auth.response) return auth.response;
@@ -8,7 +10,16 @@ export async function GET() {
     headers: { "Cache-Control": "no-store" }
   });
 }
+
 export async function POST(request: Request) {
+  const originCheck = verifyRequestOrigin(request);
+  if (!originCheck.valid) {
+    return Response.json(
+      { error: "FORBIDDEN_ORIGIN", message: "Yêu cầu bị từ chối do nguồn gốc không hợp lệ." },
+      { status: 403 }
+    );
+  }
+
   const auth = await authorizeApi("workspace:access");
   if (auth.response) return auth.response;
   const data = z

@@ -1,6 +1,8 @@
 import { requirePermission } from "@/modules/auth/application/session";
 import { auditService } from "@/modules/audit/application/audit-service";
-import { AdminNavTabs } from "@/components/admin/admin-nav-tabs";
+import { AdminFrame } from "@/components/admin/admin-frame";
+
+export { AdminFrame };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const user = await requirePermission("admin:access");
@@ -12,10 +14,5 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     outcome: "SUCCESS"
   });
 
-  return (
-    <div className="space-y-6">
-      <AdminNavTabs />
-      {children}
-    </div>
-  );
+  return <AdminFrame>{children}</AdminFrame>;
 }

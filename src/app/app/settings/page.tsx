@@ -9,11 +9,12 @@ export const metadata = {
 export default async function SettingsPage() {
   const user = await requireUser();
 
-  const roleLabel = user.roles.includes("ADMIN")
-    ? "Quản trị viên hệ thống"
-    : user.roles.includes("MANAGER")
-      ? "Quản lý nghiệp vụ"
-      : "Chuyên viên nghiệp vụ";
+  const roleLabel =
+    user.roles.includes("ADMIN") || user.roles.includes("SYSTEM_ADMIN")
+      ? "Quản trị viên hệ thống"
+      : user.roles.includes("MANAGER")
+        ? "Quản lý nghiệp vụ"
+        : "Chuyên viên nghiệp vụ";
 
   const departmentLabel =
     user.departmentCodes && user.departmentCodes.length > 0

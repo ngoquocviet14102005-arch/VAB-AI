@@ -10,4 +10,14 @@ describe("role authorization", () => {
   });
   it("supports explicit role checks", () =>
     expect(hasRole(["EMPLOYEE", "MANAGER"], "MANAGER")).toBe(true));
+
+  it("grants control-plane permissions to system admins while denying document access", () => {
+    expect(hasPermission(["SYSTEM_ADMIN"], "workspace:access")).toBe(true);
+    expect(hasPermission(["SYSTEM_ADMIN"], "admin:access")).toBe(true);
+    expect(hasPermission(["SYSTEM_ADMIN"], "audit:read")).toBe(true);
+    // Boundary enforcement: control-plane role cannot bypass document read/management
+    expect(hasPermission(["SYSTEM_ADMIN"], "documents:read")).toBe(false);
+    expect(hasPermission(["SYSTEM_ADMIN"], "documents:manage")).toBe(false);
+    expect(hasPermission(["SYSTEM_ADMIN"], "cases:manage")).toBe(false);
+  });
 });

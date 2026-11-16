@@ -2,9 +2,17 @@ import "server-only";
 import { compare } from "bcryptjs";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/modules/database/client";
-import { departments, roles, userDepartments, userRoles, users } from "@/modules/database/schema";
+import {
+  departments,
+  functionalRoles,
+  roles,
+  userDepartments,
+  userFunctionalRoleAssignments,
+  userRoles,
+  users
+} from "@/modules/database/schema";
 import type { AuthProvider, AuthenticatedUser } from "../domain/types";
-import type { RoleCode } from "@/modules/roles/domain/permissions";
+import { ROLE_CODES, type RoleCode } from "@/modules/roles/domain/permissions";
 
 const demoUsers: Record<string, AuthenticatedUser> = {
   "employee@demo.local": {
@@ -48,9 +56,9 @@ const demoUsers: Record<string, AuthenticatedUser> = {
     email: "sysadmin@demo.local",
     firstName: "Admin",
     lastName: "Hệ Thống",
-    roles: ["ADMIN"],
-    departmentIds: ["10000000-0000-4000-9000-000000000047"],
-    departmentCodes: ["KHOI_CNNH"]
+    roles: ["SYSTEM_ADMIN"],
+    departmentIds: [],
+    departmentCodes: []
   }
 };
 
@@ -58,7 +66,38 @@ export const credentialsProvider: AuthProvider = {
   async verify(rawEmail, password) {
     const email = rawEmail.trim().toLowerCase();
     if (process.env.ENABLE_DEMO_AUTH === "true" && process.env.NODE_ENV !== "production") {
-      return password === "DemoOnly!2026" ? (demoUsers[email] ?? null) : null;
+      if (password !== "DemoOnly!2026") {
+        return null;
+      }
+      const demoUser = demoUsers[email];
+      if (!demoUser) {
+        return null;
+      }
+      if (process.env.DATABASE_URL) {
+        try {
+          const db = getDb();
+          const [dbRecord] = await db
+            .select({
+              sessionVersion: users.sessionVersion,
+              active: users.active
+            })
+            .from(users)
+            .where(eq(users.id, demoUser.id))
+            .limit(1);
+          if (dbRecord) {
+            if (!dbRecord.active) {
+              return null;
+            }
+            return {
+              ...demoUser,
+              sessionVersion: dbRecord.sessionVersion ?? 1
+            };
+          }
+        } catch {
+          // Fall back to demoUser if DB is unreachable in offline mode
+        }
+      }
+      return demoUser;
     }
 
     const db = getDb();
@@ -69,24 +108,51 @@ export const credentialsProvider: AuthProvider = {
       .limit(1);
     if (!record?.passwordHash || !(await compare(password, record.passwordHash))) return null;
 
-    const assignedRoles = await db
-      .select({ code: roles.code })
-      .from(userRoles)
-      .innerJoin(roles, eq(userRoles.roleId, roles.id))
-      .where(eq(userRoles.userId, record.id));
-    const assignedDepartments = await db
-      .select({ id: departments.id, code: departments.code })
-      .from(userDepartments)
-      .innerJoin(departments, eq(userDepartments.departmentId, departments.id))
-      .where(eq(userDepartments.userId, record.id));
+    const [assignedRoles, assignedFunctionalRoles, assignedDepartments] = await Promise.all([
+      db
+        .select({ code: roles.code })
+        .from(userRoles)
+        .innerJoin(roles, eq(userRoles.roleId, roles.id))
+        .where(eq(userRoles.userId, record.id)),
+      db
+        .select({ code: functionalRoles.code })
+        .from(userFunctionalRoleAssignments)
+        .innerJoin(
+          functionalRoles,
+          eq(userFunctionalRoleAssignments.functionalRoleId, functionalRoles.id)
+        )
+        .where(
+          and(eq(userFunctionalRoleAssignments.userId, record.id), eq(functionalRoles.active, true))
+        ),
+      db
+        .select({ id: departments.id, code: departments.code })
+        .from(userDepartments)
+        .innerJoin(departments, eq(userDepartments.departmentId, departments.id))
+        .where(eq(userDepartments.userId, record.id))
+    ]);
+
+    const validRoleCodes = new Set<string>(ROLE_CODES);
+    const combinedRoles = new Set<RoleCode>();
+    for (const r of assignedRoles) {
+      if (validRoleCodes.has(r.code)) {
+        combinedRoles.add(r.code as RoleCode);
+      }
+    }
+    for (const r of assignedFunctionalRoles) {
+      if (validRoleCodes.has(r.code)) {
+        combinedRoles.add(r.code as RoleCode);
+      }
+    }
+
     return {
       id: record.id,
       email: record.email,
       firstName: record.firstName,
       lastName: record.lastName,
-      roles: assignedRoles.map((item) => item.code as RoleCode),
-      departmentIds: assignedDepartments.map((item) => item.id),
-      departmentCodes: assignedDepartments.map((item) => item.code)
+      roles: Array.from(combinedRoles),
+      departmentIds: assignedDepartments.map((d) => d.id),
+      departmentCodes: assignedDepartments.map((d) => d.code),
+      sessionVersion: record.sessionVersion ?? 1
     };
   }
 };

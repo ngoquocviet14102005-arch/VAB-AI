@@ -1,16 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowUp,
   BriefcaseBusiness,
   Check,
   Copy,
-  FileSearch,
-  FileText,
   History,
-  Layers,
   MessageSquare,
   MoreHorizontal,
   Paperclip,
@@ -19,14 +16,21 @@ import {
   Square,
   X
 } from "lucide-react";
+import {
+  AssistantIcon,
+  ProcedureIcon,
+  SummaryIcon,
+  CaseAnalysisIcon,
+  CompareIcon
+} from "@/components/icons/v-line-icons";
 import { AIOrb } from "./ai-orb";
-import { DynamicGreeting } from "./dynamic-greeting";
 import type { Source } from "@/modules/rag/application/answer";
 import type { AssistantResponse } from "@/modules/conversations/application/response";
 import { SourceViewer, type SourceReference } from "./source-viewer";
 import { AssistantResponseView } from "./assistant-response";
 import { AssistantFeedback } from "./assistant-feedback";
 import { formatMessageTime } from "@/lib/date-utils";
+import { useMotionPreference } from "@/lib/use-reduced-motion";
 import { cn } from "@/lib/utils";
 
 type Conversation = { id: string; title: string; status: string; updatedAt?: string };
@@ -55,19 +59,35 @@ const processingInfo: Record<
   "Analyzing attachment": { label: "Đang phân tích tệp đính kèm…", state: "thinking" }
 };
 
-const quickActions = [
+const ACTION_CARDS = [
   {
-    label: "Tra cứu quy trình",
-    query: "Tra quy trình xác minh danh tính khách hàng",
-    icon: FileSearch
+    id: "procedure",
+    title: "Tra cứu quy trình",
+    desc: "Tìm căn cứ cho công việc",
+    sampleQuery: "Tra quy trình xác minh danh tính khách hàng",
+    Icon: ProcedureIcon
   },
-  { label: "Tóm tắt tài liệu", query: "Tóm tắt các quy định vận hành quan trọng", icon: FileText },
   {
-    label: "Phân tích tình huống",
-    query: "Phân tích trường hợp khóa thẻ hoặc tài khoản",
-    icon: BriefcaseBusiness
+    id: "summary",
+    title: "Tóm tắt tài liệu",
+    desc: "Nắm nhanh nội dung chính",
+    sampleQuery: "Tôi muốn tóm tắt nội dung một tài liệu",
+    Icon: SummaryIcon
   },
-  { label: "So sánh 2 văn bản", query: "So sánh quy định hiện hành và bản cập nhật", icon: Layers }
+  {
+    id: "case",
+    title: "Phân tích tình huống",
+    desc: "Xác định bước tiếp theo",
+    sampleQuery: "Tôi muốn phân tích một tình huống nghiệp vụ",
+    Icon: CaseAnalysisIcon
+  },
+  {
+    id: "compare",
+    title: "So sánh văn bản",
+    desc: "Đối chiếu điểm khác biệt",
+    sampleQuery: "Tôi muốn so sánh hai văn bản",
+    Icon: CompareIcon
+  }
 ];
 
 async function api(path: string, method = "GET", body?: unknown) {
@@ -86,10 +106,14 @@ export function ChatWorkspace({
 }: {
   firstName?: string;
   showWelcome?: boolean;
-}) {
+} = {}) {
+  void firstName;
+  void showWelcome;
   const router = useRouter();
   const searchParams = useSearchParams();
   const conversationIdParam = searchParams.get("conversation");
+  const { isReducedMotion } = useMotionPreference();
+
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [current, setCurrent] = useState<string>();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -111,11 +135,14 @@ export function ChatWorkspace({
   const [historyOpen, setHistoryOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [actionMenuId, setActionMenuId] = useState<string | null>(null);
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const abort = useRef<AbortController | null>(null);
   const currentRef = useRef<string | undefined>(current);
   const prevParamRef = useRef<string | null>(conversationIdParam);
+  const shouldAutoScrollRef = useRef(true);
 
   useEffect(() => {
     currentRef.current = current;
@@ -124,7 +151,7 @@ export function ChatWorkspace({
   async function refresh() {
     try {
       const list = await api("/api/conversations");
-      setConversations(list);
+      setConversations(Array.isArray(list) ? list : []);
       window.dispatchEvent(new CustomEvent("app:conversations-updated"));
     } catch {}
   }
@@ -229,6 +256,10 @@ export function ChatWorkspace({
       setAttachments([]);
       setError("");
       setQuery("");
+      if (composerRef.current) {
+        composerRef.current.style.height = "36px";
+        composerRef.current.style.overflowY = "hidden";
+      }
       prevParamRef.current = null;
     };
     window.addEventListener("app:open-conversation", handleOpenCustom);
@@ -242,16 +273,29 @@ export function ChatWorkspace({
     };
   }, []);
 
+  // Track scroll position so we don't continuously pull reading users down
+  const handleScroll = useCallback(() => {
+    if (!scrollContainerRef.current) return;
+    const { scrollTop, scrollHeight, clientHeight } = scrollContainerRef.current;
+    // User is near bottom if within 150px
+    shouldAutoScrollRef.current = scrollHeight - scrollTop - clientHeight < 150;
+  }, []);
+
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, busy]);
+    if (shouldAutoScrollRef.current) {
+      messagesEndRef.current?.scrollIntoView({
+        behavior: isReducedMotion ? "auto" : "smooth"
+      });
+    }
+  }, [messages, busy, isReducedMotion]);
 
   useEffect(() => {
     if (!historyOpen && !caseDraft) return;
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setHistoryOpen(false);
-      setCaseDraft(undefined);
+      if (event.key === "Escape") {
+        setHistoryOpen(false);
+        setCaseDraft(undefined);
+      }
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
@@ -277,13 +321,17 @@ export function ChatWorkspace({
     setBusy(true);
     setError("");
     setSource(undefined);
+    shouldAutoScrollRef.current = true;
     abort.current = new AbortController();
     try {
       const id = await ensureConversation();
       const input = query;
       const nowIso = new Date().toISOString();
       setQuery("");
-      if (composerRef.current) composerRef.current.style.height = "36px";
+      if (composerRef.current) {
+        composerRef.current.style.height = "36px";
+        composerRef.current.style.overflowY = "hidden";
+      }
       setMessages((rows) => [
         ...rows,
         {
@@ -316,13 +364,13 @@ export function ChatWorkspace({
         buffer = lines.pop() ?? "";
         for (const line of lines) {
           if (!line) continue;
-          const event = JSON.parse(line);
-          if (event.type === "state") setPhase(event.data);
-          if (event.type === "complete") {
-            setMessages((rows) => [...rows, event.data]);
+          const ev = JSON.parse(line);
+          if (ev.type === "state") setPhase(ev.data);
+          if (ev.type === "complete") {
+            setMessages((rows) => [...rows, ev.data]);
             setAttachments([]);
           }
-          if (event.type === "error")
+          if (ev.type === "error")
             throw new Error("Yêu cầu thất bại hoặc đạt giới hạn. Thử lại sau 60 giây.");
         }
       }
@@ -378,41 +426,43 @@ export function ChatWorkspace({
     setTimeout(() => setCopiedId(null), 2000);
   }
 
-  return (
-    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-[#F5F8FC]">
-      {/* Mobile Top Bar Action: Open History & New Chat */}
-      <div className="flex shrink-0 items-center justify-between border-b border-[#E6EBF2] bg-white px-4 py-2 lg:hidden">
-        <button
-          type="button"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6EBF2] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#102D5C] hover:bg-[#F5F8FC]"
-          onClick={() => setHistoryOpen(true)}
-          aria-label="Lịch sử hội thoại"
-        >
-          <History size={14} className="text-[#1756A9]" />
-          <span>Lịch sử hội thoại</span>
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            setCurrent(undefined);
-            setMessages([]);
-            setSource(undefined);
-            setAttachments([]);
-          }}
-          className="inline-flex items-center gap-1 rounded-lg bg-[#1756A9] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#102D5C]"
-        >
-          <Plus size={14} />
-          <span>Mới</span>
-        </button>
-      </div>
+  // Handle action card click: populate sample question and focus textarea without calling backend
+  const handleActionClick = (sampleQuery: string) => {
+    setQuery(sampleQuery);
+    if (composerRef.current) {
+      composerRef.current.focus();
+      composerRef.current.style.height = "36px";
+      const scrollHeight = composerRef.current.scrollHeight;
+      composerRef.current.style.height = `${Math.min(Math.max(scrollHeight, 36), 160)}px`;
+      composerRef.current.style.overflowY = scrollHeight > 160 ? "auto" : "hidden";
+    }
+  };
 
-      {/* History Slide-over Drawer / Complementary section for Playwright tests */}
+  // Auto-grow textarea handler
+  const handleTextareaInput = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setQuery(e.target.value);
+    const target = e.target;
+    target.style.height = "36px";
+    const scrollHeight = target.scrollHeight;
+    target.style.height = `${Math.min(Math.max(scrollHeight, 36), 160)}px`;
+    target.style.overflowY = scrollHeight > 160 ? "auto" : "hidden";
+  };
+
+  const isEmpty = !loadingConversation && messages.length === 0;
+
+  return (
+    <div
+      className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-[var(--bg)] text-[var(--ink)] chat-workspace chat-main"
+      data-chat-empty={isEmpty ? "true" : undefined}
+      data-reduced-motion={isReducedMotion ? "true" : undefined}
+    >
+
+      {/* History Slide-over Drawer for Mobile */}
       {historyOpen && (
         <button
           type="button"
           aria-label="Đóng lịch sử hội thoại"
-          className="fixed inset-0 z-40 bg-[#102D5C]/30 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-40 bg-[var(--ink)]/20 backdrop-blur-sm lg:hidden"
           onClick={() => setHistoryOpen(false)}
         />
       )}
@@ -420,15 +470,15 @@ export function ChatWorkspace({
         role="complementary"
         aria-label="Lịch sử hội thoại"
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-[#E6EBF2] bg-white p-4 shadow-xl transition-transform lg:hidden",
+          "fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-[var(--border)] bg-[var(--surface)] p-4 shadow-xl transition-transform lg:hidden",
           historyOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
-        <div className="flex items-center justify-between pb-3 border-b border-[#E6EBF2]">
-          <strong className="text-sm font-bold text-[#102D5C]">Lịch sử hội thoại</strong>
+        <div className="flex items-center justify-between pb-3 border-b border-[var(--border)]">
+          <strong className="text-sm font-bold text-[var(--ink)]">Lịch sử hội thoại</strong>
           <button
             type="button"
-            className="rounded-lg p-1.5 text-[#667085] hover:bg-[#F5F8FC]"
+            className="rounded-lg p-1.5 text-[var(--muted)] hover:bg-[var(--surface-soft)]"
             aria-label="Đóng"
             onClick={() => setHistoryOpen(false)}
           >
@@ -437,13 +487,14 @@ export function ChatWorkspace({
         </div>
 
         <button
-          className="btn-primary mt-3 w-full text-xs justify-center"
+          className="btn-primary mt-3 w-full text-xs justify-center inline-flex items-center gap-1.5 py-2 rounded-lg bg-[var(--blue)] text-[var(--on-blue)] hover:bg-[var(--blue-hover)]"
           disabled={busy}
           onClick={() => {
             setCurrent(undefined);
             setMessages([]);
             setSource(undefined);
             setAttachments([]);
+            setQuery("");
             setHistoryOpen(false);
           }}
         >
@@ -462,65 +513,87 @@ export function ChatWorkspace({
               className={cn(
                 "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition",
                 current === c.id
-                  ? "bg-[#EBF3FC] text-[#1756A9] font-semibold"
-                  : "text-[#14213D] hover:bg-[#F5F8FC]"
+                  ? "bg-[var(--surface-blue,#ebf3fc)] text-[var(--blue)] font-semibold"
+                  : "text-[var(--ink)] hover:bg-[var(--surface-soft)]"
               )}
             >
-              <MessageSquare size={13} className="shrink-0 text-[#1756A9]" />
+              <MessageSquare size={13} className="shrink-0 text-[var(--blue)]" />
               <span className="truncate">{c.title}</span>
             </button>
           ))}
           {!conversations.length && (
-            <p className="py-6 text-center text-xs text-[#667085]">Chưa có hội thoại nào.</p>
+            <p className="py-6 text-center text-xs text-[var(--muted)]">Chưa có hội thoại nào.</p>
           )}
         </div>
       </aside>
 
-      {/* Main Conversation Canvas */}
+      {/* Main Conversation Canvas: 760px Aligned Reading Column */}
       <div
-        className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain"
+        ref={scrollContainerRef}
+        onScroll={handleScroll}
+        className={cn(
+          "chat-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain",
+          "px-4 sm:px-6 md:px-[26px] lg:px-8"
+        )}
         data-testid="chat-scroll-region"
       >
         {/* Loading Conversation State */}
         {loadingConversation && (
-          <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-4 py-12 text-center">
+          <div className="mx-auto flex w-full max-w-[var(--reading-width,760px)] flex-1 flex-col items-center justify-center py-12 text-center">
             <AIOrb state="thinking" size="md" />
-            <p className="mt-3 text-xs font-medium text-[#667085]">Đang tải cuộc hội thoại…</p>
+            <p className="mt-3 text-xs font-medium text-[var(--muted)]">Đang tải cuộc hội thoại…</p>
           </div>
         )}
 
-        {/* Empty Chat State: Claude/ChatGPT style */}
-        {!loadingConversation && !messages.length && (
-          <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-4 py-6">
-            {showWelcome && (
-              <div className="mb-4">
-                <DynamicGreeting firstName={firstName} />
-              </div>
-            )}
+        {/* Empty Chat State: Vertically balanced welcome + 4 tasks + composer */}
+        {isEmpty && (
+          <div className="mx-auto flex w-full max-w-[var(--reading-width,760px)] flex-col py-4 sm:py-6">
+            {/* Assistant Welcome Signature */}
+            <div id="chat-welcome" className="chat-welcome w-full text-left">
+              <AssistantIcon size={36} className="text-[var(--blue)] mb-3.5 shrink-0" />
+              <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.015em] text-[var(--ink)]">
+                Hôm nay bạn cần hỗ trợ gì?
+              </h1>
+              <p className="mt-1.5 text-sm text-[var(--muted)] max-w-[62ch] leading-relaxed">
+                Tra cứu quy trình, tóm tắt chính sách hoặc phân tích văn bản nội bộ
+              </p>
+            </div>
 
-            {/* Suggested Quick Actions */}
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {quickActions.map((action) => {
-                const Icon = action.icon;
+            {/* 4 Action Cards Grid (Stagger entry, 3px lift, 2px icon shift, press feedback) */}
+            <div className="chat-tasks grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 mt-6">
+              {ACTION_CARDS.map((card, index) => {
+                const IconComponent = card.Icon;
                 return (
-                  <button
-                    key={action.label}
-                    type="button"
-                    onClick={() => setQuery(action.query)}
-                    className="group flex items-center gap-3 rounded-xl border border-[#E6EBF2] bg-white p-3 text-left shadow-sm transition hover:border-[#2588E8] hover:bg-[#F8FAFC]"
+                  <div
+                    key={card.id}
+                    style={{
+                      animationDelay: isReducedMotion ? "0ms" : `${index * 40}ms`
+                    }}
+                    className="task-card-enter h-full"
                   >
-                    <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#EBF3FC] text-[#1756A9] group-hover:bg-[#1756A9] group-hover:text-white transition">
-                      <Icon size={16} />
-                    </div>
-                    <div className="min-w-0">
-                      <span className="block text-xs font-semibold text-[#14213D]">
-                        {action.label}
-                      </span>
-                      <span className="block truncate text-[11px] text-[#667085]">
-                        {action.query}
-                      </span>
-                    </div>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => handleActionClick(card.sampleQuery)}
+                      className={cn(
+                        "chat-task task-card-interactive group flex min-h-[66px] sm:min-h-[80px] w-full items-center gap-3 sm:gap-3.5 rounded-[10px] border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4 text-left",
+                        "hover:border-[var(--blue)] hover:bg-[var(--surface-soft)] cursor-pointer transition-all duration-160"
+                      )}
+                    >
+                      <IconComponent
+                        size={28}
+                        aria-hidden={true}
+                        className="task-icon shrink-0 text-[var(--blue)] transition-transform duration-160 group-hover:translate-x-0.5"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <strong className="block text-sm font-semibold text-[var(--ink)] leading-snug">
+                          {card.title}
+                        </strong>
+                        <small className="block truncate text-xs text-[var(--muted)] mt-0.5 leading-normal">
+                          {card.desc}
+                        </small>
+                      </div>
+                    </button>
+                  </div>
                 );
               })}
             </div>
@@ -529,7 +602,7 @@ export function ChatWorkspace({
 
         {/* Active Chat Conversation: Message Flow */}
         {messages.length > 0 && (
-          <div className="mx-auto flex w-full max-w-[820px] flex-1 flex-col space-y-7 px-4 py-6 sm:px-6">
+          <div className="chat-thread mx-auto flex w-full max-w-[var(--reading-width,760px)] flex-1 flex-col space-y-6 py-6">
             {messages.map((message) => {
               const isUser = message.role === "USER";
               return (
@@ -537,25 +610,25 @@ export function ChatWorkspace({
                   {isUser ? (
                     /* User Message: Clean bubble on right */
                     <div className="flex justify-end">
-                      <div className="flex max-w-[88%] flex-col items-end sm:max-w-[72%]">
+                      <div className="flex max-w-[85%] sm:max-w-[76%] flex-col items-end">
                         <article
                           aria-label="Câu hỏi của bạn"
-                          className="rounded-2xl rounded-tr-md bg-[#EAF3FD] px-3.5 py-2.5 text-[14px] leading-relaxed text-[#14213D]"
+                          className="chat-bubble rounded-2xl rounded-tr-md bg-[var(--surface-blue,#eaf3fd)] dark:bg-[var(--surface-soft)] px-4 py-2.5 font-chat-reading text-[16px] leading-[1.6] text-[var(--ink)] break-words shadow-sm"
                         >
                           <p className="whitespace-pre-wrap">{message.content}</p>
                           {message.attachments?.map((a) => (
-                            <p key={a.id} className="mt-2 text-[11px] text-[#1756A9]">
+                            <p key={a.id} className="mt-2 text-xs font-medium text-[var(--blue)]">
                               📎 {a.fileName} · {a.extractionStatus}
                             </p>
                           ))}
                         </article>
-                        <span className="mt-1 pr-1 text-[11px] text-[#667085]">
+                        <span className="mt-1 pr-1 text-[11px] text-[var(--muted)]">
                           {formatMessageTime(message.createdAt)} ✓
                         </span>
                       </div>
                     </div>
                   ) : (
-                    /* Assistant Message: Clean natural layout without heavy outer card */
+                    /* Assistant Message: Left-aligned, natural flow */
                     <div className="flex justify-start">
                       <div className="w-full min-w-0">
                         <article aria-label="Câu trả lời" className="min-w-0 break-words px-0.5">
@@ -578,7 +651,7 @@ export function ChatWorkspace({
                                 }
                               />
 
-                              {/* Quiet actions; secondary workflows stay in overflow. */}
+                              {/* Secondary actions: feedback, copy, create case */}
                               <div
                                 className="mt-3 flex min-h-8 items-center gap-0.5"
                                 data-testid="assistant-actions"
@@ -598,7 +671,7 @@ export function ChatWorkspace({
                                       message.id
                                     )
                                   }
-                                  className="inline-flex items-center gap-1 rounded-md p-1.5 text-[#7C8B9D] transition-colors hover:bg-[#EEF3F8] hover:text-[#102D5C] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2588E8] focus-visible:ring-offset-1"
+                                  className="inline-flex items-center gap-1 rounded-md p-1.5 text-[var(--muted)] transition-colors hover:bg-[var(--surface-soft)] hover:text-[var(--ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
                                   aria-label="Sao chép câu trả lời"
                                   title="Sao chép"
                                 >
@@ -615,7 +688,7 @@ export function ChatWorkspace({
                                     aria-label="Thêm thao tác"
                                     title="Thêm thao tác"
                                     aria-expanded={actionMenuId === message.id}
-                                    className="inline-flex rounded-md p-1.5 text-[#7C8B9D] transition-colors hover:bg-[#EEF3F8] hover:text-[#102D5C] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2588E8] focus-visible:ring-offset-1"
+                                    className="inline-flex rounded-md p-1.5 text-[var(--muted)] transition-colors hover:bg-[var(--surface-soft)] hover:text-[var(--ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
                                     onClick={() =>
                                       setActionMenuId((openId) =>
                                         openId === message.id ? null : message.id
@@ -627,13 +700,13 @@ export function ChatWorkspace({
                                   {actionMenuId === message.id && (
                                     <div
                                       role="menu"
-                                      className="absolute bottom-full left-0 z-20 mb-1 min-w-44 rounded-lg border border-[#E6EBF2] bg-white p-1 shadow-lg"
+                                      className="absolute bottom-full left-0 z-20 mb-1 min-w-44 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 shadow-lg"
                                     >
                                       <button
                                         type="button"
                                         role="menuitem"
                                         disabled={busy}
-                                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs font-medium text-[#344054] hover:bg-[#F5F8FC]"
+                                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-soft)]"
                                         onClick={() => {
                                           setActionMenuId(null);
                                           setCaseDraft({
@@ -655,13 +728,13 @@ export function ChatWorkspace({
                             </>
                           ) : (
                             <div>
-                              <p className="whitespace-pre-wrap text-sm leading-relaxed text-[#14213D]">
+                              <p className="whitespace-pre-wrap font-chat-reading text-[16px] leading-[1.6] text-[var(--ink)] break-words">
                                 {message.content}
                               </p>
                               {message.createdAt && (
                                 <span
                                   data-testid="message-timestamp"
-                                  className="mt-1 block text-[11px] text-[#98A2B3]"
+                                  className="mt-1 block text-[11px] text-[var(--muted)]"
                                 >
                                   {formatMessageTime(message.createdAt)}
                                 </span>
@@ -680,138 +753,134 @@ export function ChatWorkspace({
         )}
       </div>
 
-      {/* Sticky Composer at bottom of Chat Workspace */}
-      <div className="shrink-0 bg-gradient-to-t from-[#F5F8FC] via-[#F5F8FC] to-transparent px-3 pb-3 pt-2 sm:px-6 sm:pb-4">
+      {/* Sticky Composer at bottom of Chat Workspace - always accessible in all viewports */}
+      <div className="chat-composer-area shrink-0 bg-gradient-to-t from-[var(--bg)] via-[var(--bg)] to-transparent px-4 pb-3 pt-2 sm:px-6 md:px-[26px] lg:px-8 sm:pb-4">
         <form
           onSubmit={submit}
           data-testid="chat-composer"
-          className="mx-auto w-full max-w-[820px] rounded-2xl border border-[#DCE3EC] bg-white px-3 py-2 shadow-[0_4px_18px_rgba(16,45,92,0.08)] transition-[border-color,box-shadow] focus-within:border-[#2588E8] focus-within:ring-2 focus-within:ring-[#2588E8]/20 focus-within:shadow-[0_4px_16px_rgba(37,136,232,0.12)]"
+          className="chat-composer mx-auto w-full max-w-[var(--reading-width,760px)] rounded-[14px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 shadow-[0_4px_18px_rgba(16,45,92,0.06)] transition-[border-color,box-shadow] focus-within:border-[var(--blue)] focus-within:ring-2 focus-within:ring-[var(--blue)]/20"
         >
-          {/* Processing / Streaming indicator */}
-          {busy && (
-            <div
-              role="status"
-              className="mb-1.5 flex items-center justify-between px-1 text-[11px] text-[#1756A9]"
-            >
-              <div className="flex items-center gap-2 font-medium">
-                <AIOrb
-                  state={processingInfo[phase]?.state ?? "thinking"}
-                  size="sm"
-                  className="h-5 w-5 shadow-none"
-                />
-                <span>{processingInfo[phase]?.label ?? "Đang xử lý…"}</span>
+            {/* Processing / Streaming indicator */}
+            {busy && (
+              <div
+                role="status"
+                className="mb-1.5 flex items-center justify-between px-1 text-[11px] text-[var(--blue)]"
+              >
+                <div className="flex items-center gap-2 font-medium">
+                  <AIOrb
+                    state={processingInfo[phase]?.state ?? "thinking"}
+                    size="sm"
+                    className="h-5 w-5 shadow-none"
+                  />
+                  <span>{processingInfo[phase]?.label ?? "Đang xử lý…"}</span>
+                </div>
+                <button
+                  type="button"
+                  className="text-xs font-semibold text-[var(--brand-red)] hover:underline"
+                  onClick={() => abort.current?.abort()}
+                >
+                  Hủy
+                </button>
               </div>
-              <button
-                type="button"
-                className="text-xs font-semibold text-[#EC2938] hover:underline"
-                onClick={() => abort.current?.abort()}
-              >
-                Hủy
-              </button>
-            </div>
-          )}
-
-          {error && (
-            <p role="alert" className="mb-2 text-xs font-semibold text-[#EC2938]">
-              {error}
-            </p>
-          )}
-
-          {attachments.map((a) => (
-            <div
-              key={a.id}
-              className="mb-2 inline-flex items-center gap-1.5 rounded-md bg-[#F0F4FA] px-2 py-1 text-xs text-[#102D5C]"
-            >
-              <Paperclip size={12} />
-              <span>{a.fileName}</span>
-              <span className="text-[10px] text-[#667085]">({a.extractionStatus})</span>
-            </div>
-          ))}
-
-          {/* Prompt textarea */}
-          <textarea
-            ref={composerRef}
-            aria-label="Câu hỏi"
-            name="question"
-            autoComplete="off"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              e.currentTarget.style.height = "0px";
-              e.currentTarget.style.height = `${Math.min(e.currentTarget.scrollHeight, 128)}px`;
-              e.currentTarget.style.overflowY =
-                e.currentTarget.scrollHeight > 128 ? "auto" : "hidden";
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                void submit(e);
-              }
-            }}
-            maxLength={6000}
-            rows={1}
-            placeholder="Hỏi Trợ lý VAB…"
-            style={{ outline: "none", boxShadow: "none" }}
-            className="min-h-9 max-h-32 w-full resize-none overflow-hidden border-0 bg-transparent px-1 py-1.5 text-sm leading-6 text-[#14213D] focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0 placeholder:text-[#94A3B8]"
-          />
-
-          {/* Action toolbar */}
-          <div className="mt-1 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <label
-                className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg p-1.5 text-[#667085] hover:bg-[#F5F8FC] hover:text-[#102D5C]"
-                title="Đính kèm tài liệu"
-              >
-                <Paperclip size={16} />
-                <input
-                  type="file"
-                  className="sr-only"
-                  aria-label="Đính kèm"
-                  disabled={busy || attachments.length >= 4}
-                  accept=".pdf,.docx,.xlsx,.txt,.png,.jpg,.jpeg,.webp"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) void upload(file);
-                    e.target.value = "";
-                  }}
-                />
-              </label>
-
-              <button
-                type="button"
-                disabled
-                aria-disabled="true"
-                title="Nghiên cứu sâu (Chưa khả dụng)"
-                aria-label="Nghiên cứu sâu: Chưa khả dụng"
-                className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-[#8090A5] opacity-60 cursor-not-allowed hover:bg-transparent"
-              >
-                <Sparkles size={14} className="text-[#8090A5]" />
-                <span className="hidden sm:inline">Nghiên cứu sâu</span>
-              </button>
-            </div>
-
-            {busy ? (
-              <button
-                type="button"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 text-slate-700 hover:bg-slate-300"
-                onClick={() => abort.current?.abort()}
-                aria-label="Dừng câu trả lời"
-              >
-                <Square size={12} fill="currentColor" />
-              </button>
-            ) : (
-              <button
-                type="submit"
-                disabled={!query.trim()}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#1756A9] text-white shadow-sm transition hover:bg-[#102D5C] disabled:opacity-40"
-                aria-label="Gửi câu hỏi"
-              >
-                <ArrowUp size={15} />
-              </button>
             )}
-          </div>
-        </form>
-      </div>
+
+            {error && (
+              <p role="alert" className="mb-2 text-xs font-semibold text-[var(--error)]">
+                {error}
+              </p>
+            )}
+
+            {attachments.map((a) => (
+              <div
+                key={a.id}
+                className="mb-2 inline-flex items-center gap-1.5 rounded-md bg-[var(--surface-soft)] px-2.5 py-1 text-xs text-[var(--ink)]"
+              >
+                <Paperclip size={12} className="text-[var(--blue)]" />
+                <span className="font-medium">{a.fileName}</span>
+                <span className="text-[10px] text-[var(--muted)]">({a.extractionStatus})</span>
+              </div>
+            ))}
+
+            {/* Prompt textarea: Be Vietnam Pro 16px, 400, line-height 1.6 */}
+            <textarea
+              ref={composerRef}
+              aria-label="Câu hỏi"
+              name="question"
+              autoComplete="off"
+              value={query}
+              onChange={handleTextareaInput}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing || e.isPropagationStopped()) return;
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  if (!busy && query.trim()) {
+                    void submit(e);
+                  }
+                }
+              }}
+              maxLength={6000}
+              rows={1}
+              placeholder="Hỏi Trợ lý VAB…"
+              className="font-chat-reading min-h-[36px] max-h-40 w-full resize-none overflow-hidden border-0 bg-transparent px-1 py-1 text-[16px] leading-[1.6] text-[var(--ink)] focus:outline-none focus:ring-0 placeholder:text-[var(--muted)]"
+            />
+
+            {/* Action toolbar */}
+            <div className="mt-1 flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <label
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink)] transition-colors"
+                  title="Đính kèm tài liệu"
+                >
+                  <Paperclip size={16} />
+                  <input
+                    type="file"
+                    className="sr-only"
+                    aria-label="Đính kèm"
+                    disabled={busy || attachments.length >= 4}
+                    accept=".pdf,.docx,.xlsx,.txt,.png,.jpg,.jpeg,.webp"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) void upload(file);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  title="Nghiên cứu sâu (Chưa khả dụng)"
+                  aria-label="Nghiên cứu sâu: Chưa khả dụng"
+                  className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-[var(--muted)] opacity-50 cursor-not-allowed hover:bg-transparent"
+                >
+                  <Sparkles size={14} className="text-[var(--muted)]" />
+                  <span className="hidden sm:inline">Nghiên cứu sâu</span>
+                </button>
+              </div>
+
+              {busy ? (
+                <button
+                  type="button"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-[10px] bg-[var(--surface-soft)] text-[var(--ink)] border border-[var(--border)] hover:bg-[var(--border)] transition active:scale-95"
+                  onClick={() => abort.current?.abort()}
+                  aria-label="Dừng câu trả lời"
+                >
+                  <Square size={13} fill="currentColor" />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={!query.trim()}
+                  className="chat-send inline-flex h-10 w-10 items-center justify-center rounded-[10px] bg-[var(--blue)] text-[var(--on-blue)] shadow-sm transition hover:bg-[var(--blue-hover)] active:scale-95 disabled:opacity-40"
+                  aria-label="Gửi câu hỏi"
+                >
+                  <ArrowUp size={18} />
+                </button>
+              )}
+            </div>
+          </form>
+        </div>
 
       {/* Case Creation Modal Dialog */}
       {caseDraft && current && (
@@ -819,10 +888,10 @@ export function ChatWorkspace({
           role="dialog"
           aria-modal="true"
           aria-label="Tạo tình huống từ hội thoại"
-          className="fixed inset-0 z-50 grid place-items-center bg-[#102D5C]/40 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 grid place-items-center bg-[var(--ink)]/40 p-4 backdrop-blur-sm"
         >
           <form
-            className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-[#E6EBF2]"
+            className="w-full max-w-lg rounded-2xl bg-[var(--surface)] text-[var(--ink)] p-6 shadow-2xl border border-[var(--border)]"
             onSubmit={async (event) => {
               event.preventDefault();
               setBusy(true);
@@ -841,13 +910,13 @@ export function ChatWorkspace({
               }
             }}
           >
-            <h2 className="text-lg font-bold text-[#102D5C]">Tạo tình huống từ hội thoại</h2>
-            <p className="mt-1 text-xs text-[#667085]">
+            <h2 className="text-lg font-bold text-[var(--ink)]">Tạo tình huống từ hội thoại</h2>
+            <p className="mt-1 text-xs text-[var(--muted)]">
               Tin nhắn, tệp và nguồn trích dẫn được liên kết bằng tham chiếu.
             </p>
             <div className="mt-4 space-y-3">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-[#14213D]">
+                <label className="mb-1 block text-xs font-semibold text-[var(--ink)]">
                   Tiêu đề tình huống
                 </label>
                 <input
@@ -859,7 +928,7 @@ export function ChatWorkspace({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-[#14213D]">
+                <label className="mb-1 block text-xs font-semibold text-[var(--ink)]">
                   Mô tả tình huống
                 </label>
                 <textarea
@@ -875,14 +944,14 @@ export function ChatWorkspace({
               </div>
             </div>
 
-            <fieldset className="mt-4 max-h-36 overflow-y-auto rounded-lg border border-[#E6EBF2] p-2.5">
-              <legend className="px-1 text-xs font-semibold text-[#102D5C]">
+            <fieldset className="mt-4 max-h-36 overflow-y-auto rounded-lg border border-[var(--border)] p-2.5">
+              <legend className="px-1 text-xs font-semibold text-[var(--ink)]">
                 Tin nhắn liên kết
               </legend>
               {messages.map((message) => (
                 <label
                   key={message.id}
-                  className="flex gap-2 border-b border-[#F0F4FA] py-1.5 text-xs last:border-0"
+                  className="flex gap-2 border-b border-[var(--border)]/50 py-1.5 text-xs last:border-0"
                 >
                   <input
                     type="checkbox"
@@ -896,7 +965,7 @@ export function ChatWorkspace({
                       })
                     }
                   />
-                  <span className="line-clamp-2 text-[#14213D]">
+                  <span className="line-clamp-2 text-[var(--ink)]">
                     <strong>{message.role === "USER" ? "Người dùng" : "Trợ lý"}</strong>:{" "}
                     {message.content}
                   </span>
@@ -907,12 +976,15 @@ export function ChatWorkspace({
             <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
-                className="btn-secondary text-xs"
+                className="btn-secondary text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--surface-soft)]"
                 onClick={() => setCaseDraft(undefined)}
               >
                 Hủy
               </button>
-              <button type="submit" className="btn-primary text-xs">
+              <button
+                type="submit"
+                className="btn-primary text-xs px-3 py-1.5 rounded-lg bg-[var(--blue)] text-[var(--on-blue)] hover:bg-[var(--blue-hover)]"
+              >
                 Tạo tình huống
               </button>
             </div>

@@ -25,6 +25,7 @@ import type {
   DocumentAccessPolicyV2,
   OrgUnitNode,
   UserAccessPrincipalV2,
+  UserFunctionalRoleAssignment,
   UserOrgAssignment
 } from "../domain/types";
 import { hasSufficientClearance, isAccessScopeWithin, parseDelegationScope } from "../domain/types";
@@ -152,8 +153,11 @@ export async function loadDocumentAccessPolicies(
 
     return result;
   } catch (err) {
-    console.error("[Authorization] Failed to load V2 document access policies:", err);
-    return new Map();
+    console.error(
+      "[Authorization] Failed to load V2 document access policies:",
+      err instanceof Error ? err.message : "unknown"
+    );
+    throw new Error("FAILED_TO_LOAD_V2_POLICIES");
   }
 }
 
@@ -190,7 +194,8 @@ export async function loadUserAccessPrincipalV2(
         .where(eq(userOrgAssignments.userId, userId)),
       db
         .select({
-          roleCode: functionalRoles.code
+          roleCode: functionalRoles.code,
+          orgUnitId: userFunctionalRoleAssignments.orgUnitId
         })
         .from(userFunctionalRoleAssignments)
         .leftJoin(
@@ -226,9 +231,16 @@ export async function loadUserAccessPrincipalV2(
       isPrimary: r.isPrimary
     }));
 
-    const functionalRoleCodes = funcRolesRows
-      .map((r) => r.roleCode)
-      .filter((c): c is string => Boolean(c));
+    const functionalRolesList: UserFunctionalRoleAssignment[] = funcRolesRows
+      .filter((r): r is { roleCode: string; orgUnitId: string | null } => Boolean(r.roleCode))
+      .map((r) => ({
+        roleCode: r.roleCode,
+        orgUnitId: r.orgUnitId ?? null
+      }));
+
+    const functionalRoleCodes = [
+      ...new Set(functionalRolesList.map((r) => r.roleCode))
+    ].sort();
 
     const restrictedGroupCodes = groupRows
       .map((r) => r.groupCode)
@@ -376,14 +388,18 @@ export async function loadUserAccessPrincipalV2(
       userId,
       orgAssignments,
       functionalRoleCodes,
+      functionalRoles: functionalRolesList,
       restrictedGroupCodes,
       effectiveClearance,
       engineVersion: "v2",
       activeDelegations: activeDelegations.length > 0 ? activeDelegations : undefined
     };
   } catch (err) {
-    console.error("[Authorization] Failed to load V2 user access principal:", err);
-    return null;
+    console.error(
+      "[Authorization] Failed to load V2 user access principal:",
+      err instanceof Error ? err.message : "unknown"
+    );
+    throw new Error("FAILED_TO_LOAD_V2_PRINCIPAL");
   }
 }
 
@@ -416,7 +432,10 @@ export async function loadAuthorizationContext(): Promise<AuthorizationContext> 
 
     return { allOrgUnits };
   } catch (err) {
-    console.error("[Authorization] Failed to load org units context:", err);
-    return { allOrgUnits: [] };
+    console.error(
+      "[Authorization] Failed to load org units context:",
+      err instanceof Error ? err.message : "unknown"
+    );
+    throw new Error("FAILED_TO_LOAD_AUTH_CONTEXT");
   }
 }

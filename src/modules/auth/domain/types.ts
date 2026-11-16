@@ -8,6 +8,7 @@ export interface AuthenticatedUser {
   roles: RoleCode[];
   departmentIds: string[];
   departmentCodes: string[];
+  sessionVersion?: number;
 }
 
 export interface AuthProvider {

@@ -1,17 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import type { RestrictedGroupItem } from "@/modules/admin/application/admin-service";
-import {
-  ShieldAlert,
-  UserPlus,
-  Trash2,
-  AlertOctagon,
-  Users,
-  Check,
-  AlertCircle,
-  X
-} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface RestrictedGroupsViewProps {
@@ -21,29 +11,77 @@ interface RestrictedGroupsViewProps {
 
 export function RestrictedGroupsView({ initialGroups, allUsers }: RestrictedGroupsViewProps) {
   const [groups, setGroups] = useState<RestrictedGroupItem[]>(initialGroups);
-  const [addingToGroupId, setAddingToGroupId] = useState<string | null>(null);
+  const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
   const [selectedUserId, setSelectedUserId] = useState<string>("");
   const [isProcessing, setIsProcessing] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(
     null
   );
 
-  const activeGroupForModal = groups.find((g) => g.id === addingToGroupId);
+  const groupOpenerRef = useRef<HTMLElement | null>(null);
+  const groupDrawerRef = useRef<HTMLDivElement>(null);
+  const groupCloseBtnRef = useRef<HTMLButtonElement>(null);
 
-  const openAddModal = (groupId: string) => {
-    setAddingToGroupId(groupId);
+  const activeGroup = groups.find((g) => g.id === activeGroupId);
+
+  const openGroupDrawer = (groupId: string, triggerEl?: HTMLElement) => {
+    groupOpenerRef.current = triggerEl ?? (typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    setActiveGroupId(groupId);
     setSelectedUserId(allUsers[0]?.id ?? "");
     setFeedback(null);
   };
 
-  const closeAddModal = () => {
-    setAddingToGroupId(null);
+  const closeGroupDrawer = useCallback(() => {
+    setActiveGroupId(null);
     setFeedback(null);
-  };
+    if (groupOpenerRef.current && typeof groupOpenerRef.current.focus === "function") {
+      try {
+        groupOpenerRef.current.focus();
+      } catch {}
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!activeGroup) return;
+    if (groupCloseBtnRef.current) {
+      groupCloseBtnRef.current.focus();
+    } else if (groupDrawerRef.current) {
+      groupDrawerRef.current.focus();
+    }
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        closeGroupDrawer();
+      } else if (e.key === "Tab") {
+        if (!groupDrawerRef.current) return;
+        const focusable = groupDrawerRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey) {
+          if (document.activeElement === first || !groupDrawerRef.current.contains(document.activeElement)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (document.activeElement === last || !groupDrawerRef.current.contains(document.activeElement)) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeGroup, closeGroupDrawer]);
 
   const handleAddMember = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!addingToGroupId || !selectedUserId) return;
+    if (!activeGroupId || !selectedUserId) return;
 
     setIsProcessing(true);
     setFeedback(null);
@@ -53,7 +91,7 @@ export function RestrictedGroupsView({ initialGroups, allUsers }: RestrictedGrou
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          groupId: addingToGroupId,
+          groupId: activeGroupId,
           userId: selectedUserId,
           action: "ADD"
         })
@@ -72,10 +110,6 @@ export function RestrictedGroupsView({ initialGroups, allUsers }: RestrictedGrou
       if (listData.groups) {
         setGroups(listData.groups);
       }
-
-      setTimeout(() => {
-        closeAddModal();
-      }, 800);
     } catch (err) {
       setFeedback({
         type: "error",
@@ -120,174 +154,161 @@ export function RestrictedGroupsView({ initialGroups, allUsers }: RestrictedGrou
   };
 
   return (
-    <div className="space-y-6">
-      {/* Strict Security Notice Banner */}
-      <div className="rounded-xl border border-red-300 bg-red-50/80 p-4">
-        <div className="flex items-start gap-3">
-          <AlertOctagon size={22} className="text-red-700 shrink-0 mt-0.5" />
-          <div className="text-xs text-red-950 leading-relaxed sm:text-sm">
-            <h3 className="font-bold text-red-950">
-              Quy tắc Miễn nhiễm Vượt cấp & Quản trị (No Seniority or Admin Bypass)
-            </h3>
-            <p className="mt-1">
-              Các nhóm giới hạn (Restricted Groups) bảo vệ những tài liệu có tính chất nhạy cảm đặc
-              biệt cao (Kiểm toán nội bộ, Nhân sự cấp cao, Hồ sơ pháp lý, Nghị quyết HĐQT).
-            </p>
-            <p className="mt-0.5 font-semibold text-red-900">
-              Cơ chế phân quyền Phase 5 đảm bảo: Chức vụ lãnh đạo cấp trên hoặc quyền Quản trị viên
-              (Admin) KHÔNG được phép tự động vượt quyền để đọc nội dung tài liệu nếu không thuộc
-              danh sách thành viên nhóm được phê duyệt.
-            </p>
-          </div>
+    <div className="admin-view space-y-4">
+      {/* Subhead */}
+      <div className="admin-subhead">
+        <div>
+          <h2>Nhóm giới hạn</h2>
+          <p>Quản lý thành viên có thể tiếp cận tài liệu thuộc từng nhóm.</p>
         </div>
+        <span className="admin-badge">{groups.length} nhóm</span>
       </div>
 
-      {/* Grid of 4 Restricted Groups */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      {/* Grid of Restricted Groups */}
+      <div className="admin-group-grid">
         {groups.map((group) => (
-          <div key={group.id} className="surface-card flex flex-col p-5">
-            <div className="flex items-start justify-between border-b border-[#E6EBF2] pb-4">
-              <div className="flex items-center gap-3">
-                <span className="grid h-10 w-10 place-items-center rounded-xl bg-amber-100 text-amber-800">
-                  <ShieldAlert size={20} />
-                </span>
-                <div>
-                  <h3 className="font-bold text-sm text-[#102D5C] sm:text-base">{group.name}</h3>
-                  <p className="font-mono text-xs text-[#667085]">{group.code}</p>
-                </div>
-              </div>
-
+          <section key={group.id} className="admin-surface admin-group">
+            <h3>{group.name}</h3>
+            <p>
+              {group.description ||
+                "Nhóm bảo mật đặc biệt cho các tài liệu giới hạn theo quyết định của Ngân hàng."}
+            </p>
+            <div className="admin-group-foot">
+              <span>{group.members.length} thành viên</span>
               <button
+                className="admin-button"
                 type="button"
-                onClick={() => openAddModal(group.id)}
-                className="btn-primary h-8 px-2.5 text-xs inline-flex items-center gap-1.5"
+                data-admin-action="edit-group"
+                data-id={group.id}
+                onClick={(e) => openGroupDrawer(group.id, e.currentTarget)}
               >
-                <UserPlus size={14} />
-                <span>Thêm</span>
+                Quản lý thành viên
+              </button>
+            </div>
+          </section>
+        ))}
+      </div>
+
+      <p className="admin-note">
+        Thành viên nhóm vẫn cần đáp ứng các điều kiện khác của chính sách tài liệu. Nhóm không phải là
+        quyền đọc mọi tài liệu. Vai trò quản trị kỹ thuật hoặc cấp quản lý không tự động bỏ qua nhóm
+        giới hạn.
+      </p>
+
+      {/* Member Management Drawer */}
+      {activeGroup && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="admin-group-drawer-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={closeGroupDrawer}
+        >
+          <div
+            ref={groupDrawerRef}
+            tabIndex={-1}
+            className="surface-card admin-drawer max-h-[90vh] w-full max-w-xl overflow-y-auto p-6 shadow-xl rounded-xl outline-none"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="workspace-drawer-header flex items-center justify-between border-b border-[var(--line)] pb-4 mb-4">
+              <div>
+                <h3 id="admin-group-drawer-title" className="text-base font-bold text-[var(--ink)]">Thành viên nhóm</h3>
+                <p className="text-xs text-[var(--muted)]">{activeGroup.name}</p>
+              </div>
+              <button
+                ref={groupCloseBtnRef}
+                type="button"
+                onClick={closeGroupDrawer}
+                className="admin-button"
+                aria-label="Đóng quản lý nhóm"
+              >
+                Đóng
               </button>
             </div>
 
-            <p className="mt-3 text-xs text-[#475467] leading-relaxed">
-              {group.description || "Nhóm bảo mật đặc biệt cho các tài liệu giới hạn nội bộ."}
-            </p>
+            <p className="admin-change-summary">{activeGroup.description || activeGroup.name}</p>
 
-            <div className="mt-4 flex-1">
-              <div className="flex items-center justify-between py-1 text-xs font-semibold text-[#667085]">
-                <span className="flex items-center gap-1.5">
-                  <Users size={14} />
-                  Danh sách thành viên ({group.memberCount})
-                </span>
+            {feedback && (
+              <div
+                className={cn(
+                  "p-3 rounded-lg text-xs my-3",
+                  feedback.type === "success"
+                    ? "bg-emerald-50 text-emerald-800"
+                    : "bg-red-50 text-red-800"
+                )}
+              >
+                {feedback.text}
               </div>
+            )}
 
-              <div className="mt-2 divide-y divide-[#F0F4F8] rounded-lg border border-[#E6EBF2] bg-[#F8FAFC]">
-                {group.members.length === 0 ? (
-                  <div className="p-4 text-center text-xs text-[#98A2B3] italic">
-                    Chưa có thành viên nào trong nhóm này.
+            {/* Current Members List */}
+            <div className="mt-4">
+              <h4 className="text-xs font-semibold text-[var(--ink)] mb-2">
+                Danh sách thành viên hiện tại ({activeGroup.members.length})
+              </h4>
+              <div className="divide-y divide-[var(--line)] border border-[var(--line)] rounded-lg max-h-48 overflow-y-auto bg-[var(--surface)]">
+                {activeGroup.members.length === 0 ? (
+                  <div className="p-4 text-center text-xs text-[var(--muted)]">
+                    Chưa có thành viên nào trong nhóm.
                   </div>
                 ) : (
-                  group.members.map((m) => (
+                  activeGroup.members.map((m) => (
                     <div
                       key={m.userId}
-                      className="flex items-center justify-between p-2.5 text-xs transition-colors hover:bg-white"
+                      className="flex items-center justify-between p-3 text-xs"
                     >
                       <div>
-                        <div className="font-semibold text-[#102D5C]">{m.name}</div>
-                        <div className="font-mono text-[11px] text-[#667085]">{m.email}</div>
-                        {(m.orgUnitCode || m.positionCode) && (
-                          <div className="mt-0.5 text-[10px] text-[#475467]">
-                            {m.orgUnitCode} • {m.positionCode}
-                          </div>
-                        )}
+                        <strong>{m.name}</strong>
+                        <small>{m.email}</small>
                       </div>
-
                       <button
                         type="button"
-                        onClick={() => handleRemoveMember(group.id, m.userId, m.name)}
-                        className="grid h-7 w-7 place-items-center rounded text-[#667085] hover:bg-red-50 hover:text-red-700 transition-colors"
-                        title="Xóa thành viên khỏi nhóm"
+                        className="admin-button danger text-xs"
+                        onClick={() => handleRemoveMember(activeGroup.id, m.userId, m.name)}
+                        aria-label={`Xóa ${m.name} khỏi nhóm`}
                       >
-                        <Trash2 size={13} />
+                        Xóa
                       </button>
                     </div>
                   ))
                 )}
               </div>
             </div>
-          </div>
-        ))}
-      </div>
 
-      {/* Add Member Modal */}
-      {addingToGroupId && activeGroupForModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
-          <div className="surface-card w-full max-w-md p-6 shadow-xl">
-            <div className="flex items-center justify-between border-b border-[#E6EBF2] pb-3">
-              <div>
-                <h3 className="font-bold text-sm text-[#102D5C] sm:text-base">
-                  Thêm thành viên vào nhóm
-                </h3>
-                <p className="text-xs text-[#667085]">{activeGroupForModal.name}</p>
-              </div>
-              <button
-                type="button"
-                onClick={closeAddModal}
-                className="grid h-8 w-8 place-items-center rounded-lg text-[#667085] hover:bg-[#F0F4F8]"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <form onSubmit={handleAddMember} className="mt-4 space-y-4">
-              {feedback && (
-                <div
-                  className={cn(
-                    "flex items-center gap-2 rounded-lg p-3 text-xs",
-                    feedback.type === "success"
-                      ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                      : "bg-red-50 text-red-800 border border-red-200"
-                  )}
-                >
-                  {feedback.type === "success" ? <Check size={16} /> : <AlertCircle size={16} />}
-                  <span>{feedback.text}</span>
-                </div>
-              )}
-
-              <div>
-                <label className="block text-xs font-semibold text-[#102D5C] mb-1">
-                  Chọn cán bộ nhân viên *
-                </label>
+            {/* Add Member Form */}
+            <form onSubmit={handleAddMember} className="admin-form mt-4">
+              <label htmlFor="admin-group-add-user" className="admin-field">
+                <span>Thêm người dùng vào nhóm</span>
                 <select
+                  id="admin-group-add-user"
                   value={selectedUserId}
                   onChange={(e) => setSelectedUserId(e.target.value)}
-                  className="w-full rounded-lg border border-[#D0D7E2] bg-white p-2 text-xs sm:text-sm text-[#102D5C] focus:border-[#1756A9] focus:outline-none"
                   required
                 >
-                  {allUsers.map((u) => {
-                    const isAlready = activeGroupForModal.members.some((m) => m.userId === u.id);
-                    return (
-                      <option key={u.id} value={u.id} disabled={isAlready}>
-                        {u.name} ({u.email}) {isAlready ? "— [Đã tham gia]" : ""}
+                  {allUsers
+                    .filter((u) => !activeGroup.members.some((m) => m.userId === u.id))
+                    .map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.name} — {u.email}
                       </option>
-                    );
-                  })}
+                    ))}
                 </select>
-              </div>
+              </label>
 
-              <div className="flex items-center justify-end gap-2 border-t border-[#E6EBF2] pt-4">
+              <div className="admin-actions">
                 <button
                   type="button"
-                  onClick={closeAddModal}
-                  disabled={isProcessing}
-                  className="btn-secondary text-xs sm:text-sm"
+                  onClick={closeGroupDrawer}
+                  className="admin-button"
                 >
-                  Hủy
+                  Đóng
                 </button>
                 <button
                   type="submit"
                   disabled={isProcessing}
-                  className="btn-primary text-xs sm:text-sm"
+                  className="admin-button primary"
                 >
-                  {isProcessing ? "Đang thêm..." : "Xác nhận thêm"}
+                  {isProcessing ? "Đang thêm..." : "Thêm vào nhóm"}
                 </button>
               </div>
             </form>

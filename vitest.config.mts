@@ -9,7 +9,8 @@ export default defineConfig({
     // Database suites temporarily mutate shared seeded ACL fixtures; run files serially so
     // an intentional revocation in one suite cannot leak into another suite's assertion.
     fileParallelism: false,
-    exclude: ["e2e/**", "node_modules/**"]
+    include: ["src/**/*.test.{ts,tsx}", "evaluation/**/*.test.ts"],
+    exclude: ["e2e/**", "node_modules/**", "docs/**", "project-management/**", "tmp/**", ".data/**"]
   },
   resolve: {
     alias: {

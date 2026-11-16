@@ -5,6 +5,7 @@ import {
   changeConversation,
   deleteConversation
 } from "@/modules/conversations/application/service";
+import { verifyRequestOrigin } from "@/modules/security/application/origin-guard";
 type Context = { params: Promise<{ id: string }> };
 export async function GET(_request: Request, context: Context) {
   const auth = await authorizeApi("workspace:access");
@@ -21,6 +22,14 @@ export async function GET(_request: Request, context: Context) {
   }
 }
 export async function PATCH(request: Request, context: Context) {
+  const originCheck = verifyRequestOrigin(request);
+  if (!originCheck.valid) {
+    return Response.json(
+      { error: "FORBIDDEN_ORIGIN", message: "Yêu cầu bị từ chối do nguồn gốc không hợp lệ." },
+      { status: 403 }
+    );
+  }
+
   const auth = await authorizeApi("workspace:access");
   if (auth.response) return auth.response;
   const { id } = await context.params;
@@ -39,7 +48,15 @@ export async function PATCH(request: Request, context: Context) {
     return Response.json({ error: "NOT_FOUND" }, { status: 404 });
   }
 }
-export async function DELETE(_request: Request, context: Context) {
+export async function DELETE(request: Request, context: Context) {
+  const originCheck = verifyRequestOrigin(request);
+  if (!originCheck.valid) {
+    return Response.json(
+      { error: "FORBIDDEN_ORIGIN", message: "Yêu cầu bị từ chối do nguồn gốc không hợp lệ." },
+      { status: 403 }
+    );
+  }
+
   const auth = await authorizeApi("workspace:access");
   if (auth.response) return auth.response;
   const { id } = await context.params;

@@ -1,9 +1,12 @@
-import { PageHeader } from "@/components/page-header";
 import { delegationService } from "@/modules/authorization/application/delegation-service";
 import { DelegationsView } from "@/components/admin/delegations-view";
 import { getDb } from "@/modules/database/client";
 import { users, orgUnits, positions, functionalRoles } from "@/modules/database/schema";
 import { eq } from "drizzle-orm";
+
+export function DelegationsPagePresentation(props: React.ComponentProps<typeof DelegationsView>) {
+  return <DelegationsView {...props} />;
+}
 
 export default async function AdminDelegationsPage() {
   const db = getDb();
@@ -54,19 +57,12 @@ export default async function AdminDelegationsPage() {
   }));
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Vận hành & Quản trị phân quyền"
-        title="Quản lý Ủy quyền Tạm thời (Temporary Delegations)"
-        description="Thiết lập, theo dõi và thu hồi ủy quyền truy cập có thời hạn. Bảo đảm nguyên tắc giới hạn thẩm quyền: không vượt quyền người ủy quyền, không ủy quyền nhóm giới hạn, và bảo lưu quyền từ chối tuyệt đối."
-      />
-      <DelegationsView
-        initialDelegations={initialDelegations}
-        users={userOptions}
-        orgUnits={allUnits}
-        positions={allPositions}
-        functionalRoles={allRoles}
-      />
-    </div>
+    <DelegationsPagePresentation
+      initialDelegations={initialDelegations}
+      users={userOptions}
+      orgUnits={allUnits}
+      positions={allPositions}
+      functionalRoles={allRoles}
+    />
   );
 }

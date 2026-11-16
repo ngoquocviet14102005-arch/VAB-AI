@@ -212,6 +212,11 @@ export interface UserOrgAssignment {
   allowedDocumentIds?: readonly string[];
 }
 
+export interface UserFunctionalRoleAssignment {
+  roleCode: string;
+  orgUnitId: string | null;
+}
+
 export interface UserAccessPrincipalV2 {
   /** Stable user ID — must match session user.id */
   userId: string;
@@ -219,6 +224,8 @@ export interface UserAccessPrincipalV2 {
   orgAssignments: readonly UserOrgAssignment[];
   /** Functional role codes (e.g. RELATIONSHIP_MANAGER, AUDITOR) */
   functionalRoleCodes: readonly string[];
+  /** Functional role assignments preserving org unit scope */
+  functionalRoles?: readonly UserFunctionalRoleAssignment[];
   /** Restricted group codes the user belongs to (e.g. INTERNAL_AUDIT) */
   restrictedGroupCodes: readonly string[];
   /**

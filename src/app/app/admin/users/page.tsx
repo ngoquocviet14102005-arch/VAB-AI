@@ -1,9 +1,12 @@
-import { PageHeader } from "@/components/page-header";
 import { adminService } from "@/modules/admin/application/admin-service";
 import { UsersAdminView } from "@/components/admin/users-admin-view";
 import { getDb } from "@/modules/database/client";
 import { orgUnits, positions, functionalRoles, restrictedGroups } from "@/modules/database/schema";
 import { OFFICIAL_VAB_SKELETON_NODES } from "@/modules/authorization/infrastructure/seed-data";
+
+export function UsersPagePresentation(props: React.ComponentProps<typeof UsersAdminView>) {
+  return <UsersAdminView {...props} />;
+}
 
 export default async function AdminUsersPage() {
   const db = getDb();
@@ -34,19 +37,12 @@ export default async function AdminUsersPage() {
   }));
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Người dùng & Phân quyền"
-        title="Quản lý Phân quyền Người dùng"
-        description="Gán Đơn vị công tác, Chức danh tổ chức, Vai trò chức năng, Mức độ mật và Nhóm quyền đặc biệt cho cán bộ nhân viên."
-      />
-      <UsersAdminView
-        initialUsers={initialUsers}
-        allOrgUnits={allOrgUnits}
-        allPositions={uniquePositions}
-        allFunctionalRoles={uniqueRoles}
-        allRestrictedGroups={uniqueGroups}
-      />
-    </div>
+    <UsersPagePresentation
+      initialUsers={initialUsers}
+      allOrgUnits={allOrgUnits}
+      allPositions={uniquePositions}
+      allFunctionalRoles={uniqueRoles}
+      allRestrictedGroups={uniqueGroups}
+    />
   );
 }

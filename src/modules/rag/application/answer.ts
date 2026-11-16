@@ -37,6 +37,8 @@ export type Source = {
   authorizationEngine?: "v1" | "v2";
   status?: string;
   versionStatus?: string;
+  processingStatus?: string;
+  ownerId?: string | null;
   departmentId?: string | null;
 };
 export function insufficient(english = false, warning?: string): Answer {

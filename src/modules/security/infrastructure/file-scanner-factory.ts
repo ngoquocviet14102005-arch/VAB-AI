@@ -19,9 +19,17 @@ export function getFileScanner(
   options?: ClamAvScannerOptions
 ): FileScanner {
   const resolvedStorage = storage ?? objectStorage;
-  const scannerMode = mode ?? (process.env.FILE_SCANNER as ScannerEngineMode) ?? "dev";
+  const configuredMode = (mode ?? process.env.FILE_SCANNER ?? "dev").trim().toLowerCase();
 
-  if (scannerMode === "clamav") {
+  if (configuredMode !== "dev" && configuredMode !== "clamav") {
+    throw new Error(`Invalid scanner configuration: '${configuredMode}'. Expected 'dev' or 'clamav'.`);
+  }
+
+  if (process.env.NODE_ENV === "production" && configuredMode === "dev") {
+    throw new Error("DevelopmentFileScanner cannot be used in production environment");
+  }
+
+  if (configuredMode === "clamav") {
     return new ClamAvFileScanner(resolvedStorage, options);
   }
 

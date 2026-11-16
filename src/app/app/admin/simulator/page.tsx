@@ -1,4 +1,3 @@
-import { PageHeader } from "@/components/page-header";
 import { PermissionSimulatorView } from "@/components/admin/permission-simulator-view";
 import { getDb } from "@/modules/database/client";
 import {
@@ -9,6 +8,12 @@ import {
   positions
 } from "@/modules/database/schema";
 import { eq } from "drizzle-orm";
+
+export function SimulatorPagePresentation(
+  props: React.ComponentProps<typeof PermissionSimulatorView>
+) {
+  return <PermissionSimulatorView {...props} />;
+}
 
 export default async function AdminSimulatorPage() {
   const db = getDb();
@@ -60,7 +65,7 @@ export default async function AdminSimulatorPage() {
     return {
       id: u.id,
       email: u.email,
-      name: `${u.firstName} ${u.lastName}`,
+      name: `${u.firstName} ${u.lastName}`.trim(),
       orgUnitName: a?.orgUnitName ?? null,
       positionName: a?.positionName ?? null
     };
@@ -75,13 +80,9 @@ export default async function AdminSimulatorPage() {
   }));
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Mô phỏng truy cập"
-        title="Trình Mô phỏng Quyết định Phân quyền (Permission Simulator)"
-        description="Kiểm thử và giải trình từng bước quyết định truy cập tài liệu của cán bộ nhân viên theo ma trận 10 bước của AuthorizationEngineV2."
-      />
-      <PermissionSimulatorView userOptions={userOptions} documentOptions={documentOptions} />
-    </div>
+    <SimulatorPagePresentation
+      userOptions={userOptions}
+      documentOptions={documentOptions}
+    />
   );
 }

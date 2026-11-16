@@ -1,10 +1,19 @@
 import { z } from "zod";
 import { authorizeApi } from "@/modules/auth/application/api-authorization";
 import { uploadCaseFile } from "@/modules/cases/application/files";
+import { verifyRequestOrigin } from "@/modules/security/application/origin-guard";
 
 export const runtime = "nodejs";
 type Context = { params: Promise<{ id: string }> };
 export async function POST(request: Request, context: Context) {
+  const originCheck = verifyRequestOrigin(request);
+  if (!originCheck.valid) {
+    return Response.json(
+      { error: "FORBIDDEN_ORIGIN", message: "Yêu cầu bị từ chối do nguồn gốc không hợp lệ." },
+      { status: 403 }
+    );
+  }
+
   const auth = await authorizeApi("workspace:access");
   if (auth.response) return auth.response;
   const { id } = await context.params;

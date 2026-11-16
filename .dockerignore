@@ -1,0 +1,39 @@
+# Git and local configs
+.git
+.gitignore
+.github
+
+# Secrets and environment files
+.env
+.env.local
+.env*.local
+
+# Dependencies and build outputs
+node_modules
+.next
+coverage
+playwright-report
+test-results
+
+# Local storage and temporary files
+.data
+tmp
+*.log
+.artifact-runtime
+
+# Python virtual environments and caches
+venv*
+.venv*
+__pycache__
+*.pyc
+
+# Documentation and project management artifacts not needed in container image
+docs/project-management
+evaluation/reports
+Prompt
+project-management
+*.xlsx
+*.pdf
+*.docx
+*.drawio
+*.png

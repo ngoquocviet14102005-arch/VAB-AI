@@ -1,22 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import type {
   UserAdminItem,
   UpdateUserAssignmentInput
 } from "@/modules/admin/application/admin-service";
 import type { ClearanceLevel, AccessScope } from "@/modules/authorization/domain/types";
-import {
-  Search,
-  Edit2,
-  Building2,
-  Briefcase,
-  X,
-  Check,
-  AlertCircle,
-  FlaskConical,
-  CheckCircle2
-} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface UsersAdminViewProps {
@@ -46,6 +35,7 @@ export function UsersAdminView({
 }: UsersAdminViewProps) {
   const [users, setUsers] = useState<UserAdminItem[]>(initialUsers);
   const [search, setSearch] = useState("");
+  const [selectedOrgFilter, setSelectedOrgFilter] = useState("");
   const [editingUser, setEditingUser] = useState<UserAdminItem | null>(null);
 
   // Form state
@@ -60,7 +50,12 @@ export function UsersAdminView({
     null
   );
 
-  const openEditModal = (u: UserAdminItem) => {
+  const editOpenerRef = useRef<HTMLElement | null>(null);
+  const editDrawerRef = useRef<HTMLDivElement>(null);
+  const editCloseBtnRef = useRef<HTMLButtonElement>(null);
+
+  const openEditModal = (u: UserAdminItem, triggerEl?: HTMLElement) => {
+    editOpenerRef.current = triggerEl ?? (typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null);
     setEditingUser(u);
     setSelectedOrgUnitId(u.assignment?.orgUnitId ?? allOrgUnits[0]?.id ?? "");
     setSelectedPositionId(u.assignment?.positionId ?? "");
@@ -71,10 +66,53 @@ export function UsersAdminView({
     setFeedback(null);
   };
 
-  const closeEditModal = () => {
+  const closeEditModal = useCallback(() => {
     setEditingUser(null);
     setFeedback(null);
-  };
+    if (editOpenerRef.current && typeof editOpenerRef.current.focus === "function") {
+      try {
+        editOpenerRef.current.focus();
+      } catch {}
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!editingUser) return;
+    if (editCloseBtnRef.current) {
+      editCloseBtnRef.current.focus();
+    } else if (editDrawerRef.current) {
+      editDrawerRef.current.focus();
+    }
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        closeEditModal();
+      } else if (e.key === "Tab") {
+        if (!editDrawerRef.current) return;
+        const focusable = editDrawerRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey) {
+          if (document.activeElement === first || !editDrawerRef.current.contains(document.activeElement)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (document.activeElement === last || !editDrawerRef.current.contains(document.activeElement)) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [editingUser, closeEditModal]);
 
   const toggleRoleId = (id: string) => {
     setSelectedRoleIds((prev) =>
@@ -144,160 +182,145 @@ export function UsersAdminView({
 
   const filteredUsers = users.filter((u) => {
     const q = search.toLowerCase();
-    return (
+    const matchesOrg = !selectedOrgFilter || u.assignment?.orgUnitId === selectedOrgFilter;
+    const matchesQuery =
       u.email.toLowerCase().includes(q) ||
       u.firstName.toLowerCase().includes(q) ||
       u.lastName.toLowerCase().includes(q) ||
       (u.assignment?.orgUnitName.toLowerCase().includes(q) ?? false) ||
-      (u.assignment?.positionName?.toLowerCase().includes(q) ?? false)
-    );
+      (u.assignment?.positionName?.toLowerCase().includes(q) ?? false);
+    return matchesOrg && matchesQuery;
   });
 
   return (
-    <div className="space-y-4">
-      {/* Search Bar */}
-      <div className="surface-card flex items-center justify-between p-4">
-        <div className="relative flex-1 max-w-md">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#667085]" />
-          <input
-            type="text"
-            placeholder="Tìm theo email, tên, phòng ban hoặc chức danh..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-lg border border-[#D0D7E2] bg-white py-1.5 pl-9 pr-3 text-xs text-[#102D5C] placeholder:text-[#667085] focus:border-[#1756A9] focus:outline-none sm:text-sm"
-          />
-        </div>
-        <div className="text-xs font-medium text-[#667085]">
-          Hiển thị {filteredUsers.length} / {users.length} người dùng
+    <div className="admin-view space-y-4">
+      {/* Subhead */}
+      <div className="admin-subhead">
+        <div>
+          <h2>Người dùng &amp; phân quyền</h2>
+          <p>Đơn vị, vai trò và phạm vi truy cập của từng người.</p>
         </div>
       </div>
 
-      {/* Users Table */}
-      <div className="surface-card overflow-x-auto">
-        <table className="w-full text-left text-xs sm:text-sm">
-          <thead className="border-b border-[#E6EBF2] bg-[#F8FAFC] text-[11px] font-semibold uppercase tracking-wider text-[#667085]">
+      {/* Toolbar */}
+      <div className="admin-toolbar">
+        <label htmlFor="admin-user-query" className="admin-field admin-search">
+          <span>Tìm người dùng</span>
+          <input
+            id="admin-user-query"
+            type="search"
+            placeholder="Tên, email hoặc chức danh"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </label>
+        <label htmlFor="admin-user-org" className="admin-field admin-filter">
+          <span>Đơn vị</span>
+          <select
+            id="admin-user-org"
+            value={selectedOrgFilter}
+            onChange={(e) => setSelectedOrgFilter(e.target.value)}
+          >
+            <option value="">Tất cả đơn vị</option>
+            {allOrgUnits.map((org) => (
+              <option key={org.id} value={org.id}>
+                {org.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span className="admin-count" id="admin-user-count">
+          {filteredUsers.length} / {users.length} người dùng
+        </span>
+      </div>
+
+      {/* Table */}
+      <div className="admin-table-wrap" role="region" aria-label="Bảng người dùng" tabIndex={0}>
+        <table className="admin-table">
+          <thead>
             <tr>
-              <th className="py-3 px-4">Người dùng</th>
-              <th className="py-3 px-4">Đơn vị & Chức danh</th>
-              <th className="py-3 px-4">Độ mật / Phạm vi</th>
-              <th className="py-3 px-4">Vai trò chức năng</th>
-              <th className="py-3 px-4">Nhóm giới hạn</th>
-              <th className="py-3 px-4 text-right">Thao tác</th>
+              <th scope="col">Người dùng</th>
+              <th scope="col">Đơn vị / chức danh</th>
+              <th scope="col">Vai trò</th>
+              <th scope="col">Độ mật / phạm vi</th>
+              <th scope="col">Thao tác</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#F0F4F8]">
+          <tbody id="admin-user-rows">
             {filteredUsers.length === 0 ? (
               <tr>
-                <td colSpan={6} className="py-8 text-center text-[#667085]">
-                  Không tìm thấy người dùng phù hợp.
+                <td colSpan={5}>
+                  <div className="admin-empty">
+                    <strong>Không tìm thấy người dùng</strong>
+                    Thử tên khác hoặc chọn tất cả đơn vị.
+                  </div>
                 </td>
               </tr>
             ) : (
-              filteredUsers.map((u) => {
-                const isPilot = u.assignment?.orgUnitProvenance === "PILOT_DEMO";
+              filteredUsers.map((person) => {
+                const initials = `${person.firstName?.[0] || ""}${person.lastName?.[0] || ""}`.toUpperCase() || "U";
+                const clearanceLabel =
+                  person.assignment?.clearance === "RESTRICTED"
+                    ? "Tuyệt mật"
+                    : person.assignment?.clearance === "CONFIDENTIAL"
+                      ? "Mật"
+                      : person.assignment?.clearance === "INTERNAL"
+                        ? "Nội bộ"
+                        : "Công khai";
+                const isWarn =
+                  person.assignment?.clearance === "RESTRICTED" ||
+                  person.assignment?.clearance === "CONFIDENTIAL";
+                const scopeLabel =
+                  person.assignment?.accessScope === "BANK_WIDE"
+                    ? "Toàn hệ thống"
+                    : person.assignment?.accessScope === "SELF_AND_DESCENDANTS"
+                      ? "Đơn vị & cấp dưới"
+                      : person.assignment?.accessScope === "SELF"
+                        ? "Bản thân"
+                        : "Trong đơn vị";
+
                 return (
-                  <tr key={u.id} className="transition-colors hover:bg-[#F8FAFC]">
-                    <td className="py-3 px-4">
-                      <div className="font-semibold text-[#102D5C]">
-                        {u.firstName} {u.lastName}
+                  <tr key={person.id}>
+                    <td>
+                      <div className="admin-person">
+                        <div className="admin-avatar">{initials}</div>
+                        <div>
+                          <strong>{person.firstName} {person.lastName}</strong>
+                          <small>{person.email}</small>
+                        </div>
                       </div>
-                      <div className="font-mono text-[11px] text-[#667085]">{u.email}</div>
                     </td>
-
-                    <td className="py-3 px-4">
-                      {u.assignment ? (
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-1.5 font-medium text-[#102D5C]">
-                            <Building2 size={13} className="text-[#1756A9]" />
-                            <span>{u.assignment.orgUnitName}</span>
-                            {isPilot ? (
-                              <span className="inline-flex items-center gap-0.5 rounded bg-amber-100 px-1.5 py-0.2 font-mono text-[9px] font-bold text-amber-800">
-                                <FlaskConical size={8} /> PILOT
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-0.5 rounded bg-emerald-50 px-1.5 py-0.2 font-mono text-[9px] font-bold text-emerald-700">
-                                <CheckCircle2 size={8} /> SKELETON
-                              </span>
-                            )}
-                          </div>
-                          {u.assignment.positionName && (
-                            <div className="flex items-center gap-1.5 text-xs text-[#475467]">
-                              <Briefcase size={12} className="text-[#667085]" />
-                              <span>{u.assignment.positionName}</span>
-                            </div>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="text-[#98A2B3] italic">Chưa gán đơn vị</span>
-                      )}
+                    <td>
+                      <strong>{person.assignment?.orgUnitName || "Chưa gán đơn vị"}</strong>
+                      <small>{person.assignment?.positionName || "Chuyên viên"}</small>
                     </td>
-
-                    <td className="py-3 px-4">
-                      {u.assignment ? (
-                        <div className="space-y-1">
-                          <span
-                            className={cn(
-                              "inline-block rounded px-2 py-0.5 text-[11px] font-semibold",
-                              u.assignment.clearance === "RESTRICTED"
-                                ? "bg-purple-100 text-purple-800"
-                                : u.assignment.clearance === "CONFIDENTIAL"
-                                  ? "bg-blue-100 text-blue-800"
-                                  : "bg-slate-100 text-slate-800"
-                            )}
-                          >
-                            {u.assignment.clearance}
-                          </span>
-                          <div className="font-mono text-[10px] text-[#667085]">
-                            Phạm vi: {u.assignment.accessScope}
-                          </div>
-                        </div>
-                      ) : (
-                        <span className="text-[#98A2B3]">-</span>
-                      )}
-                    </td>
-
-                    <td className="py-3 px-4">
-                      {u.functionalRoles.length > 0 ? (
-                        <div className="flex flex-wrap gap-1">
-                          {u.functionalRoles.map((r) => (
-                            <span
-                              key={`${u.id}-${r.id}`}
-                              className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-[#1756A9] border border-blue-100"
-                            >
-                              {r.name}
+                    <td>
+                      <div className="admin-tags">
+                        {person.functionalRoles.length > 0 ? (
+                          person.functionalRoles.map((role) => (
+                            <span key={role.id} className="admin-badge">
+                              {role.name}
                             </span>
-                          ))}
-                        </div>
-                      ) : (
-                        <span className="text-[#98A2B3] text-xs">-</span>
-                      )}
+                          ))
+                        ) : (
+                          <small className="text-[var(--muted)]">Chưa gán vai trò</small>
+                        )}
+                      </div>
                     </td>
-
-                    <td className="py-3 px-4">
-                      {u.restrictedGroups.length > 0 ? (
-                        <div className="flex flex-wrap gap-1">
-                          {u.restrictedGroups.map((g) => (
-                            <span
-                              key={`${u.id}-${g.id}`}
-                              className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 border border-amber-200"
-                            >
-                              {g.name}
-                            </span>
-                          ))}
-                        </div>
-                      ) : (
-                        <span className="text-[#98A2B3] text-xs">Không</span>
-                      )}
+                    <td>
+                      <span className={cn("admin-badge", isWarn && "warn")}>{clearanceLabel}</span>
+                      <small>{scopeLabel}</small>
                     </td>
-
-                    <td className="py-3 px-4 text-right">
+                    <td>
                       <button
+                        className="admin-link"
                         type="button"
-                        onClick={() => openEditModal(u)}
-                        className="btn-secondary h-8 px-2.5 text-xs text-[#1756A9] hover:border-[#1756A9]"
+                        data-admin-action="edit-user"
+                        data-id={person.id}
+                        onClick={(e) => openEditModal(person, e.currentTarget)}
+                        aria-label={`Chỉnh quyền cho ${person.firstName} ${person.lastName}`}
                       >
-                        <Edit2 size={13} />
-                        Sửa
+                        Chỉnh quyền
                       </button>
                     </td>
                   </tr>
@@ -308,196 +331,186 @@ export function UsersAdminView({
         </table>
       </div>
 
-      {/* Edit Modal / Drawer */}
+      {/* Edit Drawer Dialog */}
       {editingUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
-          <div className="surface-card max-h-[90vh] w-full max-w-2xl overflow-y-auto p-6 shadow-xl">
-            <div className="flex items-center justify-between border-b border-[#E6EBF2] pb-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="admin-edit-user-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={closeEditModal}
+        >
+          <div
+            ref={editDrawerRef}
+            tabIndex={-1}
+            className="surface-card admin-drawer max-h-[90vh] w-full max-w-xl overflow-y-auto p-6 shadow-xl rounded-xl outline-none"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="workspace-drawer-header flex items-center justify-between border-b border-[var(--line)] pb-4 mb-4">
               <div>
-                <h3 className="text-base font-bold text-[#102D5C]">
-                  Phân quyền Người dùng: {editingUser.firstName} {editingUser.lastName}
-                </h3>
-                <p className="font-mono text-xs text-[#667085]">{editingUser.email}</p>
+                <h3 id="admin-edit-user-title" className="text-base font-bold text-[var(--ink)]">Chỉnh quyền người dùng</h3>
+                <p className="text-xs text-[var(--muted)]">
+                  {editingUser.firstName} {editingUser.lastName} · {editingUser.email}
+                </p>
               </div>
               <button
+                ref={editCloseBtnRef}
                 type="button"
                 onClick={closeEditModal}
-                className="grid h-8 w-8 place-items-center rounded-lg text-[#667085] hover:bg-[#F0F4F8]"
+                className="admin-button"
+                aria-label="Đóng hộp thoại chỉnh quyền"
               >
-                <X size={18} />
+                Đóng
               </button>
             </div>
 
-            <form onSubmit={handleSave} className="mt-4 space-y-4">
+            <form onSubmit={handleSave} className="admin-form">
+              <div className="admin-change-summary">
+                {editingUser.email}
+                <br />
+                Quyền đọc tài liệu còn phụ thuộc vào chính sách và nhóm giới hạn.
+              </div>
+
               {feedback && (
                 <div
                   className={cn(
-                    "flex items-center gap-2 rounded-lg p-3 text-xs",
+                    "p-3 rounded-lg text-xs",
                     feedback.type === "success"
-                      ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                      : "bg-red-50 text-red-800 border border-red-200"
+                      ? "bg-emerald-50 text-emerald-800"
+                      : "bg-red-50 text-red-800"
                   )}
                 >
-                  {feedback.type === "success" ? <Check size={16} /> : <AlertCircle size={16} />}
-                  <span>{feedback.text}</span>
+                  {feedback.text}
                 </div>
               )}
 
-              {/* Org Unit Selection */}
-              <div>
-                <label className="block text-xs font-semibold text-[#102D5C] mb-1">
-                  Đơn vị tổ chức (Org Unit) *
-                </label>
+              <label htmlFor="admin-edit-user-org" className="admin-field">
+                <span>Đơn vị</span>
                 <select
+                  id="admin-edit-user-org"
                   value={selectedOrgUnitId}
                   onChange={(e) => setSelectedOrgUnitId(e.target.value)}
-                  className="w-full rounded-lg border border-[#D0D7E2] bg-white p-2 text-xs sm:text-sm text-[#102D5C] focus:border-[#1756A9] focus:outline-none"
                   required
                 >
                   {allOrgUnits.map((u) => (
                     <option key={u.id} value={u.id}>
-                      [{u.provenance === "PILOT_DEMO" ? "PILOT" : "SKELETON"}] {u.code} - {u.name}
+                      {u.name}
                     </option>
                   ))}
                 </select>
-              </div>
+              </label>
 
-              {/* Position Selection */}
-              <div>
-                <label className="block text-xs font-semibold text-[#102D5C] mb-1">
-                  Chức danh tổ chức (Position)
-                </label>
+              <label htmlFor="admin-edit-user-position" className="admin-field">
+                <span>Chức danh</span>
                 <select
+                  id="admin-edit-user-position"
                   value={selectedPositionId}
                   onChange={(e) => setSelectedPositionId(e.target.value)}
-                  className="w-full rounded-lg border border-[#D0D7E2] bg-white p-2 text-xs sm:text-sm text-[#102D5C] focus:border-[#1756A9] focus:outline-none"
                 >
-                  <option value="">-- Không chỉ định chức danh --</option>
+                  <option value="">-- Chọn chức danh --</option>
                   {allPositions.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.code} - {p.name}
+                      {p.name}
                     </option>
                   ))}
                 </select>
-              </div>
+              </label>
 
-              {/* Clearance & Access Scope Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-[#102D5C] mb-1">
-                    Mức độ mật (Clearance) *
-                  </label>
+              <div className="admin-form-grid">
+                <label htmlFor="admin-edit-user-clearance" className="admin-field">
+                  <span>Mức độ mật</span>
                   <select
+                    id="admin-edit-user-clearance"
                     value={selectedClearance}
                     onChange={(e) => setSelectedClearance(e.target.value as ClearanceLevel)}
-                    className="w-full rounded-lg border border-[#D0D7E2] bg-white p-2 text-xs sm:text-sm text-[#102D5C] focus:border-[#1756A9] focus:outline-none"
-                    required
                   >
                     {CLEARANCE_LEVELS.map((c) => (
                       <option key={c} value={c}>
-                        {c}
+                        {c === "RESTRICTED"
+                          ? "Tuyệt mật"
+                          : c === "CONFIDENTIAL"
+                            ? "Mật"
+                            : c === "INTERNAL"
+                              ? "Nội bộ"
+                              : "Công khai"}
                       </option>
                     ))}
                   </select>
-                </div>
+                </label>
 
-                <div>
-                  <label className="block text-xs font-semibold text-[#102D5C] mb-1">
-                    Phạm vi truy cập (Access Scope) *
-                  </label>
+                <label htmlFor="admin-edit-user-scope" className="admin-field">
+                  <span>Phạm vi truy cập</span>
                   <select
+                    id="admin-edit-user-scope"
                     value={selectedScope}
                     onChange={(e) => setSelectedScope(e.target.value as AccessScope)}
-                    className="w-full rounded-lg border border-[#D0D7E2] bg-white p-2 text-xs sm:text-sm text-[#102D5C] focus:border-[#1756A9] focus:outline-none"
-                    required
                   >
                     {ACCESS_SCOPES.map((s) => (
                       <option key={s} value={s}>
-                        {s}
+                        {s === "BANK_WIDE"
+                          ? "Toàn hệ thống"
+                          : s === "SELF_AND_DESCENDANTS"
+                            ? "Đơn vị & cấp dưới"
+                            : s === "SELF"
+                              ? "Bản thân"
+                              : "Trong đơn vị"}
                       </option>
                     ))}
                   </select>
-                </div>
-              </div>
-
-              {/* Functional Roles Multi-select */}
-              <div>
-                <label className="block text-xs font-semibold text-[#102D5C] mb-1.5">
-                  Vai trò chức năng (Functional Roles)
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto rounded-lg border border-[#E6EBF2] p-2 bg-[#F8FAFC]">
-                  {allFunctionalRoles.map((role) => {
-                    const checked = selectedRoleIds.includes(role.id);
-                    return (
-                      <label
-                        key={role.id}
-                        className={cn(
-                          "flex items-center gap-2 rounded p-1.5 text-xs transition-colors cursor-pointer",
-                          checked
-                            ? "bg-blue-50 font-medium text-[#1756A9]"
-                            : "hover:bg-white text-[#475467]"
-                        )}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleRoleId(role.id)}
-                          className="rounded text-[#1756A9] focus:ring-0"
-                        />
-                        <span className="truncate">{role.name}</span>
-                      </label>
-                    );
-                  })}
-                </div>
               </div>
 
-              {/* Restricted Groups Multi-select */}
-              <div>
-                <label className="block text-xs font-semibold text-[#102D5C] mb-1.5">
-                  Tư cách thành viên Nhóm giới hạn (Restricted Groups)
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg border border-[#E6EBF2] p-2 bg-[#F8FAFC]">
-                  {allRestrictedGroups.map((group) => {
-                    const checked = selectedGroupIds.includes(group.id);
-                    return (
-                      <label
-                        key={group.id}
-                        className={cn(
-                          "flex items-center gap-2 rounded p-1.5 text-xs transition-colors cursor-pointer",
-                          checked
-                            ? "bg-amber-50 font-medium text-amber-900"
-                            : "hover:bg-white text-[#475467]"
-                        )}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleGroupId(group.id)}
-                          className="rounded text-amber-600 focus:ring-0"
-                        />
-                        <span className="truncate">{group.name}</span>
-                      </label>
-                    );
-                  })}
+              <fieldset>
+                <legend className="text-xs font-semibold text-[var(--ink)] mb-2">Vai trò chức năng</legend>
+                <div className="admin-check-list max-h-40 overflow-y-auto">
+                  {allFunctionalRoles.map((role) => (
+                    <label key={role.id} className="admin-check">
+                      <input
+                        type="checkbox"
+                        checked={selectedRoleIds.includes(role.id)}
+                        onChange={() => toggleRoleId(role.id)}
+                      />
+                      <span>{role.name}</span>
+                    </label>
+                  ))}
                 </div>
-              </div>
+              </fieldset>
 
-              {/* Actions */}
-              <div className="flex items-center justify-end gap-2 border-t border-[#E6EBF2] pt-4">
+              <fieldset>
+                <legend className="text-xs font-semibold text-[var(--ink)] mb-2">Nhóm giới hạn</legend>
+                <div className="admin-check-list">
+                  {allRestrictedGroups.map((group) => (
+                    <label key={group.id} className="admin-check">
+                      <input
+                        type="checkbox"
+                        checked={selectedGroupIds.includes(group.id)}
+                        onChange={() => toggleGroupId(group.id)}
+                      />
+                      <span>{group.name}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+
+              <p className="admin-note">
+                Vai trò quản trị kỹ thuật không tự cấp quyền đọc tài liệu nghiệp vụ.
+              </p>
+
+              <div className="admin-actions">
                 <button
                   type="button"
                   onClick={closeEditModal}
                   disabled={isSaving}
-                  className="btn-secondary text-xs sm:text-sm"
+                  className="admin-button"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="btn-primary text-xs sm:text-sm"
+                  className="admin-button primary"
                 >
-                  {isSaving ? "Đang lưu..." : "Lưu phân quyền"}
+                  {isSaving ? "Đang lưu..." : "Lưu thay đổi"}
                 </button>
               </div>
             </form>

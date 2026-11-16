@@ -7,11 +7,20 @@ import {
   queueDocumentReprocess
 } from "@/modules/documents/application/document-service";
 import { processDocumentVersion } from "@/modules/documents/application/ingestion-service";
+import { verifyRequestOrigin } from "@/modules/security/application/origin-guard";
 
 export async function POST(
   request: Request,
   context: { params: Promise<{ id: string; versionId: string }> }
 ) {
+  const originResult = verifyRequestOrigin(request);
+  if (!originResult.valid) {
+    return NextResponse.json(
+      { error: "Forbidden: Invalid request origin.", code: "FORBIDDEN_ORIGIN" },
+      { status: 403 }
+    );
+  }
+
   const authorization = await authorizeApi("admin:access");
   if ("response" in authorization) return authorization.response;
   const parsed = lifecycleActionSchema.safeParse(await request.json().catch(() => null));

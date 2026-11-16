@@ -1,24 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import type { DelegationListItem } from "@/modules/authorization/application/delegation-service";
 import type {
   AccessScope,
   ClearanceLevel,
   OrgUnitType
 } from "@/modules/authorization/domain/types";
-import {
-  CalendarClock,
-  CheckCircle2,
-  AlertCircle,
-  XCircle,
-  Clock,
-  Plus,
-  X,
-  Check,
-  Search,
-  Filter
-} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface DelegationsViewProps {
@@ -37,22 +25,134 @@ export function DelegationsView({
   functionalRoles
 }: DelegationsViewProps) {
   const [delegations, setDelegations] = useState<DelegationListItem[]>(initialDelegations);
-  const [statusFilter, setStatusFilter] = useState<string>("ALL");
-  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [activeSegment, setActiveSegment] = useState<string>("all");
+  const [selectedDelegation, setSelectedDelegation] = useState<DelegationListItem | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(
     null
   );
 
+  const detailOpenerRef = useRef<HTMLElement | null>(null);
+  const detailDrawerRef = useRef<HTMLDivElement>(null);
+  const detailCloseBtnRef = useRef<HTMLButtonElement>(null);
+
+  const createOpenerRef = useRef<HTMLElement | null>(null);
+  const createModalRef = useRef<HTMLDivElement>(null);
+  const createCloseBtnRef = useRef<HTMLButtonElement>(null);
+
+  const openDetail = (item: DelegationListItem, triggerEl?: HTMLElement) => {
+    detailOpenerRef.current = triggerEl ?? (typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    setSelectedDelegation(item);
+  };
+
+  const closeDetail = useCallback(() => {
+    setSelectedDelegation(null);
+    if (detailOpenerRef.current && typeof detailOpenerRef.current.focus === "function") {
+      try {
+        detailOpenerRef.current.focus();
+      } catch {}
+    }
+  }, []);
+
+  const openCreate = (triggerEl?: HTMLElement) => {
+    createOpenerRef.current = triggerEl ?? (typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    setIsCreateOpen(true);
+    setFeedback(null);
+  };
+
+  const closeCreate = useCallback(() => {
+    setIsCreateOpen(false);
+    setFeedback(null);
+    if (createOpenerRef.current && typeof createOpenerRef.current.focus === "function") {
+      try {
+        createOpenerRef.current.focus();
+      } catch {}
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!selectedDelegation) return;
+    if (detailCloseBtnRef.current) {
+      detailCloseBtnRef.current.focus();
+    } else if (detailDrawerRef.current) {
+      detailDrawerRef.current.focus();
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        closeDetail();
+      } else if (e.key === "Tab") {
+        if (!detailDrawerRef.current) return;
+        const focusable = detailDrawerRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey) {
+          if (document.activeElement === first || !detailDrawerRef.current.contains(document.activeElement)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (document.activeElement === last || !detailDrawerRef.current.contains(document.activeElement)) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedDelegation, closeDetail]);
+
+  useEffect(() => {
+    if (!isCreateOpen) return;
+    if (createCloseBtnRef.current) {
+      createCloseBtnRef.current.focus();
+    } else if (createModalRef.current) {
+      createModalRef.current.focus();
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        closeCreate();
+      } else if (e.key === "Tab") {
+        if (!createModalRef.current) return;
+        const focusable = createModalRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey) {
+          if (document.activeElement === first || !createModalRef.current.contains(document.activeElement)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (document.activeElement === last || !createModalRef.current.contains(document.activeElement)) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isCreateOpen, closeCreate]);
+
   // Form State
   const [formData, setFormData] = useState(() => {
     const start = new Date();
     const end = new Date(start.getTime() + 7 * 24 * 60 * 60 * 1000);
     return {
-      fromUserId: "",
-      toUserId: "",
-      orgUnitId: "",
+      fromUserId: users[0]?.id || "",
+      toUserId: users[1]?.id || users[0]?.id || "",
+      orgUnitId: orgUnits[0]?.id || "",
       positionCode: "",
       functionalRoleCodes: [] as string[],
       maximumClearance: "INTERNAL" as ClearanceLevel,
@@ -63,13 +163,9 @@ export function DelegationsView({
     };
   });
 
-  // Overview Counts
   const totalCount = delegations.length;
   const activeCount = delegations.filter((d) => d.computedStatus === "ACTIVE").length;
   const pendingCount = delegations.filter((d) => d.computedStatus === "PENDING_APPROVAL").length;
-  const expiredOrRevokedCount = delegations.filter(
-    (d) => d.computedStatus === "EXPIRED" || d.computedStatus === "REVOKED"
-  ).length;
 
   const refreshList = async () => {
     try {
@@ -119,8 +215,9 @@ export function DelegationsView({
 
       setFeedback({
         type: "success",
-        text: "Tạo ủy quyền thành công và đã ghi nhật ký kiểm toán."
+        text: "Tạo ủy quyền thành công và đã ghi nhận nhật ký kiểm toán."
       });
+      setFormData((prev) => ({ ...prev, reason: "" }));
       await refreshList();
       setTimeout(() => {
         setIsCreateOpen(false);
@@ -148,6 +245,7 @@ export function DelegationsView({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Phê duyệt thất bại.");
       await refreshList();
+      setSelectedDelegation(null);
     } catch (err) {
       alert(err instanceof Error ? err.message : "Lỗi khi phê duyệt.");
     } finally {
@@ -172,6 +270,7 @@ export function DelegationsView({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Từ chối thất bại.");
       await refreshList();
+      setSelectedDelegation(null);
     } catch (err) {
       alert(err instanceof Error ? err.message : "Lỗi khi từ chối.");
     } finally {
@@ -196,6 +295,7 @@ export function DelegationsView({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Thu hồi thất bại.");
       await refreshList();
+      setSelectedDelegation(null);
     } catch (err) {
       alert(err instanceof Error ? err.message : "Lỗi khi thu hồi.");
     } finally {
@@ -203,586 +303,404 @@ export function DelegationsView({
     }
   };
 
-  // Filtered List
   const filteredDelegations = delegations.filter((item) => {
-    if (statusFilter !== "ALL") {
-      if (statusFilter === "ACTIVE" && item.computedStatus !== "ACTIVE") return false;
-      if (statusFilter === "PENDING" && item.computedStatus !== "PENDING_APPROVAL") return false;
-      if (statusFilter === "EXPIRED" && item.computedStatus !== "EXPIRED") return false;
-      if (statusFilter === "REVOKED" && item.computedStatus !== "REVOKED") return false;
-    }
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      const matchFrom =
-        item.fromUserName.toLowerCase().includes(q) || item.fromUserEmail.toLowerCase().includes(q);
-      const matchTo =
-        item.toUserName.toLowerCase().includes(q) || item.toUserEmail.toLowerCase().includes(q);
-      const matchReason = item.reason.toLowerCase().includes(q);
-      if (!matchFrom && !matchTo && !matchReason) return false;
-    }
+    if (activeSegment === "all") return true;
+    if (activeSegment === "pending") return item.computedStatus === "PENDING_APPROVAL";
+    if (activeSegment === "active") return item.computedStatus === "ACTIVE";
+    if (activeSegment === "ended")
+      return (
+        item.computedStatus === "EXPIRED" ||
+        item.computedStatus === "REVOKED"
+      );
     return true;
   });
 
   return (
-    <div className="space-y-6">
-      {/* ─── Metric Cards ───────────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-[#E6EBF2] bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#667085]">
-              Tổng số ủy quyền
-            </span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#F2F6FB] text-[#1756A9]">
-              <CalendarClock size={18} />
-            </div>
-          </div>
-          <div className="mt-3 text-2xl font-bold text-[#102D5C]">{totalCount}</div>
-          <p className="mt-1 text-xs text-[#667085]">Toàn bộ ủy quyền đã khởi tạo</p>
+    <div className="admin-view space-y-4">
+      {/* Subhead */}
+      <div className="admin-subhead">
+        <div>
+          <h2>Ủy quyền tạm thời</h2>
+          <p>Xem phạm vi, thời hạn và quyết định phê duyệt.</p>
         </div>
-
-        <div className="rounded-xl border border-[#E6EBF2] bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#667085]">
-              Đang hiệu lực
-            </span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-              <CheckCircle2 size={18} />
-            </div>
-          </div>
-          <div className="mt-3 text-2xl font-bold text-emerald-600">{activeCount}</div>
-          <p className="mt-1 text-xs text-[#667085]">Có quyền truy cập thực thi</p>
-        </div>
-
-        <div className="rounded-xl border border-[#E6EBF2] bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#667085]">
-              Chờ phê duyệt
-            </span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
-              <Clock size={18} />
-            </div>
-          </div>
-          <div className="mt-3 text-2xl font-bold text-amber-600">{pendingCount}</div>
-          <p className="mt-1 text-xs text-[#667085]">Yêu cầu thẩm quyền RESTRICTED</p>
-        </div>
-
-        <div className="rounded-xl border border-[#E6EBF2] bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#667085]">
-              Hết hạn / Thu hồi
-            </span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-rose-50 text-rose-600">
-              <XCircle size={18} />
-            </div>
-          </div>
-          <div className="mt-3 text-2xl font-bold text-[#667085]">{expiredOrRevokedCount}</div>
-          <p className="mt-1 text-xs text-[#667085]">Không còn quyền hạn</p>
-        </div>
-      </div>
-
-      {/* ─── Action Bar ─────────────────────────────────────────────────────────── */}
-      <div className="flex flex-col gap-4 rounded-xl border border-[#E6EBF2] bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-1 flex-wrap items-center gap-3">
-          <div className="relative min-w-[240px] flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#98A2B3]" size={16} />
-            <input
-              type="text"
-              placeholder="Tìm theo tên người dùng, email, lý do..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-lg border border-[#D0D5DD] bg-white py-2 pl-9 pr-3 text-sm text-[#102D5C] placeholder:text-[#98A2B3] focus:border-[#1756A9] focus:outline-hidden"
-            />
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <Filter size={16} className="text-[#667085]" />
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm text-[#344054] focus:border-[#1756A9] focus:outline-hidden"
-            >
-              <option value="ALL">Tất cả trạng thái</option>
-              <option value="ACTIVE">Đang hiệu lực</option>
-              <option value="PENDING">Chờ phê duyệt</option>
-              <option value="EXPIRED">Đã hết hạn</option>
-              <option value="REVOKED">Đã thu hồi</option>
-            </select>
-          </div>
-        </div>
-
         <button
-          onClick={() => {
-            setIsCreateOpen(true);
-            setFeedback(null);
-          }}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1756A9] px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#102D5C]"
+          className="admin-button primary"
+          type="button"
+          onClick={(e) => openCreate(e.currentTarget)}
         >
-          <Plus size={16} />
-          <span>Tạo ủy quyền mới</span>
+          Tạo ủy quyền
         </button>
       </div>
 
-      {/* ─── Delegations Table ─────────────────────────────────────────────────── */}
-      <div className="overflow-hidden rounded-xl border border-[#E6EBF2] bg-white shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-[#344054]">
-            <thead className="border-b border-[#E6EBF2] bg-[#F8FAFC] text-xs font-semibold uppercase tracking-wider text-[#475467]">
-              <tr>
-                <th className="px-5 py-3.5">Người ủy quyền</th>
-                <th className="px-5 py-3.5">Người nhận ủy quyền</th>
-                <th className="px-5 py-3.5">Phạm vi ủy quyền</th>
-                <th className="px-5 py-3.5">Thời hạn</th>
-                <th className="px-5 py-3.5">Trạng thái</th>
-                <th className="px-5 py-3.5">Người duyệt</th>
-                <th className="px-5 py-3.5 text-right">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#E6EBF2]">
-              {filteredDelegations.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-5 py-12 text-center text-[#667085]">
-                    <div className="flex flex-col items-center justify-center gap-2">
-                      <CalendarClock size={32} className="text-[#98A2B3]" />
-                      <p className="font-medium text-[#102D5C]">Không tìm thấy ủy quyền nào</p>
-                      <p className="text-xs text-[#667085]">
-                        Chưa có ủy quyền nào phù hợp với bộ lọc hiện tại.
-                      </p>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                filteredDelegations.map((item) => {
-                  const scope = item.permissionScope;
-                  const unit = orgUnits.find((u) => u.id === scope.orgUnitId);
-                  const validFromStr = new Date(item.validFrom).toLocaleDateString("vi-VN", {
-                    hour: "2-digit",
-                    minute: "2-digit"
-                  });
-                  const validUntilStr = new Date(item.validUntil).toLocaleDateString("vi-VN", {
-                    hour: "2-digit",
-                    minute: "2-digit"
-                  });
-                  const audit = item.auditMetadata;
-                  const latestAudit =
-                    typeof audit.rejectedAt === "string"
-                      ? { label: "Đã từ chối", at: audit.rejectedAt }
-                      : typeof audit.revokedAt === "string"
-                        ? { label: "Đã thu hồi", at: audit.revokedAt }
-                        : typeof audit.expiredDetectedAt === "string"
-                          ? { label: "Đã ghi nhận hết hạn", at: audit.expiredDetectedAt }
-                          : typeof audit.approvedAt === "string"
-                            ? { label: "Đã phê duyệt", at: audit.approvedAt }
-                            : typeof audit.createdAt === "string"
-                              ? { label: "Đã tạo", at: audit.createdAt }
-                              : null;
-
-                  return (
-                    <tr key={item.id} className="transition-colors hover:bg-[#F9FAFB]">
-                      <td className="px-5 py-4">
-                        <div className="font-semibold text-[#102D5C]">{item.fromUserName}</div>
-                        <div className="text-xs text-[#667085]">{item.fromUserEmail}</div>
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <div className="font-semibold text-[#102D5C]">{item.toUserName}</div>
-                        <div className="text-xs text-[#667085]">{item.toUserEmail}</div>
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <div className="flex flex-wrap gap-1.5">
-                          {unit && (
-                            <span className="inline-flex items-center rounded-md bg-[#F2F6FB] px-2 py-0.5 text-xs font-medium text-[#1756A9]">
-                              {unit.name}
-                            </span>
-                          )}
-                          {scope.positionCode && (
-                            <span className="inline-flex items-center rounded-md bg-[#F8FAFC] px-2 py-0.5 text-xs font-medium text-[#475467] border border-[#E6EBF2]">
-                              CV: {scope.positionCode}
-                            </span>
-                          )}
-                          {scope.maximumClearance && (
-                            <span
-                              className={cn(
-                                "inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold",
-                                scope.maximumClearance === "RESTRICTED"
-                                  ? "bg-rose-50 text-rose-700 border border-rose-200"
-                                  : scope.maximumClearance === "CONFIDENTIAL"
-                                    ? "bg-amber-50 text-amber-700 border border-amber-200"
-                                    : "bg-blue-50 text-blue-700 border border-blue-200"
-                              )}
-                            >
-                              {scope.maximumClearance}
-                            </span>
-                          )}
-                          {scope.functionalRoleCodes &&
-                            scope.functionalRoleCodes.map((r) => (
-                              <span
-                                key={r}
-                                className="inline-flex items-center rounded-md bg-purple-50 px-2 py-0.5 text-xs font-medium text-purple-700"
-                              >
-                                {r}
-                              </span>
-                            ))}
-                        </div>
-                        <div className="mt-1 text-xs text-[#667085] line-clamp-1 italic">
-                          &quot;{item.reason}&quot;
-                        </div>
-                      </td>
-
-                      <td className="px-5 py-4 whitespace-nowrap text-xs text-[#475467]">
-                        <div>{validFromStr}</div>
-                        <div className="text-[#98A2B3]">đến {validUntilStr}</div>
-                      </td>
-
-                      <td className="px-5 py-4 whitespace-nowrap">
-                        {item.computedStatus === "ACTIVE" && (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                            Đang hiệu lực
-                          </span>
-                        )}
-                        {item.computedStatus === "PENDING_APPROVAL" && (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700">
-                            <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                            Chờ phê duyệt
-                          </span>
-                        )}
-                        {item.computedStatus === "EXPIRED" && (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
-                            <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
-                            Đã hết hạn
-                          </span>
-                        )}
-                        {item.computedStatus === "REVOKED" && (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700">
-                            <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
-                            Đã thu hồi
-                          </span>
-                        )}
-                      </td>
-
-                      <td className="px-5 py-4 whitespace-nowrap text-xs text-[#475467]">
-                        {item.approvedByName ? (
-                          <div className="font-medium text-[#102D5C]">{item.approvedByName}</div>
-                        ) : scope.maximumClearance === "RESTRICTED" ? (
-                          <span className="text-amber-600 font-medium">Chờ duyệt</span>
-                        ) : (
-                          <span className="text-[#98A2B3]">Tự động duyệt</span>
-                        )}
-                        {latestAudit && (
-                          <div className="mt-1 text-[11px] text-[#667085]">
-                            {latestAudit.label} · {new Date(latestAudit.at).toLocaleString("vi-VN")}
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="px-5 py-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1.5">
-                          {item.computedStatus === "PENDING_APPROVAL" && (
-                            <>
-                              <button
-                                onClick={() => handleApprove(item.id)}
-                                disabled={isProcessing}
-                                className="rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors disabled:opacity-50"
-                              >
-                                Phê duyệt
-                              </button>
-                              <button
-                                onClick={() => handleReject(item.id)}
-                                disabled={isProcessing}
-                                className="rounded-md bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition-colors disabled:opacity-50"
-                              >
-                                Từ chối
-                              </button>
-                            </>
-                          )}
-                          {item.computedStatus === "ACTIVE" && (
-                            <button
-                              onClick={() => handleRevoke(item.id)}
-                              disabled={isProcessing}
-                              className="rounded-md border border-[#D0D5DD] bg-white px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 hover:border-rose-200 transition-colors disabled:opacity-50"
-                            >
-                              Thu hồi
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+      {/* Segments & Compact Summary */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="admin-segments" role="group" aria-label="Lọc trạng thái ủy quyền">
+          {[
+            ["all", "Tất cả"],
+            ["pending", "Chờ duyệt"],
+            ["active", "Đang hiệu lực"],
+            ["ended", "Đã kết thúc"]
+          ].map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              data-admin-status={id}
+              aria-pressed={activeSegment === id}
+              onClick={() => setActiveSegment(id)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
+        <span className="text-xs text-[var(--muted)]">
+          {activeCount} đang hiệu lực · {pendingCount} chờ duyệt · {totalCount} tổng số
+        </span>
       </div>
 
-      {/* ─── Create Delegation Modal ────────────────────────────────────────── */}
-      {isCreateOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 overflow-y-auto">
-          <div className="relative w-full max-w-2xl rounded-2xl border border-[#E6EBF2] bg-white p-6 shadow-xl my-8">
-            <div className="flex items-center justify-between border-b border-[#E6EBF2] pb-4">
+      {/* Table */}
+      <div className="admin-table-wrap" role="region" aria-label="Bảng ủy quyền" tabIndex={0}>
+        <table className="admin-table">
+          <thead>
+            <tr>
+              <th scope="col">Người ủy quyền / nhận quyền</th>
+              <th scope="col">Phạm vi tài liệu</th>
+              <th scope="col">Thời hạn</th>
+              <th scope="col">Trạng thái</th>
+              <th scope="col">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredDelegations.length === 0 ? (
+              <tr>
+                <td colSpan={5}>
+                  <div className="admin-empty">Không có ủy quyền ở trạng thái này.</div>
+                </td>
+              </tr>
+            ) : (
+              filteredDelegations.map((item) => {
+                const scope = item.permissionScope || ({} as any);
+                const unit = orgUnits.find((u) => u.id === scope.orgUnitId);
+                const validFromStr = item.validFrom
+                  ? new Date(item.validFrom).toLocaleDateString("vi-VN")
+                  : "";
+                const validUntilStr = item.validUntil
+                  ? new Date(item.validUntil).toLocaleDateString("vi-VN")
+                  : "";
+
+                let statusBadgeClass = "admin-badge";
+                let statusLabel = "Không xác định";
+                if (item.computedStatus === "ACTIVE") {
+                  statusBadgeClass = "admin-badge good";
+                  statusLabel = "Đang hiệu lực";
+                } else if (item.computedStatus === "PENDING_APPROVAL") {
+                  statusBadgeClass = "admin-badge warn";
+                  statusLabel = "Chờ duyệt";
+                } else if (item.computedStatus === "EXPIRED") {
+                  statusBadgeClass = "admin-badge";
+                  statusLabel = "Đã hết hạn";
+                } else if (item.computedStatus === "REVOKED") {
+                  statusBadgeClass = "admin-badge deny";
+                  statusLabel = "Đã thu hồi";
+                } else if (item.computedStatus === "REJECTED") {
+                  statusBadgeClass = "admin-badge deny";
+                  statusLabel = "Đã từ chối";
+                }
+
+                return (
+                  <tr key={item.id}>
+                    <td>
+                      <strong>{item.fromUserName}</strong>
+                      <small>Nhận: {item.toUserName}</small>
+                    </td>
+                    <td>
+                      <strong>{unit?.name || "Toàn bộ tài liệu được giao"}</strong>
+                      <small>
+                        {scope.maximumClearance ? `Mức độ: ${scope.maximumClearance}` : "Theo quyền hạn"}
+                      </small>
+                    </td>
+                    <td>
+                      {validFromStr}
+                      <small>đến {validUntilStr}</small>
+                    </td>
+                    <td>
+                      <span className={statusBadgeClass}>{statusLabel}</span>
+                    </td>
+                    <td>
+                      <button
+                        className="admin-button"
+                        type="button"
+                        onClick={(e) => openDetail(item, e.currentTarget)}
+                      >
+                        Xem chi tiết
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Detail Drawer */}
+      {selectedDelegation && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="admin-delegation-detail-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={closeDetail}
+        >
+          <div
+            ref={detailDrawerRef}
+            tabIndex={-1}
+            className="surface-card admin-drawer max-h-[90vh] w-full max-w-xl overflow-y-auto p-6 shadow-xl rounded-xl outline-none"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="workspace-drawer-header flex items-center justify-between border-b border-[var(--line)] pb-4 mb-4">
               <div>
-                <h3 className="text-lg font-bold text-[#102D5C]">Tạo ủy quyền tạm thời mới</h3>
-                <p className="text-xs text-[#667085]">
-                  Ủy quyền thẩm quyền truy cập có thời hạn theo nguyên tắc giới hạn quyền hạn.
+                <h3 id="admin-delegation-detail-title" className="text-base font-bold text-[var(--ink)]">Chi tiết ủy quyền</h3>
+                <p className="text-xs text-[var(--muted)]">
+                  {selectedDelegation.toUserName} · {selectedDelegation.computedStatus}
                 </p>
               </div>
               <button
-                onClick={() => setIsCreateOpen(false)}
-                className="rounded-lg p-1 text-[#667085] hover:bg-[#F2F6FB] transition-colors"
+                ref={detailCloseBtnRef}
+                type="button"
+                onClick={closeDetail}
+                className="admin-button"
+                aria-label="Đóng chi tiết ủy quyền"
               >
-                <X size={20} />
+                Đóng
               </button>
             </div>
 
-            {feedback && (
-              <div
-                className={cn(
-                  "mt-4 flex items-center gap-2 rounded-lg p-3 text-xs",
-                  feedback.type === "success"
-                    ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                    : "bg-rose-50 text-rose-800 border border-rose-200"
-                )}
-              >
-                {feedback.type === "success" ? <Check size={16} /> : <AlertCircle size={16} />}
-                <span>{feedback.text}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleCreate} className="mt-5 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-[#344054] mb-1">
-                    Người ủy quyền (Delegator) <span className="text-rose-500">*</span>
-                  </label>
-                  <select
-                    required
-                    value={formData.fromUserId}
-                    onChange={(e) => setFormData({ ...formData, fromUserId: e.target.value })}
-                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm text-[#102D5C] focus:border-[#1756A9] focus:outline-hidden"
-                  >
-                    <option value="">-- Chọn người ủy quyền --</option>
-                    {users.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.name} ({u.email})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#344054] mb-1">
-                    Người nhận ủy quyền (Delegatee) <span className="text-rose-500">*</span>
-                  </label>
-                  <select
-                    required
-                    value={formData.toUserId}
-                    onChange={(e) => setFormData({ ...formData, toUserId: e.target.value })}
-                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm text-[#102D5C] focus:border-[#1756A9] focus:outline-hidden"
-                  >
-                    <option value="">-- Chọn người nhận ủy quyền --</option>
-                    {users.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.name} ({u.email})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-[#344054] mb-1">
-                    Đơn vị tổ chức ủy quyền
-                  </label>
-                  <select
-                    required
-                    value={formData.orgUnitId}
-                    onChange={(e) => setFormData({ ...formData, orgUnitId: e.target.value })}
-                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm text-[#102D5C] focus:border-[#1756A9] focus:outline-hidden"
-                  >
-                    <option value="">-- Chọn đơn vị tổ chức --</option>
-                    {orgUnits.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        [{u.code}] {u.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#344054] mb-1">
-                    Chức danh / Vị trí ủy quyền
-                  </label>
-                  <select
-                    value={formData.positionCode}
-                    onChange={(e) => setFormData({ ...formData, positionCode: e.target.value })}
-                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm text-[#102D5C] focus:border-[#1756A9] focus:outline-hidden"
-                  >
-                    <option value="">-- Không ủy quyền chức danh --</option>
-                    {positions.map((p) => (
-                      <option key={p.id} value={p.code}>
-                        [{p.code}] {p.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-[#344054] mb-1">
-                    Cấp độ bảo mật tối đa (Clearance) <span className="text-rose-500">*</span>
-                  </label>
-                  <select
-                    value={formData.maximumClearance}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        maximumClearance: e.target.value as ClearanceLevel
-                      })
-                    }
-                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm text-[#102D5C] focus:border-[#1756A9] focus:outline-hidden"
-                  >
-                    <option value="PUBLIC">PUBLIC</option>
-                    <option value="INTERNAL">INTERNAL</option>
-                    <option value="CONFIDENTIAL">CONFIDENTIAL</option>
-                    <option value="RESTRICTED">RESTRICTED (Yêu cầu phê duyệt)</option>
-                  </select>
-                  {formData.maximumClearance === "RESTRICTED" && (
-                    <p className="mt-1 text-[11px] text-amber-600 flex items-center gap-1">
-                      <AlertCircle size={12} />
-                      Yêu cầu người phê duyệt xác nhận trước khi có hiệu lực.
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#344054] mb-1">
-                    Phạm vi truy cập (Access Scope)
-                  </label>
-                  <select
-                    value={formData.accessScope}
-                    onChange={(e) =>
-                      setFormData({ ...formData, accessScope: e.target.value as AccessScope })
-                    }
-                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm text-[#102D5C] focus:border-[#1756A9] focus:outline-hidden"
-                  >
-                    <option value="SELF">SELF (Chính đơn vị)</option>
-                    <option value="ORG_UNIT">ORG_UNIT (Đơn vị)</option>
-                    <option value="SELF_AND_DESCENDANTS">
-                      SELF_AND_DESCENDANTS (Đơn vị & Trực thuộc)
-                    </option>
-                    <option value="EXPLICIT">EXPLICIT (Chỉ tài liệu chỉ định)</option>
-                    <option value="BANK_WIDE">BANK_WIDE (Toàn ngân hàng)</option>
-                  </select>
-                </div>
-              </div>
-
+            <dl className="admin-facts">
               <div>
-                <label className="block text-xs font-semibold text-[#344054] mb-1">
-                  Vai trò nghiệp vụ ủy quyền (Functional Roles)
-                </label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 p-3 rounded-lg border border-[#D0D5DD] bg-[#F8FAFC] max-h-36 overflow-y-auto">
-                  {functionalRoles.map((role) => {
-                    const isSelected = formData.functionalRoleCodes.includes(role.code);
-                    return (
-                      <label
-                        key={role.id}
-                        className="flex items-center gap-2 text-xs text-[#344054] cursor-pointer"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setFormData({
-                                ...formData,
-                                functionalRoleCodes: [...formData.functionalRoleCodes, role.code]
-                              });
-                            } else {
-                              setFormData({
-                                ...formData,
-                                functionalRoleCodes: formData.functionalRoleCodes.filter(
-                                  (c) => c !== role.code
-                                )
-                              });
-                            }
-                          }}
-                          className="rounded border-[#D0D5DD] text-[#1756A9] focus:ring-[#1756A9]"
-                        />
-                        <span className="truncate" title={role.name}>
-                          {role.code}
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
+                <dt>Người ủy quyền</dt>
+                <dd>{selectedDelegation.fromUserName} ({selectedDelegation.fromUserEmail})</dd>
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-[#344054] mb-1">
-                    Bắt đầu hiệu lực <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="datetime-local"
-                    required
-                    value={formData.validFrom}
-                    onChange={(e) => setFormData({ ...formData, validFrom: e.target.value })}
-                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm text-[#102D5C] focus:border-[#1756A9] focus:outline-hidden"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#344054] mb-1">
-                    Hết hạn hiệu lực (Bắt buộc) <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="datetime-local"
-                    required
-                    value={formData.validUntil}
-                    onChange={(e) => setFormData({ ...formData, validUntil: e.target.value })}
-                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm text-[#102D5C] focus:border-[#1756A9] focus:outline-hidden"
-                  />
-                </div>
+              <div>
+                <dt>Người nhận</dt>
+                <dd>{selectedDelegation.toUserName} ({selectedDelegation.toUserEmail})</dd>
               </div>
+              <div>
+                <dt>Bắt đầu</dt>
+                <dd>
+                  {selectedDelegation.validFrom
+                    ? new Date(selectedDelegation.validFrom).toLocaleString("vi-VN")
+                    : "-"}
+                </dd>
+              </div>
+              <div>
+                <dt>Kết thúc</dt>
+                <dd>
+                  {selectedDelegation.validUntil
+                    ? new Date(selectedDelegation.validUntil).toLocaleString("vi-VN")
+                    : "-"}
+                </dd>
+              </div>
+            </dl>
 
-              {formData.maximumClearance === "RESTRICTED" && (
-                <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                  Ủy quyền mức RESTRICTED sẽ được tạo ở trạng thái chờ duyệt. Một quản trị viên khác
-                  người nhận phải thực hiện thao tác phê duyệt trước khi quyền có hiệu lực.
+            <div className="admin-change-summary mt-4">
+              <strong>Lý do ủy quyền</strong>
+              <br />
+              {selectedDelegation.reason || "Không ghi chú lý do."}
+            </div>
+
+            <div className="admin-actions mt-6">
+              <button
+                className="admin-button"
+                type="button"
+                onClick={() => setSelectedDelegation(null)}
+              >
+                Đóng
+              </button>
+              {selectedDelegation.computedStatus === "PENDING_APPROVAL" && (
+                <>
+                  <button
+                    className="admin-button danger"
+                    type="button"
+                    disabled={isProcessing}
+                    onClick={() => handleReject(selectedDelegation.id)}
+                  >
+                    Từ chối
+                  </button>
+                  <button
+                    className="admin-button primary"
+                    type="button"
+                    disabled={isProcessing}
+                    onClick={() => handleApprove(selectedDelegation.id)}
+                  >
+                    Duyệt yêu cầu
+                  </button>
+                </>
+              )}
+              {selectedDelegation.computedStatus === "ACTIVE" && (
+                <button
+                  className="admin-button danger"
+                  type="button"
+                  disabled={isProcessing}
+                  onClick={() => handleRevoke(selectedDelegation.id)}
+                >
+                  Thu hồi quyền
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Create Modal */}
+      {isCreateOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="admin-delegation-create-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={closeCreate}
+        >
+          <div
+            ref={createModalRef}
+            tabIndex={-1}
+            className="surface-card admin-drawer max-h-[90vh] w-full max-w-xl overflow-y-auto p-6 shadow-xl rounded-xl outline-none"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="workspace-drawer-header flex items-center justify-between border-b border-[var(--line)] pb-4 mb-4">
+              <div>
+                <h3 id="admin-delegation-create-title" className="text-base font-bold text-[var(--ink)]">Tạo ủy quyền</h3>
+                <p className="text-xs text-[var(--muted)]">
+                  Xác định người nhận, phạm vi và thời hạn.
+                </p>
+              </div>
+              <button
+                ref={createCloseBtnRef}
+                type="button"
+                onClick={closeCreate}
+                className="admin-button"
+                aria-label="Đóng tạo ủy quyền"
+              >
+                Đóng
+              </button>
+            </div>
+
+            <form onSubmit={handleCreate} className="admin-form">
+              {feedback && (
+                <div
+                  className={cn(
+                    "p-3 rounded-lg text-xs",
+                    feedback.type === "success"
+                      ? "bg-emerald-50 text-emerald-800"
+                      : "bg-red-50 text-red-800"
+                  )}
+                >
+                  {feedback.text}
                 </div>
               )}
 
-              <div>
-                <label className="block text-xs font-semibold text-[#344054] mb-1">
-                  Lý do ủy quyền nghiệp vụ <span className="text-rose-500">*</span>
-                </label>
-                <textarea
+              <label htmlFor="delegation-create-from-user" className="admin-field">
+                <span>Người ủy quyền</span>
+                <select
+                  id="delegation-create-from-user"
+                  value={formData.fromUserId}
+                  onChange={(e) => setFormData((p) => ({ ...p, fromUserId: e.target.value }))}
                   required
-                  rows={2}
-                  value={formData.reason}
-                  onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
-                  placeholder="Ví dụ: Thay mặt Trưởng phòng thẩm định tín dụng KHDN trong thời gian công tác từ ngày... đến ngày..."
-                  className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm text-[#102D5C] placeholder:text-[#98A2B3] focus:border-[#1756A9] focus:outline-hidden"
-                />
+                >
+                  {users.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name} ({u.email})
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label htmlFor="delegation-create-to-user" className="admin-field">
+                <span>Người nhận quyền</span>
+                <select
+                  id="delegation-create-to-user"
+                  value={formData.toUserId}
+                  onChange={(e) => setFormData((p) => ({ ...p, toUserId: e.target.value }))}
+                  required
+                >
+                  {users.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name} ({u.email})
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label htmlFor="delegation-create-org-unit" className="admin-field">
+                <span>Đơn vị được ủy quyền</span>
+                <select
+                  id="delegation-create-org-unit"
+                  value={formData.orgUnitId}
+                  onChange={(e) => setFormData((p) => ({ ...p, orgUnitId: e.target.value }))}
+                >
+                  <option value="">-- Tất cả đơn vị của người ủy quyền --</option>
+                  {orgUnits.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="admin-form-grid">
+                <label htmlFor="delegation-create-valid-from" className="admin-field">
+                  <span>Bắt đầu</span>
+                  <input
+                    id="delegation-create-valid-from"
+                    type="datetime-local"
+                    value={formData.validFrom}
+                    onChange={(e) => setFormData((p) => ({ ...p, validFrom: e.target.value }))}
+                    required
+                  />
+                </label>
+                <label htmlFor="delegation-create-valid-until" className="admin-field">
+                  <span>Kết thúc</span>
+                  <input
+                    id="delegation-create-valid-until"
+                    type="datetime-local"
+                    value={formData.validUntil}
+                    onChange={(e) => setFormData((p) => ({ ...p, validUntil: e.target.value }))}
+                    required
+                  />
+                </label>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#E6EBF2]">
+              <label htmlFor="delegation-create-reason" className="admin-field">
+                <span>Lý do ủy quyền</span>
+                <textarea
+                  id="delegation-create-reason"
+                  value={formData.reason}
+                  onChange={(e) => setFormData((p) => ({ ...p, reason: e.target.value }))}
+                  required
+                  maxLength={500}
+                  placeholder="Công việc cần hỗ trợ và lý do ủy quyền..."
+                />
+              </label>
+
+              <p className="admin-note">
+                Yêu cầu được tạo ở trạng thái chờ duyệt nếu có tài liệu mật. Ủy quyền không bỏ qua
+                yêu cầu thành viên của nhóm giới hạn.
+              </p>
+
+              <div className="admin-actions">
                 <button
                   type="button"
                   onClick={() => setIsCreateOpen(false)}
-                  className="rounded-lg border border-[#D0D5DD] px-4 py-2 text-sm font-semibold text-[#344054] hover:bg-[#F2F6FB] transition-colors"
+                  disabled={isProcessing}
+                  className="admin-button"
                 >
-                  Hủy bỏ
+                  Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={isProcessing}
-                  className="rounded-lg bg-[#1756A9] px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-[#102D5C] transition-colors disabled:opacity-50"
+                  className="admin-button primary"
                 >
-                  {isProcessing ? "Đang xử lý..." : "Lưu ủy quyền"}
+                  {isProcessing ? "Đang tạo..." : "Tạo ủy quyền"}
                 </button>
               </div>
             </form>

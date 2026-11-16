@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import type { SimulationResult } from "@/modules/admin/application/admin-service";
-import { Compass, User, FileText, CheckCircle2, XCircle, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface SimulatorUserOption {
@@ -35,11 +34,29 @@ export function PermissionSimulatorView({
   const [isSimulating, setIsSimulating] = useState(false);
   const [simulationResult, setSimulationResult] = useState<SimulationResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const activeRequestIdRef = useRef(0);
+
+  const handleUserChange = (userId: string) => {
+    activeRequestIdRef.current++;
+    setSelectedUserId(userId);
+    setSimulationResult(null);
+    setErrorMsg(null);
+    setIsSimulating(false);
+  };
+
+  const handleDocChange = (docId: string) => {
+    activeRequestIdRef.current++;
+    setSelectedDocId(docId);
+    setSimulationResult(null);
+    setErrorMsg(null);
+    setIsSimulating(false);
+  };
 
   const handleSimulate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedUserId || !selectedDocId) return;
 
+    const currentRequestId = ++activeRequestIdRef.current;
     setIsSimulating(true);
     setErrorMsg(null);
 
@@ -54,399 +71,156 @@ export function PermissionSimulatorView({
       });
 
       const data = await res.json();
+      if (currentRequestId !== activeRequestIdRef.current) return;
       if (!res.ok) {
         throw new Error(data.error || "Không thể thực hiện mô phỏng phân quyền.");
       }
 
       setSimulationResult(data.result);
     } catch (err) {
+      if (currentRequestId !== activeRequestIdRef.current) return;
       setErrorMsg(err instanceof Error ? err.message : "Đã xảy ra lỗi khi mô phỏng.");
     } finally {
-      setIsSimulating(false);
+      if (currentRequestId === activeRequestIdRef.current) {
+        setIsSimulating(false);
+      }
     }
   };
 
-  const selectedUser = userOptions.find((u) => u.id === selectedUserId);
-  const selectedDoc = documentOptions.find((d) => d.id === selectedDocId);
+  const allowed = simulationResult?.decision === "ALLOW";
+  const reasonCodes = simulationResult?.reasonCodes || [];
+  const steps = simulationResult?.steps || [];
 
   return (
-    <div className="space-y-6">
-      {/* Simulation Setup Form */}
-      <form onSubmit={handleSimulate} className="surface-card p-5 space-y-4">
-        <div className="flex items-center gap-2 border-b border-[#E6EBF2] pb-3">
-          <Compass size={18} className="text-[#1756A9]" />
-          <h2 className="text-sm font-bold text-[#102D5C] uppercase tracking-wide">
-            Cấu hình đối tượng mô phỏng
-          </h2>
+    <div className="admin-view space-y-4">
+      {/* Subhead */}
+      <div className="admin-subhead">
+        <div>
+          <h2>Mô phỏng truy cập</h2>
+          <p>Mô phỏng và kiểm tra quyền truy cập tài liệu theo chính sách phân quyền.</p>
         </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* User Selector */}
-          <div>
-            <label className="block text-xs font-semibold text-[#102D5C] mb-1">
-              1. Chọn cán bộ / Người dùng kiểm thử *
-            </label>
-            <select
-              value={selectedUserId}
-              onChange={(e) => setSelectedUserId(e.target.value)}
-              className="w-full rounded-lg border border-[#D0D7E2] bg-white p-2.5 text-xs sm:text-sm text-[#102D5C] focus:border-[#1756A9] focus:outline-none"
-              required
-            >
-              {userOptions.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name} ({u.email}) {u.positionName ? `— ${u.positionName}` : ""}
-                </option>
-              ))}
-            </select>
-            {selectedUser && (
-              <p className="mt-1 text-[11px] text-[#667085]">
-                {selectedUser.orgUnitName ? `Đơn vị: ${selectedUser.orgUnitName}` : ""}
-              </p>
-            )}
-          </div>
-
-          {/* Document Selector */}
-          <div>
-            <label className="block text-xs font-semibold text-[#102D5C] mb-1">
-              2. Chọn tài liệu kiểm thử *
-            </label>
-            <select
-              value={selectedDocId}
-              onChange={(e) => setSelectedDocId(e.target.value)}
-              className="w-full rounded-lg border border-[#D0D7E2] bg-white p-2.5 text-xs sm:text-sm text-[#102D5C] focus:border-[#1756A9] focus:outline-none"
-              required
-            >
-              {documentOptions.map((d) => (
-                <option key={d.id} value={d.id}>
-                  [{d.classification}] {d.title} ({d.documentType})
-                </option>
-              ))}
-            </select>
-            {selectedDoc && (
-              <p className="mt-1 font-mono text-[11px] text-[#667085]">Slug: {selectedDoc.slug}</p>
-            )}
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between border-t border-[#E6EBF2] pt-4">
-          <p className="text-xs text-[#667085]">
-            Mô phỏng sử dụng đúng động cơ <code>AuthorizationEngineV2</code> trong runtime RAG, đảm
-            bảo tính nhất quán 100%.
-          </p>
-          <button
-            type="submit"
-            disabled={isSimulating}
-            className="btn-primary text-xs sm:text-sm min-w-36"
-          >
-            {isSimulating ? "Đang đánh giá..." : "Chạy mô phỏng"}
-          </button>
-        </div>
-      </form>
+      </div>
 
       {errorMsg && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-800">
+        <div className="p-3 rounded-lg text-xs bg-red-50 text-red-800 border border-red-200">
           {errorMsg}
         </div>
       )}
 
-      {/* Simulation Result Presentation */}
-      {simulationResult && (
-        <div className="space-y-6">
-          {/* Decision Hero Banner */}
-          <div
-            data-testid="simulation-decision-hero"
-            className={cn(
-              "surface-card overflow-hidden border-2 p-6 transition-all",
-              simulationResult.decision === "ALLOW"
-                ? "border-emerald-500 bg-emerald-50/40"
-                : "border-red-500 bg-red-50/40"
-            )}
+      {/* Simulator 2-column Grid */}
+      <div className="admin-simulator">
+        <form
+          className="admin-surface admin-simulator-form"
+          id="admin-simulator-form"
+          onSubmit={handleSimulate}
+        >
+          <label htmlFor="admin-simulator-user-select" className="admin-field">
+            <span>Người dùng</span>
+            <select
+              id="admin-simulator-user-select"
+              value={selectedUserId}
+              onChange={(e) => handleUserChange(e.target.value)}
+              required
+            >
+              {userOptions.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.name} ({u.email})
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label htmlFor="admin-simulator-doc-select" className="admin-field">
+            <span>Tài liệu</span>
+            <select
+              id="admin-simulator-doc-select"
+              value={selectedDocId}
+              onChange={(e) => handleDocChange(e.target.value)}
+              required
+            >
+              {documentOptions.map((d) => (
+                <option key={d.id} value={d.id}>
+                  [{d.classification}] {d.title}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <button
+            className="admin-button primary"
+            type="submit"
+            disabled={isSimulating}
           >
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div className="flex items-center gap-4">
-                <span
-                  className={cn(
-                    "grid h-16 w-16 shrink-0 place-items-center rounded-2xl text-white shadow-md",
-                    simulationResult.decision === "ALLOW" ? "bg-emerald-600" : "bg-red-600"
-                  )}
-                >
-                  {simulationResult.decision === "ALLOW" ? (
-                    <CheckCircle2 size={36} />
-                  ) : (
-                    <XCircle size={36} />
-                  )}
-                </span>
+            {isSimulating ? "Đang kiểm tra..." : "Kiểm tra truy cập"}
+          </button>
+
+          <p className="admin-note">
+            Kết quả đánh giá dựa trên bộ quy tắc phân quyền: Mức độ mật, Phạm vi đơn vị, Vai trò chức
+            năng và Nhóm giới hạn. Động cơ phân quyền áp dụng 100% thuật toán runtime.
+          </p>
+        </form>
+
+        <section
+          className="admin-surface admin-simulator-result"
+          id="admin-simulator-result"
+          aria-live="polite"
+        >
+          {!simulationResult ? (
+            <div className="admin-result-empty">
+              <svg
+                className="admin-nav-icon mx-auto"
+                viewBox="0 0 24 24"
+                strokeWidth="1.5"
+                stroke="currentColor"
+                fill="none"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"
+                />
+              </svg>
+              <h3>Kiểm tra trước khi cấp quyền</h3>
+              <p>Chọn người dùng và tài liệu để xem những điều kiện đáp ứng hoặc còn thiếu.</p>
+            </div>
+          ) : (
+            <div>
+              <header
+                className={cn("admin-verdict", !allowed && "denied")}
+                data-testid="simulation-decision-hero"
+              >
+                <span aria-hidden="true">{allowed ? "✓" : "×"}</span>
                 <div>
-                  <div className="flex items-center gap-2">
-                    <span
-                      data-testid="simulation-decision-badge"
-                      className={cn(
-                        "rounded-full px-3 py-1 font-bold text-xs uppercase tracking-wider",
-                        simulationResult.decision === "ALLOW"
-                          ? "bg-emerald-200 text-emerald-950"
-                          : "bg-red-200 text-red-950"
-                      )}
-                    >
-                      {simulationResult.decision === "ALLOW"
-                        ? "CHO PHÉP TRUY CẬP (ALLOW)"
-                        : "TỪ CHỐI TRUY CẬP (DENY)"}
-                    </span>
-                    <span
-                      data-testid="simulation-engine-badge"
-                      className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-[#1756A9]"
-                    >
-                      Engine: {simulationResult.authorizationEngine.toUpperCase()}
-                    </span>
-                  </div>
+                  <h3>{allowed ? "Được phép truy cập" : "Chưa được phép truy cập"}</h3>
+                  <p>
+                    {simulationResult.userSummary?.name || "Người dùng"} · {reasonCodes.join(", ") || "Kết quả đánh giá"}
+                  </p>
+                </div>
+              </header>
 
-                  <h3 className="mt-2 text-lg font-bold text-[#102D5C]">
-                    {simulationResult.decision === "ALLOW"
-                      ? "Người dùng đủ điều kiện truy cập tài liệu"
-                      : "Người dùng không có quyền truy cập tài liệu này"}
-                  </h3>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5 font-mono text-xs">
-                    <span className="text-[#667085]">Mã lý do:</span>
-                    {simulationResult.reasonCodes.map((code) => (
-                      <span
-                        key={code}
-                        className={cn(
-                          "rounded px-1.5 py-0.5 font-bold",
-                          simulationResult.decision === "ALLOW"
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-red-100 text-red-800"
-                        )}
-                      >
-                        {code}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-white/60 bg-white/80 p-3 text-xs shadow-xs min-w-56">
-                <div className="flex justify-between py-1 border-b border-[#F0F4F8]">
-                  <span className="text-[#667085]">Độ mật cán bộ:</span>
-                  <span className="font-bold text-[#102D5C]">
-                    {simulationResult.evaluatedClearance}
-                  </span>
-                </div>
-                <div className="flex justify-between py-1 border-b border-[#F0F4F8]">
-                  <span className="text-[#667085]">Độ mật tài liệu:</span>
-                  <span className="font-bold text-[#102D5C]">
-                    {simulationResult.requiredClearance}
-                  </span>
-                </div>
-                <div className="flex justify-between py-1">
-                  <span className="text-[#667085]">Phạm vi hiệu lực:</span>
-                  <span className="font-mono font-bold text-[#1756A9]">
-                    {simulationResult.effectiveScope}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* User vs Document Comparison Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* User Evaluation Card */}
-            <div className="surface-card p-4 space-y-3">
-              <div className="flex items-center gap-2 border-b border-[#E6EBF2] pb-2 text-xs font-bold uppercase tracking-wider text-[#1756A9]">
-                <User size={15} />
-                <span>Hồ sơ Phân quyền Cán bộ</span>
-              </div>
-              <div className="space-y-1.5 text-xs text-[#475467]">
-                <div className="flex justify-between">
-                  <span className="text-[#667085]">Họ tên:</span>
-                  <span className="font-semibold text-[#102D5C]">
-                    {simulationResult.userSummary.name}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#667085]">Email:</span>
-                  <span className="font-mono text-[#102D5C]">
-                    {simulationResult.userSummary.email}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#667085]">Đơn vị công tác:</span>
-                  <span className="font-semibold text-[#102D5C]">
-                    {simulationResult.userSummary.orgUnitName ?? "Chưa gán"}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#667085]">Chức danh:</span>
-                  <span className="text-[#102D5C]">
-                    {simulationResult.userSummary.positionName ?? "Chưa chỉ định"}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-[#667085]">Vai trò chức năng:</span>
-                  <span className="text-[#102D5C]">
-                    {simulationResult.userSummary.functionalRoles.length
-                      ? simulationResult.userSummary.functionalRoles.join(", ")
-                      : "Không"}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-[#667085]">Nhóm giới hạn:</span>
-                  <span className="font-medium text-amber-800">
-                    {simulationResult.userSummary.restrictedGroups.length
-                      ? simulationResult.userSummary.restrictedGroups.join(", ")
-                      : "Không"}
-                  </span>
-                </div>
-                {simulationResult.activeDelegations &&
-                  simulationResult.activeDelegations.length > 0 && (
-                    <div className="pt-2 border-t border-[#E6EBF2] space-y-1">
-                      <div
-                        data-testid="simulation-delegation-dependency"
-                        className={`rounded-md px-2 py-1 text-[11px] font-semibold ${
-                          simulationResult.decisionDependsOnDelegation
-                            ? "bg-teal-50 text-teal-800"
-                            : "bg-slate-50 text-slate-600"
-                        }`}
-                      >
-                        {simulationResult.decisionDependsOnDelegation
-                          ? "Quyết định này phụ thuộc vào ủy quyền đang hiệu lực."
-                          : "Quyết định này không phụ thuộc vào ủy quyền đang hiệu lực."}
+              <ol className="admin-steps">
+                {steps.map((step, idx) => {
+                  const isPass = step.outcome === "PASS" || step.outcome === "ALLOW";
+                  const isDeny = step.outcome === "DENY";
+                  const statusLabel = isPass ? "Đáp ứng" : isDeny ? "Chưa đáp ứng" : "Bỏ qua";
+                  const icon = isPass ? "✓" : isDeny ? "×" : "—";
+                  return (
+                    <li key={`${step.step}-${step.name}-${idx}`} className={isDeny ? "failed" : ""}>
+                      <span aria-hidden="true">{icon}</span>
+                      <div>
+                        <strong>
+                          {statusLabel}: {step.name}
+                        </strong>
+                        {step.description && <small>{step.description}</small>}
                       </div>
-                      <span className="text-xs font-semibold text-[#1756A9] block">
-                        Ủy quyền tạm thời đang áp dụng ({simulationResult.activeDelegations.length}
-                        ):
-                      </span>
-                      {simulationResult.activeDelegations.map((del) => (
-                        <div
-                          key={del.id}
-                          className="rounded-md bg-blue-50/70 p-2 text-[11px] text-blue-900 border border-blue-200 space-y-0.5"
-                        >
-                          {del.reason && (
-                            <div className="italic font-medium">&quot;{del.reason}&quot;</div>
-                          )}
-                          <div className="flex justify-between text-[#667085]">
-                            <span>Hiệu lực đến:</span>
-                            <span className="font-mono text-[#102D5C]">
-                              {new Date(del.validUntil).toLocaleDateString("vi-VN")}
-                            </span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-              </div>
+                    </li>
+                  );
+                })}
+              </ol>
             </div>
-
-            {/* Document Evaluation Card */}
-            <div className="surface-card p-4 space-y-3">
-              <div className="flex items-center gap-2 border-b border-[#E6EBF2] pb-2 text-xs font-bold uppercase tracking-wider text-[#1756A9]">
-                <FileText size={15} />
-                <span>Hồ sơ Chính sách Tài liệu</span>
-              </div>
-              <div className="space-y-1.5 text-xs text-[#475467]">
-                <div className="flex justify-between">
-                  <span className="text-[#667085]">Tiêu đề:</span>
-                  <span className="font-semibold text-[#102D5C] max-w-xs truncate">
-                    {simulationResult.documentSummary.title}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#667085]">Slug:</span>
-                  <span className="font-mono text-[#102D5C]">
-                    {simulationResult.documentSummary.slug}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#667085]">Đơn vị sở hữu:</span>
-                  <span className="font-semibold text-[#102D5C]">
-                    {simulationResult.documentSummary.ownerOrgUnitName ?? "N/A"}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#667085]">Phân loại mật:</span>
-                  <span className="font-semibold text-[#102D5C]">
-                    {simulationResult.documentSummary.classification}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#667085]">Trạng thái:</span>
-                  <span className="text-[#102D5C]">{simulationResult.documentSummary.status}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#667085]">Loại tài liệu:</span>
-                  <span className="text-[#102D5C]">
-                    {simulationResult.documentSummary.documentType}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* 10-Step Audit Trace Table */}
-          <div className="surface-card overflow-hidden">
-            <div className="flex items-center gap-2 border-b border-[#E6EBF2] bg-[#F8FAFC] px-4 py-3">
-              <Layers size={16} className="text-[#1756A9]" />
-              <h3 className="text-xs font-bold text-[#102D5C] uppercase tracking-wider">
-                Nhật ký 10 Bước Đánh giá Quyết định (Authorization Audit Trace)
-              </h3>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs sm:text-sm">
-                <thead className="border-b border-[#E6EBF2] bg-[#FAFCFF] text-[11px] font-semibold uppercase tracking-wider text-[#667085]">
-                  <tr>
-                    <th className="py-2.5 px-4 w-16">Bước</th>
-                    <th className="py-2.5 px-4">Quy tắc kiểm tra</th>
-                    <th className="py-2.5 px-4 w-28">Kết quả</th>
-                    <th className="py-2.5 px-4">Mã lý do</th>
-                    <th className="py-2.5 px-4">Chi tiết diễn giải</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F0F4F8]">
-                  {simulationResult.steps.map((s) => {
-                    return (
-                      <tr
-                        key={s.step}
-                        className={cn(
-                          "transition-colors",
-                          s.outcome === "DENY"
-                            ? "bg-red-50/50"
-                            : s.outcome === "ALLOW"
-                              ? "bg-emerald-50/50"
-                              : "hover:bg-[#F8FAFC]"
-                        )}
-                      >
-                        <td className="py-3 px-4 font-mono font-bold text-[#667085]">#{s.step}</td>
-                        <td className="py-3 px-4 font-semibold text-[#102D5C]">{s.name}</td>
-                        <td className="py-3 px-4">
-                          <span
-                            className={cn(
-                              "inline-block rounded px-2 py-0.5 text-[10px] font-bold uppercase",
-                              s.outcome === "DENY"
-                                ? "bg-red-100 text-red-800"
-                                : s.outcome === "ALLOW"
-                                  ? "bg-emerald-100 text-emerald-800"
-                                  : s.outcome === "PASS"
-                                    ? "bg-blue-100 text-[#1756A9]"
-                                    : "bg-slate-100 text-slate-600"
-                            )}
-                          >
-                            {s.outcome}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 font-mono text-xs text-[#475467]">
-                          {s.reasonCode}
-                        </td>
-                        <td className="py-3 px-4 text-xs text-[#475467] leading-relaxed">
-                          {s.description}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
+          )}
+        </section>
+      </div>
     </div>
   );
 }

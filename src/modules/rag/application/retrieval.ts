@@ -57,10 +57,13 @@ export function fuse(lexical: Source[], vector: Source[], k = 60): Source[] {
 }
 export function scopedChunks(user: AuthenticatedUser, external: boolean) {
   return sql`select c.id,c.document_id as "documentId",c.document_version_id as "documentVersionId",
-    d.title,v.version,c.content,d.classification,d.type as "documentType",d.status,v.status as "versionStatus",d.effective_at as "effectiveAt",
+    d.title,v.version,c.content,d.classification,d.type as "documentType",
+    d.status,v.status as "versionStatus",v.processing_status as "processingStatus",
+    d.owner_id as "ownerId",d.owner_department_id as "departmentId",dep.name as department,
+    d.effective_at as "effectiveAt",
     c.page_number as "pageNumber",c.sheet_name as "sheetName",c.section,c.heading,
-    d.owner_department_id as "departmentId",dep.name as department,d.tags,
-    d.external_ai_processing_allowed as "externalAllowed",c.embedding,c.embedding_status,c.embedding_model,c.embedding_provider,c.embedding_hash
+    d.tags,d.external_ai_processing_allowed as "externalAllowed",
+    c.embedding,c.embedding_status,c.embedding_model,c.embedding_provider,c.embedding_hash
     from documents d join document_versions v on v.document_id=d.id
     join document_chunks c on c.document_version_id=v.id and c.document_id=d.id
     left join departments dep on dep.id=d.owner_department_id
@@ -234,6 +237,11 @@ export async function revalidateSources(
     version: number;
     classification: string;
     documentType: string;
+    status: string;
+    versionStatus: string;
+    processingStatus: string;
+    ownerId: string | null;
+    departmentId: string | null;
     effectiveAt: string | null;
     pageNumber: number | null;
     sheetName: string | null;
@@ -242,13 +250,45 @@ export async function revalidateSources(
     externalAllowed: boolean;
   }>(sql`
     with eligible as materialized (${scopedChunks(user, external)})
-    select id,"documentId",content,"documentVersionId",title,version,classification,"documentType",
-      "effectiveAt","pageNumber","sheetName",section,heading,"externalAllowed"
+    select id, "documentId", content, "documentVersionId", title, version, classification, "documentType",
+      status, "versionStatus", "processingStatus", "ownerId", "departmentId",
+      "effectiveAt", "pageNumber", "sheetName", section, heading, "externalAllowed"
     from eligible where id in (${sql.join(
       sources.map((s) => sql`${s.id}::uuid`),
       sql`,`
     )})`);
+
+  if (!rows.length) return false;
+
+  const candidateSources: Source[] = rows.map((r) => ({
+    id: r.id,
+    documentId: r.documentId,
+    documentVersionId: r.documentVersionId,
+    title: r.title,
+    version: r.version,
+    content: r.content,
+    classification: r.classification as Source["classification"],
+    documentType: r.documentType,
+    status: r.status,
+    versionStatus: r.versionStatus,
+    processingStatus: r.processingStatus,
+    ownerId: r.ownerId,
+    departmentId: r.departmentId,
+    effectiveAt: r.effectiveAt,
+    pageNumber: r.pageNumber,
+    sheetName: r.sheetName,
+    section: r.section,
+    heading: r.heading,
+    externalAllowed: r.externalAllowed,
+    score: 1,
+    label: r.title
+  }));
+
+  const { authorized } = await authorizeCandidates(candidateSources, user);
+  const authorizedIds = new Set(authorized.map((a) => a.id));
+
   return sources.every((s) =>
+    authorizedIds.has(s.id) &&
     rows.some(
       (row) =>
         row.id === s.id &&

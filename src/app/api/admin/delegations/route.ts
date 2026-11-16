@@ -5,6 +5,8 @@ import type { DelegationStatus, DelegationScope } from "@/modules/authorization/
 import { getDb } from "@/modules/database/client";
 import { users, orgUnits, positions, functionalRoles } from "@/modules/database/schema";
 import { eq } from "drizzle-orm";
+import { handleAdminApiError } from "@/modules/admin/application/api-errors";
+import { verifyRequestOrigin } from "@/modules/security/application/origin-guard";
 
 export async function GET(request: Request) {
   const authorization = await authorizeApi("admin:access");
@@ -78,21 +80,33 @@ export async function GET(request: Request) {
       }
     });
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal Server Error" },
-      { status: 500 }
-    );
+    return handleAdminApiError(error, "delegations:get");
   }
 }
 
 export async function POST(request: Request) {
+  const originResult = verifyRequestOrigin(request);
+  if (!originResult.valid) {
+    return NextResponse.json(
+      { error: "Forbidden: Invalid request origin.", code: "FORBIDDEN_ORIGIN", message: "Nguồn gốc yêu cầu không hợp lệ." },
+      { status: 403 }
+    );
+  }
+
   const authorization = await authorizeApi("admin:access");
   if ("response" in authorization) return authorization.response;
 
   try {
     const body = await request.json().catch(() => null);
     if (!body || !body.action) {
-      return NextResponse.json({ error: "Missing required action." }, { status: 400 });
+      return NextResponse.json(
+        {
+          error: "Vui lòng cung cấp thao tác ủy quyền hợp lệ.",
+          code: "MISSING_REQUIRED_FIELDS",
+          message: "Vui lòng cung cấp thao tác ủy quyền hợp lệ."
+        },
+        { status: 400 }
+      );
     }
 
     switch (body.action) {
@@ -100,7 +114,11 @@ export async function POST(request: Request) {
         const { fromUserId, toUserId, permissionScope, validFrom, validUntil, reason } = body;
         if (!fromUserId || !toUserId || !validFrom || !validUntil || !reason) {
           return NextResponse.json(
-            { error: "Vui lòng nhập đầy đủ các thông tin bắt buộc." },
+            {
+              error: "Vui lòng nhập đầy đủ các thông tin bắt buộc.",
+              code: "MISSING_REQUIRED_FIELDS",
+              message: "Vui lòng nhập đầy đủ các thông tin bắt buộc."
+            },
             { status: 400 }
           );
         }
@@ -120,7 +138,14 @@ export async function POST(request: Request) {
       case "APPROVE": {
         const { delegationId } = body;
         if (!delegationId) {
-          return NextResponse.json({ error: "delegationId is required" }, { status: 400 });
+          return NextResponse.json(
+            {
+              error: "Mã định danh ủy quyền không được để trống.",
+              code: "MISSING_REQUIRED_FIELDS",
+              message: "Mã định danh ủy quyền không được để trống."
+            },
+            { status: 400 }
+          );
         }
         const approved = await delegationService.approveDelegation(
           authorization.user.id,
@@ -132,7 +157,14 @@ export async function POST(request: Request) {
       case "REJECT": {
         const { delegationId, reason } = body;
         if (!delegationId) {
-          return NextResponse.json({ error: "delegationId is required" }, { status: 400 });
+          return NextResponse.json(
+            {
+              error: "Mã định danh ủy quyền không được để trống.",
+              code: "MISSING_REQUIRED_FIELDS",
+              message: "Mã định danh ủy quyền không được để trống."
+            },
+            { status: 400 }
+          );
         }
         const rejected = await delegationService.rejectDelegation(
           authorization.user.id,
@@ -145,7 +177,14 @@ export async function POST(request: Request) {
       case "REVOKE": {
         const { delegationId, reason } = body;
         if (!delegationId) {
-          return NextResponse.json({ error: "delegationId is required" }, { status: 400 });
+          return NextResponse.json(
+            {
+              error: "Mã định danh ủy quyền không được để trống.",
+              code: "MISSING_REQUIRED_FIELDS",
+              message: "Mã định danh ủy quyền không được để trống."
+            },
+            { status: 400 }
+          );
         }
         const revoked = await delegationService.revokeDelegation(
           authorization.user.id,
@@ -156,10 +195,16 @@ export async function POST(request: Request) {
       }
 
       default:
-        return NextResponse.json({ error: `Unknown action: ${body.action}` }, { status: 400 });
+        return NextResponse.json(
+          {
+            error: `Thao tác không được hỗ trợ: ${body.action}`,
+            code: "UNKNOWN_ACTION",
+            message: `Thao tác không được hỗ trợ: ${body.action}`
+          },
+          { status: 400 }
+        );
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Internal Server Error";
-    return NextResponse.json({ error: message }, { status: 400 });
+    return handleAdminApiError(error, "delegations:post");
   }
 }

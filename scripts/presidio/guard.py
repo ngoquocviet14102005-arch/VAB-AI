@@ -26,10 +26,17 @@ Usage:
 """
 
 import argparse
+import gc
 import importlib.metadata
 import json
+import os
 import sys
 import time
+
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("BLIS_NUM_THREADS", "1")
 
 if hasattr(sys.stdin, "reconfigure"):
     sys.stdin.reconfigure(encoding="utf-8")
@@ -69,7 +76,7 @@ def check_availability() -> dict:
     except Exception as err:
         return {
             "available": False,
-            "reason": str(err),
+            "reason": type(err).__name__,
             "instructions": (
                 "Presidio environment error.\n"
                 "Verify isolated venv installation:\n"
@@ -135,7 +142,7 @@ def run_guard(data: dict) -> dict:
     if "texts" in data and isinstance(data["texts"], list):
         # Batch mode
         batch_results = []
-        for t in data["texts"]:
+        for idx, t in enumerate(data["texts"]):
             masked, detected = mask_single_text(
                 t, analyzer, anonymizer, operators, target_entities, score_threshold
             )
@@ -143,6 +150,8 @@ def run_guard(data: dict) -> dict:
                 "maskedText": masked,
                 "detectedEntities": detected,
             })
+            if (idx + 1) % 4 == 0:
+                gc.collect()
         latency_ms = (time.monotonic() - start_time) * 1000.0
         return {
             "guardEngine": "presidio",
@@ -184,7 +193,7 @@ def main():
 
     raw = sys.stdin.read()
     if not raw.strip():
-        print(json.dumps({"error": "No input provided"}))
+        print(json.dumps({"error": "No input provided", "errorType": "EmptyInputError"}))
         sys.exit(1)
 
     try:
@@ -192,8 +201,20 @@ def main():
         result = run_guard(data)
         print(json.dumps(result))
     except Exception as exc:
-        # Never output raw input in exception message
-        print(json.dumps({"error": f"Guard execution failed: {type(exc).__name__}: {str(exc)}"}))
+        exc_type = type(exc).__name__
+        is_mem = (
+            exc_type in ("MemoryError", "OutOfMemoryError", "ArrayMemoryError")
+            or "malloc" in exc_type.lower()
+            or "memory" in exc_type.lower()
+        )
+        # Safe structured schema: NEVER echo str(exc), traceback, or raw input
+        print(
+            json.dumps({
+                "error": "Guard execution failed",
+                "errorType": exc_type,
+                "isMemoryError": is_mem,
+            })
+        )
         sys.exit(1)
 
 
