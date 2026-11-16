@@ -4,10 +4,8 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import Link from "next/link";
 import {
   Archive,
-  ArrowLeft,
   ArrowUpRight,
   BookOpenCheck,
-  BriefcaseBusiness,
   Building2,
   CheckCircle2,
   CircleDot,
@@ -115,19 +113,6 @@ function Status({ value, testId }: { value: string; testId?: string }) {
   );
 }
 
-function formatDate(iso: string | null) {
-  if (!iso) return "—";
-  try {
-    const d = new Date(iso);
-    const day = String(d.getDate()).padStart(2, "0");
-    const month = String(d.getMonth() + 1).padStart(2, "0");
-    const year = d.getFullYear();
-    return `${day}/${month}/${year}`;
-  } catch {
-    return iso;
-  }
-}
-
 export function CaseWorkspace({
   departments,
   initialCases
@@ -159,12 +144,13 @@ export function CaseWorkspace({
   const detailDrawerRef = useRef<HTMLDivElement>(null);
   const detailCloseBtnRef = useRef<HTMLButtonElement>(null);
   const sourceOpenerRef = useRef<HTMLElement | null>(null);
-  const sourceRef = useRef<SourceReference | undefined>(undefined);
-  sourceRef.current = source;
+  const createOpenerRef = useRef<HTMLElement | null>(null);
+  const createDialogRef = useRef<HTMLFormElement>(null);
+  const createCloseBtnRef = useRef<HTMLButtonElement>(null);
 
   async function refresh() {
     const data = await request("/api/cases?page=1&pageSize=50");
-    setItems(data.items);
+    setItems(Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : []);
     setLoaded(true);
   }
 
@@ -207,7 +193,7 @@ export function CaseWorkspace({
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (sourceRef.current) return;
+      if (source) return;
 
       if (e.key === "Escape") {
         e.preventDefault();
@@ -237,7 +223,7 @@ export function CaseWorkspace({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selected, closeDetail]);
+  }, [selected, closeDetail, source]);
 
   useEffect(() => {
     if (initialCases && initialCases.length > 0) return;
@@ -253,16 +239,59 @@ export function CaseWorkspace({
         });
     }, 0);
     return () => window.clearTimeout(timeout);
+  }, [initialCases]);
+
+  const closeCreateModal = useCallback(() => {
+    setCreateOpen(false);
+    if (createOpenerRef.current && typeof createOpenerRef.current.focus === "function") {
+      try {
+        createOpenerRef.current.focus();
+      } catch {}
+    }
   }, []);
 
   useEffect(() => {
     if (!createOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setCreateOpen(false);
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    if (createCloseBtnRef.current) {
+      createCloseBtnRef.current.focus();
+    } else if (createDialogRef.current) {
+      createDialogRef.current.focus();
+    }
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        closeCreateModal();
+      } else if (e.key === "Tab" && createDialogRef.current) {
+        const focusable = createDialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey) {
+          if (document.activeElement === first || !createDialogRef.current.contains(document.activeElement)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (document.activeElement === last || !createDialogRef.current.contains(document.activeElement)) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      }
     };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [createOpen]);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [createOpen, closeCreateModal]);
 
   async function update(body: unknown) {
     if (!selected) return;
@@ -377,7 +406,10 @@ export function CaseWorkspace({
 
         <button
           type="button"
-          onClick={() => setCreateOpen(true)}
+          onClick={(e) => {
+            createOpenerRef.current = e.currentTarget;
+            setCreateOpen(true);
+          }}
           aria-label="Tạo case"
           className="btn-primary text-xs h-8 px-3.5 inline-flex items-center gap-1.5"
         >
@@ -513,14 +545,14 @@ export function CaseWorkspace({
               </div>
             </div>
 
-            <p className="mt-4 whitespace-pre-wrap text-xs leading-relaxed text-[#14213D] border-t border-[#E6EBF2] pt-3">
+            <p className="mt-4 whitespace-pre-wrap text-xs leading-relaxed text-[var(--ink)] border-t border-[var(--line)] pt-3">
                   {selected.description || "Chưa có mô tả chi tiết."}
                 </p>
 
                 {/* Status and Priority selectors */}
-                <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-[#E6EBF2]">
+                <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-[var(--line)]">
                   <div>
-                    <label className="text-[11px] font-semibold text-[#667085] block mb-1">
+                    <label className="text-[11px] font-semibold text-[var(--muted)] block mb-1">
                       Trạng thái
                     </label>
                     <select
@@ -563,7 +595,7 @@ export function CaseWorkspace({
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-semibold text-[#667085] block mb-1">
+                    <label className="text-[11px] font-semibold text-[var(--muted)] block mb-1">
                       Độ ưu tiên
                     </label>
                     <select
@@ -592,7 +624,7 @@ export function CaseWorkspace({
                 {selected.relatedConversationId && (
                   <div className="mt-3 pt-2">
                     <Link
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1756A9] hover:underline"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--blue)] hover:underline"
                       href={`/app?conversation=${selected.relatedConversationId}`}
                     >
                       <MessageSquareText size={13} />
@@ -605,30 +637,30 @@ export function CaseWorkspace({
               {/* Linked Content: Messages, Citations, Files */}
               <div className="grid gap-4 md:grid-cols-2">
                 {/* Linked Messages */}
-                <div className="rounded-xl border border-[#E6EBF2] bg-white p-4 shadow-sm">
-                  <h3 className="text-xs font-bold text-[#102D5C] flex items-center gap-1.5">
-                    <MessageSquareText size={14} className="text-[#1756A9]" />
+                <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] p-4 shadow-sm">
+                  <h3 className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
+                    <MessageSquareText size={14} className="text-[var(--blue)]" />
                     <span>Hội thoại liên kết</span>
                   </h3>
                   <div className="mt-2.5 max-h-48 space-y-2 overflow-y-auto">
                     {selected.messages.map((m) => (
-                      <div key={m.id} className="rounded-lg bg-[#F8FAFC] p-2.5 text-xs">
-                        <strong className="text-[10px] text-[#1756A9] uppercase">
+                      <div key={m.id} className="rounded-lg bg-[var(--surface)] p-2.5 text-xs border border-[var(--line)]">
+                        <strong className="text-[10px] text-[var(--blue)] uppercase">
                           {m.role === "USER" ? "Người dùng" : "Trợ lý"}
                         </strong>
-                        <p className="mt-0.5 line-clamp-2 text-[#14213D]">{m.content}</p>
+                        <p className="mt-0.5 line-clamp-2 text-[var(--ink)]">{m.content}</p>
                       </div>
                     ))}
                     {!selected.messages.length && (
-                      <p className="text-xs text-[#667085]">Không có hội thoại liên kết.</p>
+                      <p className="text-xs text-[var(--muted)]">Không có hội thoại liên kết.</p>
                     )}
                   </div>
                 </div>
 
                 {/* Linked Citations */}
-                <div className="rounded-xl border border-[#E6EBF2] bg-white p-4 shadow-sm">
-                  <h3 className="text-xs font-bold text-[#102D5C] flex items-center gap-1.5">
-                    <BookOpenCheck size={14} className="text-[#1756A9]" />
+                <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] p-4 shadow-sm">
+                  <h3 className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
+                    <BookOpenCheck size={14} className="text-[var(--blue)]" />
                     <span>Nguồn trích dẫn</span>
                   </h3>
                   <div className="mt-2.5 flex flex-wrap gap-2">
@@ -640,24 +672,24 @@ export function CaseWorkspace({
                           sourceOpenerRef.current = e.currentTarget;
                           setSource({ kind: "citation", id: c.id });
                         }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#E6EBF2] bg-[#F8FAFC] px-2.5 py-1 text-xs font-medium text-[#102D5C] hover:border-[#2588E8]"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] hover:border-[var(--blue)]"
                       >
-                        <BookOpenCheck size={12} className="text-[#1756A9]" />
+                        <BookOpenCheck size={12} className="text-[var(--blue)]" />
                         <span>Nguồn {i + 1}</span>
                       </button>
                     ))}
                     {!selected.citations.length && (
-                      <p className="text-xs text-[#667085]">Không có trích dẫn liên kết.</p>
+                      <p className="text-xs text-[var(--muted)]">Không có trích dẫn liên kết.</p>
                     )}
                   </div>
                 </div>
               </div>
 
               {/* Evidence Files */}
-              <div className="rounded-xl border border-[#E6EBF2] bg-white p-4 shadow-sm">
+              <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] p-4 shadow-sm">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-bold text-[#102D5C] flex items-center gap-1.5">
-                    <Paperclip size={14} className="text-[#1756A9]" />
+                  <h3 className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
+                    <Paperclip size={14} className="text-[var(--blue)]" />
                     <span>Tệp bằng chứng</span>
                   </h3>
                   <label
@@ -684,23 +716,23 @@ export function CaseWorkspace({
                   {selected.files.map((file) => (
                     <div
                       key={file.id}
-                      className="flex items-center justify-between gap-3 rounded-lg border border-[#E6EBF2] bg-[#F8FAFC] px-3 py-2 text-xs"
+                      className="flex items-center justify-between gap-3 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs"
                     >
-                      <span className="truncate font-medium text-[#14213D]">
+                      <span className="truncate font-medium text-[var(--ink)]">
                         {file.fileName}
-                        <span className="ml-1 text-[11px] text-[#667085]">({file.scanStatus})</span>
+                        <span className="ml-1 text-[11px] text-[var(--muted)]">({file.scanStatus})</span>
                       </span>
                       <div className="flex items-center gap-3 shrink-0">
                         <a
                           href={`/api/cases/${selected.id}/files/${file.id}`}
-                          className="font-semibold text-[#1756A9] hover:underline"
+                          className="font-semibold text-[var(--blue)] hover:underline"
                         >
                           Tải xuống
                         </a>
                         <button
                           type="button"
                           disabled={busy || selected.status === "ARCHIVED"}
-                          className="text-[#EC2938] hover:underline"
+                          className="text-[var(--error)] hover:underline"
                           onClick={async () => {
                             if (!window.confirm("Gỡ tệp bằng chứng này?")) return;
                             const response = await fetch(
@@ -801,16 +833,18 @@ export function CaseWorkspace({
           role="dialog"
           aria-modal="true"
           aria-label="Tạo tình huống"
-          className="fixed inset-0 z-50 grid place-items-center bg-[#102D5C]/40 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 grid place-items-center bg-[var(--ink)]/40 p-4 backdrop-blur-sm"
         >
           <form
-            className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-[#E6EBF2]"
+            ref={createDialogRef}
+            tabIndex={-1}
+            className="w-full max-w-lg rounded-2xl bg-[var(--surface)] text-[var(--ink)] p-6 shadow-2xl border border-[var(--line)] outline-none"
             onSubmit={async (event) => {
               event.preventDefault();
               setBusy(true);
               try {
                 const created = await request("/api/cases", "POST", newCase);
-                setCreateOpen(false);
+                closeCreateModal();
                 setNewCase({
                   title: "",
                   description: "",
@@ -827,13 +861,14 @@ export function CaseWorkspace({
               }
             }}
           >
-            <div className="flex items-center justify-between pb-3 border-b border-[#E6EBF2]">
-              <h2 className="text-base font-bold text-[#102D5C]">Tạo tình huống mới</h2>
+            <div className="flex items-center justify-between pb-3 border-b border-[var(--line)]">
+              <h2 className="text-base font-bold text-[var(--ink)]">Tạo tình huống mới</h2>
               <button
+                ref={createCloseBtnRef}
                 type="button"
-                onClick={() => setCreateOpen(false)}
-                className="rounded-lg p-1 text-[#667085] hover:bg-[#F0F4FA]"
-                aria-label="Đóng"
+                onClick={closeCreateModal}
+                className="rounded-lg p-1 text-[var(--muted)] hover:bg-[var(--surface-soft)]"
+                aria-label="Đóng hộp thoại tạo tình huống"
               >
                 <X size={18} />
               </button>
@@ -841,7 +876,7 @@ export function CaseWorkspace({
 
             <div className="mt-4 space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-[#14213D] mb-1">
+                <label className="block text-xs font-semibold text-[var(--ink)] mb-1">
                   Tiêu đề tình huống
                 </label>
                 <input
@@ -855,7 +890,7 @@ export function CaseWorkspace({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#14213D] mb-1">
+                <label className="block text-xs font-semibold text-[var(--ink)] mb-1">
                   Mô tả chi tiết
                 </label>
                 <textarea
@@ -870,7 +905,7 @@ export function CaseWorkspace({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#667085] mb-1">
+                  <label className="block text-xs font-semibold text-[var(--muted)] mb-1">
                     Độ ưu tiên
                   </label>
                   <select
@@ -886,7 +921,7 @@ export function CaseWorkspace({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#667085] mb-1">
+                  <label className="block text-xs font-semibold text-[var(--muted)] mb-1">
                     Phòng ban
                   </label>
                   <select
@@ -905,11 +940,11 @@ export function CaseWorkspace({
               </div>
             </div>
 
-            <div className="mt-5 flex justify-end gap-2 border-t border-[#E6EBF2] pt-3">
+            <div className="mt-5 flex justify-end gap-2 border-t border-[var(--line)] pt-3">
               <button
                 type="button"
                 className="btn-secondary text-xs"
-                onClick={() => setCreateOpen(false)}
+                onClick={closeCreateModal}
               >
                 Hủy
               </button>

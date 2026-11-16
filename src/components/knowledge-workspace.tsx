@@ -3,13 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  ChevronRight,
-  FileText,
   Filter,
   Plus,
   RotateCcw,
-  Search,
-  SlidersHorizontal
+  Search
 } from "lucide-react";
 import { ProcedureIcon } from "./icons/v-line-icons";
 import { SourceViewer, type SourceReference } from "./source-viewer";
@@ -116,19 +113,6 @@ export function KnowledgeWorkspace({
     }
   }
 
-  function formatDate(iso: string | null) {
-    if (!iso) return "Chưa ghi ngày";
-    try {
-      const d = new Date(iso);
-      const day = String(d.getDate()).padStart(2, "0");
-      const month = String(d.getMonth() + 1).padStart(2, "0");
-      const year = d.getFullYear();
-      return `${day}/${month}/${year}`;
-    } catch {
-      return iso;
-    }
-  }
-
   return (
     <div className="chat-workspace w-full max-w-[930px] mx-auto py-1">
       {/* Workspace Heading matching prototype */}
@@ -186,6 +170,8 @@ export function KnowledgeWorkspace({
           <button
             type="button"
             onClick={() => setFiltersOpen((v) => !v)}
+            aria-expanded={filtersOpen}
+            aria-controls="knowledge-filters-panel"
             className={`btn-secondary text-xs h-8 px-2.5 inline-flex items-center gap-1.5 ${filtersOpen ? "bg-[var(--art-fill)] border-[var(--blue)] text-[var(--blue)]" : ""}`}
           >
             <Filter size={13} />
@@ -213,7 +199,7 @@ export function KnowledgeWorkspace({
 
         {/* Collapsible Filters */}
         {filtersOpen && (
-          <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 max-w-[800px]">
+          <div id="knowledge-filters-panel" className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 max-w-[800px]">
             <div>
               <label htmlFor="filter-dept" className="mb-1 block text-[11px] font-semibold text-[var(--muted)]">
                 Phòng ban
@@ -296,14 +282,14 @@ export function KnowledgeWorkspace({
 
             {historicalAllowed && (
               <div className="col-span-full pt-1">
-                <label className="inline-flex items-center gap-2 text-xs font-medium text-amber-900 cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-amber-900 dark:text-amber-300 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={filters.historical}
                     onChange={(event) =>
                       setFilters({ ...filters, historical: event.target.checked })
                     }
-                    className="rounded border-[#E6EBF2] text-[#1756A9]"
+                    className="rounded border-[var(--input-line)] text-[var(--blue)]"
                   />
                   <span>Rà soát lịch sử (Chỉ tài liệu Superseded / Expired)</span>
                 </label>
@@ -337,7 +323,7 @@ export function KnowledgeWorkspace({
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-[#EC2938]"
+          className="rounded-xl border border-[var(--error-line)] bg-[var(--error-bg)] p-3 text-xs text-[var(--error)]"
         >
           <strong>Chưa thể hoàn tất tìm kiếm:</strong> {error}
         </div>
@@ -375,8 +361,13 @@ export function KnowledgeWorkspace({
                 key={item.sourceId}
                 type="button"
                 data-open-source={item.title}
-                onClick={() =>
-                  setSource({ kind: "chunk", id: item.sourceId, versionId: item.documentVersionId })
+                onClick={(e) =>
+                  setSource({
+                    kind: "chunk",
+                    id: item.sourceId,
+                    versionId: item.documentVersionId,
+                    opener: e.currentTarget
+                  })
                 }
                 className="workspace-row flex items-center gap-3.5 w-full min-w-0 text-left border-b border-[var(--line)] last:border-b-0 bg-transparent p-4 sm:p-[18px] text-[var(--ink)] hover:bg-[var(--surface-soft)] transition-colors cursor-pointer"
                 aria-label={item.title}

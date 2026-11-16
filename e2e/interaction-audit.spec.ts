@@ -282,7 +282,7 @@ test("mobile navigation, chat history and case detail drawers support touch and 
   const dialog = page.getByRole("dialog", { name: "Tạo tình huống" });
   await dialog.getByLabel("Tiêu đề tình huống").fill(`Mobile audit ${marker}`);
   await dialog.getByLabel("Mô tả chi tiết").fill("Synthetic mobile interaction audit.");
-  await dialog.getByRole("button", { name: "Tạo tình huống" }).click();
+  await dialog.getByRole("button", { name: "Tạo tình huống", exact: true }).click();
   const caseDetail = page.getByRole("dialog", { name: /^Chi tiết tình huống: / });
   await expect(caseDetail).toBeVisible({
     timeout: 30_000

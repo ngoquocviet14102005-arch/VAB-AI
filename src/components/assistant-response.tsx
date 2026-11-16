@@ -120,7 +120,7 @@ export function AssistantResponseView({
 
       {/* Secondary grounding status */}
       <div
-        className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-700"
+        className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300"
         data-testid="grounding"
         data-grounding-status={response.groundingStatus}
       >
@@ -167,13 +167,13 @@ export function AssistantResponseView({
           items.length > 0 && (
             <div
               key={label}
-              className="mt-3 rounded-lg border border-amber-200/80 bg-amber-50/70 p-3"
+              className="mt-3 rounded-lg border border-amber-200/80 bg-amber-50/70 p-3 dark:border-amber-900/60 dark:bg-amber-950/40"
             >
-              <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-950">
-                <CircleAlert size={14} className="text-amber-600" />
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-950 dark:text-amber-200">
+                <CircleAlert size={14} className="text-amber-600 dark:text-amber-400" />
                 {label}
               </p>
-              <ul className="mt-1 space-y-0.5 text-xs text-amber-900">
+              <ul className="mt-1 space-y-0.5 text-xs text-amber-900 dark:text-amber-300">
                 {items.map((text, index) => (
                   <li key={index}>• {text}</li>
                 ))}
@@ -186,7 +186,7 @@ export function AssistantResponseView({
       {response.conflictState?.detected && (
         <p
           role="alert"
-          className="mt-3 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-800"
+          className="mt-3 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200"
         >
           Phát hiện hướng dẫn mâu thuẫn · {response.conflictState.reason}
         </p>
@@ -194,9 +194,9 @@ export function AssistantResponseView({
 
       {/* Escalation */}
       {response.escalation && (
-        <div className="mt-3 rounded-lg border border-blue-100 bg-[#F5F8FC] p-2.5">
-          <p className="text-xs font-semibold text-[#102D5C]">Cần xác minh thêm</p>
-          <p className="mt-0.5 text-xs text-[#667085]">{response.escalation}</p>
+        <div className="mt-3 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] p-2.5">
+          <p className="text-xs font-semibold text-[var(--ink)]">Cần xác minh thêm</p>
+          <p className="mt-0.5 text-xs text-[var(--muted)]">{response.escalation}</p>
         </div>
       )}
     </div>

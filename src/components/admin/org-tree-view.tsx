@@ -6,7 +6,6 @@ import {
   ChevronDown,
   ChevronRight,
   Building2,
-  FolderTree,
   Search,
   CheckCircle2,
   FlaskConical,
@@ -55,7 +54,8 @@ function TreeNodeRow({
               type="button"
               onClick={() => toggleExpand(node.id)}
               className="grid h-6 w-6 place-items-center rounded hover:bg-[var(--surface-soft)] text-[var(--muted)] transition-colors shrink-0"
-              aria-label={isExpanded ? "Collapse" : "Expand"}
+              aria-label={isExpanded ? `Thu gọn ${node.name}` : `Mở rộng ${node.name}`}
+              aria-expanded={isExpanded}
             >
               {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
             </button>
@@ -210,10 +210,20 @@ export function OrgTreeView({ initialTree }: { initialTree: OrgUnitTreeNode[] })
           <span>Phân định nguồn gốc: <strong className="text-emerald-800 dark:text-emerald-300">Khung cơ cấu tham chiếu</strong> (OFFICIAL_SKELETON) và <strong className="text-amber-800 dark:text-amber-300">Cơ cấu thí điểm</strong> (PILOT_DEMO - Khối KHDN).</span>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={expandAll} className="btn-secondary text-[11px] h-7 px-2">
+          <button
+            type="button"
+            onClick={expandAll}
+            aria-label="Mở rộng tất cả đơn vị"
+            className="btn-secondary text-[11px] h-7 px-2"
+          >
             Mở rộng
           </button>
-          <button type="button" onClick={collapseAll} className="btn-secondary text-[11px] h-7 px-2">
+          <button
+            type="button"
+            onClick={collapseAll}
+            aria-label="Thu gọn tất cả đơn vị"
+            className="btn-secondary text-[11px] h-7 px-2"
+          >
             Thu gọn
           </button>
         </div>
@@ -278,9 +288,9 @@ export function OrgTreeView({ initialTree }: { initialTree: OrgUnitTreeNode[] })
                   <dt className="text-[var(--muted)]">Phân loại nguồn gốc</dt>
                   <dd className="font-semibold text-[var(--ink)]">
                     {selectedNode.provenance === "OFFICIAL_SKELETON" ? (
-                      <span className="text-emerald-700">Khung cơ cấu tham chiếu (OFFICIAL_SKELETON)</span>
+                      <span className="text-emerald-700 dark:text-emerald-300">Khung cơ cấu tham chiếu (OFFICIAL_SKELETON)</span>
                     ) : (
-                      <span className="text-amber-800">Cơ cấu thí điểm (PILOT_DEMO)</span>
+                      <span className="text-amber-800 dark:text-amber-300">Cơ cấu thí điểm (PILOT_DEMO)</span>
                     )}
                   </dd>
                 </div>

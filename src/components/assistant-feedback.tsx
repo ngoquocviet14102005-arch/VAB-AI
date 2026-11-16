@@ -31,14 +31,24 @@ export function AssistantFeedback({
     }
   }
 
-  if (sent) return <p className="px-1 text-[11px] text-[#667085]">Đã ghi nhận phản hồi.</p>;
+  if (sent) return <p className="px-1 text-[11px] text-[var(--muted)]">Đã ghi nhận phản hồi.</p>;
 
   return (
-    <div className="relative" aria-label="Phản hồi về câu trả lời">
+    <div
+      className="relative"
+      role="group"
+      aria-label="Phản hồi về câu trả lời"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && expanded) {
+          event.stopPropagation();
+          setExpanded(false);
+        }
+      }}
+    >
       <div className="flex items-center gap-1">
         <button
           type="button"
-          className="rounded-md p-1.5 text-[#7C8B9D] transition-colors hover:bg-[#EAF4FF] hover:text-[#1756A9] disabled:opacity-50"
+          className="min-h-[28px] min-w-[28px] rounded-md p-1.5 text-[var(--muted)] transition-colors hover:bg-[var(--surface-soft)] hover:text-[var(--blue)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] disabled:opacity-50"
           aria-label="Câu trả lời hữu ích"
           disabled={submitting}
           onClick={() => void submit("HELPFUL")}
@@ -47,7 +57,7 @@ export function AssistantFeedback({
         </button>
         <button
           type="button"
-          className="rounded-md p-1.5 text-[#7C8B9D] transition-colors hover:bg-[#FFF1F1] hover:text-[#B42318] disabled:opacity-50"
+          className="min-h-[28px] min-w-[28px] rounded-md p-1.5 text-[var(--muted)] transition-colors hover:bg-[var(--error-bg)] hover:text-[var(--error)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] disabled:opacity-50"
           aria-label="Câu trả lời chưa hữu ích"
           aria-expanded={expanded}
           disabled={submitting}
@@ -58,18 +68,18 @@ export function AssistantFeedback({
       </div>
 
       {expanded && (
-        <div className="absolute bottom-full left-0 z-20 mb-2 w-[min(32rem,calc(100vw-2rem))] rounded-xl border border-[#DCE8F4] bg-white p-3 shadow-lg">
-          <p className="text-sm font-medium text-[#102D5C]">Điều gì chưa ổn?</p>
+        <div className="absolute bottom-full left-0 z-20 mb-2 w-[min(32rem,calc(100vw-2rem))] rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3 shadow-lg">
+          <p className="text-sm font-medium text-[var(--ink)]">Điều gì chưa ổn?</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {negativeCategories.map(([value, label]) => (
               <button
                 key={value}
                 type="button"
                 className={
-                  "rounded-lg border px-2.5 py-1.5 text-xs transition " +
+                  "min-h-[28px] rounded-lg border px-2.5 py-1.5 text-xs transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] " +
                   (category === value
-                    ? "border-[#1756A9] bg-[#EAF4FF] text-[#1756A9]"
-                    : "border-[#CFE0F2] bg-white text-[#52647A] hover:bg-[#EAF4FF]")
+                    ? "border-[var(--blue)] bg-[var(--surface-soft)] text-[var(--blue)] font-medium"
+                    : "border-[var(--line)] bg-[var(--surface)] text-[var(--muted)] hover:bg-[var(--surface-soft)]")
                 }
                 aria-pressed={category === value}
                 onClick={() => setCategory(value)}
@@ -82,7 +92,7 @@ export function AssistantFeedback({
             aria-label="Nhận xét thêm"
             value={comment}
             onChange={(event) => setComment(event.target.value)}
-            className="mt-2 min-h-20 w-full resize-y rounded-lg border border-[#CFE0F2] bg-white p-2 text-sm"
+            className="mt-2 min-h-20 w-full resize-y rounded-lg border border-[var(--input-line)] bg-[var(--surface)] text-[var(--ink)] p-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] placeholder:text-[var(--muted)]"
             placeholder="Nhận xét thêm (không bắt buộc)"
           />
           <button

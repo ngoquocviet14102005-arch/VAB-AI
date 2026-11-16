@@ -7,14 +7,10 @@ import {
   BriefcaseBusiness,
   Check,
   Copy,
-  History,
-  MessageSquare,
   MoreHorizontal,
   Paperclip,
-  Plus,
   Sparkles,
-  Square,
-  X
+  Square
 } from "lucide-react";
 import {
   AssistantIcon,
@@ -132,7 +128,6 @@ export function ChatWorkspace({
     { id: string; fileName: string; extractionStatus: string }[]
   >([]);
   const [feedbackSent, setFeedbackSent] = useState<string[]>([]);
-  const [historyOpen, setHistoryOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [actionMenuId, setActionMenuId] = useState<string | null>(null);
 
@@ -143,6 +138,9 @@ export function ChatWorkspace({
   const currentRef = useRef<string | undefined>(current);
   const prevParamRef = useRef<string | null>(conversationIdParam);
   const shouldAutoScrollRef = useRef(true);
+  const caseModalRef = useRef<HTMLFormElement>(null);
+  const caseOpenerRef = useRef<HTMLElement | null>(null);
+  const caseTitleInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     currentRef.current = current;
@@ -289,17 +287,67 @@ export function ChatWorkspace({
     }
   }, [messages, busy, isReducedMotion]);
 
+  const closeCaseModal = useCallback(() => {
+    setCaseDraft(undefined);
+    if (caseOpenerRef.current && typeof caseOpenerRef.current.focus === "function") {
+      try {
+        caseOpenerRef.current.focus();
+      } catch {}
+    }
+  }, []);
+
   useEffect(() => {
-    if (!historyOpen && !caseDraft) return;
+    if (!caseDraft && !actionMenuId) return;
+
+    if (caseDraft) {
+      const originalOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      const timer = setTimeout(() => {
+        caseTitleInputRef.current?.focus();
+      }, 50);
+
+      const handleModalKeyDown = (e: KeyboardEvent) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          closeCaseModal();
+        } else if (e.key === "Tab" && caseModalRef.current) {
+          const focusable = caseModalRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          );
+          if (focusable.length === 0) return;
+          const first = focusable[0];
+          const last = focusable[focusable.length - 1];
+          if (e.shiftKey) {
+            if (document.activeElement === first || !caseModalRef.current.contains(document.activeElement)) {
+              e.preventDefault();
+              last.focus();
+            }
+          } else {
+            if (document.activeElement === last || !caseModalRef.current.contains(document.activeElement)) {
+              e.preventDefault();
+              first.focus();
+            }
+          }
+        }
+      };
+
+      window.addEventListener("keydown", handleModalKeyDown);
+      return () => {
+        clearTimeout(timer);
+        document.body.style.overflow = originalOverflow;
+        window.removeEventListener("keydown", handleModalKeyDown);
+      };
+    }
+
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setHistoryOpen(false);
-        setCaseDraft(undefined);
+        if (actionMenuId) setActionMenuId(null);
       }
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [caseDraft, historyOpen]);
+  }, [caseDraft, actionMenuId, closeCaseModal]);
 
   async function ensureConversation() {
     if (current) return current;
@@ -456,76 +504,6 @@ export function ChatWorkspace({
       data-chat-empty={isEmpty ? "true" : undefined}
       data-reduced-motion={isReducedMotion ? "true" : undefined}
     >
-
-      {/* History Slide-over Drawer for Mobile */}
-      {historyOpen && (
-        <button
-          type="button"
-          aria-label="Đóng lịch sử hội thoại"
-          className="fixed inset-0 z-40 bg-[var(--ink)]/20 backdrop-blur-sm lg:hidden"
-          onClick={() => setHistoryOpen(false)}
-        />
-      )}
-      <aside
-        role="complementary"
-        aria-label="Lịch sử hội thoại"
-        className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-[var(--border)] bg-[var(--surface)] p-4 shadow-xl transition-transform lg:hidden",
-          historyOpen ? "translate-x-0" : "-translate-x-full"
-        )}
-      >
-        <div className="flex items-center justify-between pb-3 border-b border-[var(--border)]">
-          <strong className="text-sm font-bold text-[var(--ink)]">Lịch sử hội thoại</strong>
-          <button
-            type="button"
-            className="rounded-lg p-1.5 text-[var(--muted)] hover:bg-[var(--surface-soft)]"
-            aria-label="Đóng"
-            onClick={() => setHistoryOpen(false)}
-          >
-            <X size={18} />
-          </button>
-        </div>
-
-        <button
-          className="btn-primary mt-3 w-full text-xs justify-center inline-flex items-center gap-1.5 py-2 rounded-lg bg-[var(--blue)] text-[var(--on-blue)] hover:bg-[var(--blue-hover)]"
-          disabled={busy}
-          onClick={() => {
-            setCurrent(undefined);
-            setMessages([]);
-            setSource(undefined);
-            setAttachments([]);
-            setQuery("");
-            setHistoryOpen(false);
-          }}
-        >
-          <Plus size={14} /> Cuộc hội thoại mới
-        </button>
-
-        <div className="mt-3 flex-1 space-y-1 overflow-y-auto">
-          {conversations.map((c) => (
-            <button
-              key={c.id}
-              disabled={busy}
-              onClick={() => {
-                void open(c.id);
-                setHistoryOpen(false);
-              }}
-              className={cn(
-                "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition",
-                current === c.id
-                  ? "bg-[var(--surface-blue,#ebf3fc)] text-[var(--blue)] font-semibold"
-                  : "text-[var(--ink)] hover:bg-[var(--surface-soft)]"
-              )}
-            >
-              <MessageSquare size={13} className="shrink-0 text-[var(--blue)]" />
-              <span className="truncate">{c.title}</span>
-            </button>
-          ))}
-          {!conversations.length && (
-            <p className="py-6 text-center text-xs text-[var(--muted)]">Chưa có hội thoại nào.</p>
-          )}
-        </div>
-      </aside>
 
       {/* Main Conversation Canvas: 760px Aligned Reading Column */}
       <div
@@ -707,7 +685,8 @@ export function ChatWorkspace({
                                         role="menuitem"
                                         disabled={busy}
                                         className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-soft)]"
-                                        onClick={() => {
+                                        onClick={(e) => {
+                                          caseOpenerRef.current = e.currentTarget;
                                           setActionMenuId(null);
                                           setCaseDraft({
                                             title:
@@ -828,7 +807,7 @@ export function ChatWorkspace({
             <div className="mt-1 flex items-center justify-between">
               <div className="flex items-center gap-1.5">
                 <label
-                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink)] transition-colors"
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink)] transition-colors focus-within:ring-2 focus-within:ring-[var(--focus)] focus-within:outline-none"
                   title="Đính kèm tài liệu"
                 >
                   <Paperclip size={16} />
@@ -891,7 +870,9 @@ export function ChatWorkspace({
           className="fixed inset-0 z-50 grid place-items-center bg-[var(--ink)]/40 p-4 backdrop-blur-sm"
         >
           <form
-            className="w-full max-w-lg rounded-2xl bg-[var(--surface)] text-[var(--ink)] p-6 shadow-2xl border border-[var(--border)]"
+            ref={caseModalRef}
+            tabIndex={-1}
+            className="w-full max-w-lg rounded-2xl bg-[var(--surface)] text-[var(--ink)] p-6 shadow-2xl border border-[var(--border)] outline-none"
             onSubmit={async (event) => {
               event.preventDefault();
               setBusy(true);
@@ -900,12 +881,12 @@ export function ChatWorkspace({
                   ...caseDraft,
                   conversationId: current
                 });
-                setCaseDraft(undefined);
+                closeCaseModal();
                 setBusy(false);
                 router.push(`/app/cases?case=${created.id}`);
               } catch {
                 setError("Không thể tạo tình huống từ hội thoại.");
-                setCaseDraft(undefined);
+                closeCaseModal();
                 setBusy(false);
               }
             }}
@@ -920,6 +901,7 @@ export function ChatWorkspace({
                   Tiêu đề tình huống
                 </label>
                 <input
+                  ref={caseTitleInputRef}
                   className="form-input"
                   required
                   value={caseDraft.title}
@@ -977,7 +959,7 @@ export function ChatWorkspace({
               <button
                 type="button"
                 className="btn-secondary text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--surface-soft)]"
-                onClick={() => setCaseDraft(undefined)}
+                onClick={closeCaseModal}
               >
                 Hủy
               </button>

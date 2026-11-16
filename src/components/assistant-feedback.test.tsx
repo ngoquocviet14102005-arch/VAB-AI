@@ -23,4 +23,15 @@ describe("assistant feedback", () => {
     fireEvent.click(screen.getByLabelText("Câu trả lời hữu ích"));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith("HELPFUL", undefined));
   });
+
+  it("exposes role=group for container and closes popup on Escape key", () => {
+    render(<AssistantFeedback sent={false} onSubmit={vi.fn()} />);
+
+    expect(screen.getByRole("group", { name: "Phản hồi về câu trả lời" })).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Câu trả lời chưa hữu ích"));
+    expect(screen.getByLabelText("Nhận xét thêm")).toBeInTheDocument();
+
+    fireEvent.keyDown(screen.getByLabelText("Nhận xét thêm"), { key: "Escape" });
+    expect(screen.queryByLabelText("Nhận xét thêm")).not.toBeInTheDocument();
+  });
 });

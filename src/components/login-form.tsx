@@ -183,7 +183,7 @@ export function LoginForm({
               type="button"
               onClick={() => setHelpOpen(true)}
               aria-label="Cần hỗ trợ?"
-              className="text-[11px] text-[var(--text-secondary)] transition hover:text-[var(--blue)] hover:underline"
+              className="inline-flex min-h-[24px] items-center rounded text-[11px] text-[var(--text-secondary)] transition hover:text-[var(--blue)] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
             >
               Cần hỗ trợ?
             </button>
@@ -213,7 +213,7 @@ export function LoginForm({
               type="button"
               onClick={() => setShow((value) => !value)}
               disabled={pending || transitioning}
-              className="absolute right-2.5 rounded-md p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--art-fill)] hover:text-[var(--blue)]"
+              className="absolute right-2.5 flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md p-1 text-[var(--text-secondary)] transition hover:bg-[var(--art-fill)] hover:text-[var(--blue)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
               aria-label={show ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
               aria-pressed={show}
             >

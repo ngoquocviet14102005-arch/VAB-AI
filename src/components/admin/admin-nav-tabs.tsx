@@ -29,7 +29,7 @@ export function AdminNavTabs({ currentPath }: { currentPath?: string } = {}) {
 
   return (
     <nav
-      aria-label="Admin Navigation"
+      aria-label="Điều hướng quản trị"
       className="admin-tabs mb-6 flex items-center gap-1 overflow-x-auto border-b border-[var(--line)] pb-2.5 scrollbar-thin"
     >
       {adminTabs.map((tab) => {
@@ -42,7 +42,7 @@ export function AdminNavTabs({ currentPath }: { currentPath?: string } = {}) {
           <Link
             key={tab.href}
             href={tab.href}
-            aria-selected={isActive}
+            aria-current={isActive ? "page" : undefined}
             className={cn(
               "inline-flex min-h-[38px] items-center gap-2 rounded-[7px] px-3.5 py-2 text-[13px] font-medium whitespace-nowrap transition-colors",
               isActive

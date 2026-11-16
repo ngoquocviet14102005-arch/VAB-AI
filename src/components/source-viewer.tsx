@@ -393,7 +393,7 @@ export function SourceViewer({
       {/* Backdrop with 320ms fade in/out */}
       <button
         type="button"
-        aria-label="Đóng nguồn"
+        aria-label="Đóng ngăn nguồn tham khảo"
         className={`fixed inset-0 z-[60] bg-[var(--ink)]/20 backdrop-blur-[1px] transition-opacity ${
           isReducedMotion ? "duration-0" : "duration-320"
         } ${isOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"}`}

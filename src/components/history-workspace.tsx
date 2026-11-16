@@ -2,13 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Calendar, MessageSquare, MoreVertical, Search, Trash2, X } from "lucide-react";
+import { Calendar, MoreVertical, Search, Trash2, X } from "lucide-react";
 import { SummaryIcon } from "@/components/icons/v-line-icons";
 import { ErrorState, LoadingState } from "@/components/states";
 import { formatHistoryDateTime, formatRelativeDateGroup } from "@/lib/date-utils";
 
-// See states.tsx: `.surface-card` paints a literal white background outside any cascade layer; the token is applied inline.
-const SURFACE_STYLE = { background: "var(--surface)" } as const;
 const PRIMARY_ACTION_STYLE = { background: "var(--blue)", borderColor: "var(--blue)", color: "var(--on-blue)" } as const;
 
 const HISTORY_LOAD_ERROR_TITLE = "Không thể tải lịch sử hội thoại";
@@ -98,6 +96,17 @@ export function HistoryWorkspace({
       inFlightRef.current = null;
     };
   }, [requestList, applyResult, initialConversations]);
+
+  useEffect(() => {
+    if (!actionMenuId) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setActionMenuId(null);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [actionMenuId]);
 
   const loading = status === "loading";
 
@@ -257,13 +266,27 @@ export function HistoryWorkspace({
                 {group.items.map((c) => (
                   <div
                     key={c.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Mở cuộc hội thoại: ${c.title}`}
                     onClick={() => {
                       router.push(`/app?conversation=${c.id}`);
                       window.dispatchEvent(
                         new CustomEvent("app:open-conversation", { detail: c.id })
                       );
                     }}
-                    className="workspace-row flex items-center justify-between gap-3.5 w-full min-w-0 text-left border-b border-[var(--line)] last:border-b-0 bg-transparent p-4 sm:p-[18px] text-[var(--ink)] hover:bg-[var(--surface-soft)] transition-colors cursor-pointer group"
+                    onKeyDown={(e) => {
+                      // Ignore keys bubbling from the nested action menu / menu items.
+                      if (e.target !== e.currentTarget) return;
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        router.push(`/app?conversation=${c.id}`);
+                        window.dispatchEvent(
+                          new CustomEvent("app:open-conversation", { detail: c.id })
+                        );
+                      }
+                    }}
+                    className="workspace-row flex items-center justify-between gap-3.5 w-full min-w-0 text-left border-b border-[var(--line)] last:border-b-0 bg-transparent p-4 sm:p-[18px] text-[var(--ink)] hover:bg-[var(--surface-soft)] transition-colors cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-inset"
                   >
                     <div className="flex items-center gap-3.5 min-w-0 flex-1">
                       <SummaryIcon size={28} className="text-[var(--ink)] shrink-0" />
@@ -292,8 +315,10 @@ export function HistoryWorkspace({
                       <div className="relative">
                         <button
                           type="button"
-                          aria-label="Thao tác hội thoại"
+                          aria-label={`Thao tác hội thoại: ${c.title}`}
                           title="Thao tác"
+                          aria-haspopup="menu"
+                          aria-expanded={actionMenuId === c.id}
                           disabled={deletingId === c.id}
                           onClick={() =>
                             setActionMenuId((currentId) => (currentId === c.id ? null : c.id))

@@ -257,3 +257,49 @@ describe("HistoryWorkspace — search label and no-results vs empty", () => {
     expect(screen.queryByText("Phân tích hồ sơ vay")).not.toBeInTheDocument();
   });
 });
+
+describe("HistoryWorkspace — a11y & keyboard navigation", () => {
+  it("allows keyboard navigation via Enter key on conversation row", async () => {
+    fetchMock.mockResolvedValue(json(LIST));
+    render(<HistoryWorkspace />);
+    const row = await screen.findByRole("button", { name: "Mở cuộc hội thoại: Quy trình mở tài khoản" });
+    expect(row).toBeInTheDocument();
+    expect(row).toHaveAttribute("tabindex", "0");
+
+    fireEvent.keyDown(row, { key: "Enter" });
+    expect(push).toHaveBeenCalledWith("/app?conversation=c-1");
+  });
+
+  it("Enter/Space on the nested action menu button does not navigate the row", async () => {
+    fetchMock.mockResolvedValue(json(LIST));
+    render(<HistoryWorkspace />);
+    await screen.findByText("Quy trình mở tài khoản");
+    push.mockClear();
+
+    const menuBtn = screen.getByRole("button", {
+      name: "Thao tác hội thoại: Quy trình mở tài khoản"
+    });
+    fireEvent.keyDown(menuBtn, { key: "Enter" });
+    fireEvent.keyDown(menuBtn, { key: " " });
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("exposes aria-haspopup and aria-expanded on action menu, closes on Escape", async () => {
+    fetchMock.mockResolvedValue(json(LIST));
+    render(<HistoryWorkspace />);
+    await screen.findByText("Quy trình mở tài khoản");
+
+    const menuBtn = screen.getByRole("button", { name: "Thao tác hội thoại: Quy trình mở tài khoản" });
+    expect(menuBtn).toHaveAttribute("aria-haspopup", "menu");
+    expect(menuBtn).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(menuBtn);
+    expect(menuBtn).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(menuBtn).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+});
+
