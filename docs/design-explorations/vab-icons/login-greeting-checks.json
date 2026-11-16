@@ -1,0 +1,9 @@
+{
+  "checks": [
+    "Vietnam-local greeting is selected once per visit and the pause button is removed",
+    "Greeting stays fixed while typing and across time changes; a new visit uses the new period",
+    "Selection can choose the current weekday; the date updates without rotating the greeting",
+    "Logo background samples have zero alpha; the red symbol remains fully opaque and wordmark follows theme",
+    "Fixed greeting fits at 320px with no form shift or horizontal overflow"
+  ]
+}

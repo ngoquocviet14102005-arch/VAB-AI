@@ -1,0 +1,14 @@
+{
+  "checks": [
+    "Direction A: control, label and 11 icons updated",
+    "Direction B: control, label and 11 icons updated",
+    "Direction C: control, label and 11 icons updated",
+    "No horizontal overflow at 1440px",
+    "No horizontal overflow at 1024px",
+    "No horizontal overflow at 768px",
+    "No horizontal overflow at 390px",
+    "No horizontal overflow at 320px",
+    "Keyboard Enter selection works with reduced motion",
+    "No browser exceptions or HTTP requests"
+  ]
+}

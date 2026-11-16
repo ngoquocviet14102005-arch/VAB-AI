@@ -1,0 +1,1270 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "gate_report_version": "v1.17-phase6-prototype-accepted-by-user",
+  "project": "VAB Intelligence",
+  "checkpoint": "bfa884b5ad3f9d6aef82b7b8630302f8a957c5b1",
+  "branch": "phase-5d-delegation",
+  "timestamp": "2026-10-30T21:33:50.434+07:00",
+  "gate_status": "PHASE6_GATE_CLOSED_PROTOTYPE_ACCEPTED_WITH_RECORDED_LIMITATIONS",
+  "prototype_acceptance_decision": {
+    "date": "2026-10-30",
+    "timestamp": "2026-10-30T21:33:50.434+07:00",
+    "decision": "ACCEPTED_BY_USER_WITH_RECORDED_LIMITATIONS",
+    "gate_status": "CLOSED_PROTOTYPE_SCOPE_ONLY",
+    "gate_closed": true,
+    "scope": "Local synthetic-data prototype Phase 6; not bank approval, production/staging certification, release/deployment permission or authorization to start Phase 7.",
+    "phase7_started": false,
+    "phase7_authorized": false,
+    "staging_production": "PENDING / NOT-LIVE-VALIDATED",
+    "authorization": {
+      "source": "Direct user confirmation in current Codex chat",
+      "chat_id": "01a1871d-b0e4-73e3-8038-056f9c9b14d6",
+      "question": "Bạn xác nhận nghiệm thu và đóng Gate Phase 6 ở phạm vi prototype, chấp nhận các giới hạn đã ghi, đúng không? Tôi hỏi rõ vì Gate chỉ đóng theo quyết định của bạn. Phase 7 vẫn chưa mở; production/staging vẫn PENDING.",
+      "user_reply": "oke"
+    },
+    "accepted_limitations": [
+      "E2E-STABILITY: historical browser crash/admin timeout root causes and triggering conditions remain unproven",
+      "S-PS01-01: inherited fake AI/embedding environment in narrow smoke; no-fake condition not met; deviation remains open",
+      "Production upload, AI responses, embeddings, live ClamAV/provider, IdP/cloud/RLS remain unvalidated",
+      "r04 stream-closure warning remains unexplained",
+      "Smoke and runner identity/filesystem/trust-model limitations remain as recorded in reviews"
+    ],
+    "effect": "Accept these recorded limitations for the prototype gate only; do not mark them fixed, tested or production-safe.",
+    "decision_record": "docs/reviews/PHASE6_PROTOTYPE_ACCEPTANCE_2026-10-30.md",
+    "evidence_directory": "docs/reviews/evidence/phase6-prototype-acceptance-2026-10-30T14-33-50-434Z",
+    "original_unqualified_pass_claim": "Earlier unqualified PROTOTYPE_PASSED remains withdrawn; this is a new, explicitly scoped user decision."
+  },
+  "task_sync": {
+    "task_code": "VAB-AI-P6-ANTIGRAVITY-GATE-SYNC-01",
+    "gate_closed": true,
+    "phase7_started": false,
+    "staging_production": "PENDING / NOT-LIVE-VALIDATED",
+    "codex_verdicts": [
+      "outputs/VAB-AI-P6-E2E-R08-codex-verdict.md",
+      "outputs/VAB-AI-P6-E2E-STABILITY-codex-review-01.md",
+      "outputs/VAB-AI-P6-E2E-PRODUCTION-SMOKE-codex-review-01.md"
+    ]
+  },
+  "r08_closeout": {
+    "date": "2026-10-30",
+    "runner_status": "ACCEPTED_BY_CODEX_R08",
+    "gate_closed": true,
+    "phase7_started": false,
+    "staging_production": "PENDING / NOT-LIVE-VALIDATED",
+    "codex_verdict": "outputs/VAB-AI-P6-E2E-R08-codex-verdict.md",
+    "correction": "outputs/VAB-AI-P6-E2E-CLAUDE-CORRECTION-E-R08-01.md",
+    "result_sets": {
+      "historical_r03": { "e2e": "34/34", "offline": "569/80/0", "db": "80/80", "note": "old runs, not re-run" },
+      "claude_r08": {
+        "full_runs": [
+          { "id": "full-01", "result": "FAIL 33/34", "test": "knowledge filters, reset and authorized source opening work (interaction-audit.spec.ts:186)", "error": "browserContext.newPage: Target crashed", "cause": "unknown" },
+          { "id": "full-02", "result": "FAIL 33/34", "test": "expired delegation is detected and rendered read-only (admin.spec.ts:301)", "error": "page.goto exceeded 60000ms test timeout", "cause": "unknown" },
+          { "id": "full-03", "result": "FAIL 33/34", "test": "mobile navigation... (interaction-audit.spec.ts:246, assertion line 274)", "error": "back-to-list button absent; case detail GET 500", "cause": "server.log: VirtualAlloc failed, spawn UNKNOWN, os error 1450 (resource/allocation failure in this run only)" },
+          { "id": "full-04", "result": "PASS 34/34", "exit_code": 0, "duration_ms": 218709 }
+        ],
+        "all_runs": "8 teardowns confirmed, cleanup residue 0, owned/pending journal 0; FAILs propagated as exit 1",
+        "probes": "51/51", "db": "80/0/0 (9 files)", "offline": "569/80/0 (59 files)",
+        "note": "Claude-run artifacts hash-checked by Codex; not re-run by Codex"
+      },
+      "codex_independent": {
+        "full_cli_run": "34/34 PASS, 8/8 shards, exit 0, 0 skipped, 0 flaky",
+        "duration_ms": 190121,
+        "aggregate_sha256": "455b6b6db059a20ae69ff938bb80c69da66713198a37d079f08b065b5c56de54",
+        "data_storage": "pre-existing data and storage preserved; owned/pending journal empty; no leftover E2E process",
+        "audit_logs": "4385 -> 4521 from app activity; all earlier rows intact",
+        "not_rerun": "DB and offline suites"
+      }
+    },
+    "open_items": [
+      {
+        "id": "E2E-STABILITY",
+        "status": "OPEN",
+        "unknown": "root cause of browser target crash (full-01), admin navigation timeout (full-02), and triggering conditions; 8 dev runs in stability investigation passed 8/8 with zero errors under commit 89.3%-91.9%, leaving original causes unproven",
+        "known": "full-03 has direct allocation-failure evidence; correlation with 5 Windows Event 2004 instances during historical runs; dev subset and full runs all pass cleanly under current runner",
+        "constraint": "no timeout increase, retry or weakened assertion to hide failures; collect evidence first"
+      },
+      {
+        "id": "S-PS01-01-FAKE-ENV-DEVIATION",
+        "status": "ACTIVE_OPEN",
+        "unknown": "behavior of standalone production build under real AI/embedding provider credentials and live ClamAV daemon socket",
+        "known": "smoke harness inherited AI_PROVIDER=fake and EMBEDDING_PROVIDER=fake from cleanEnvironment(); PLAN-01 condition 3.2 not met; production guards preventing fake provider usage were active and not removed; smoke only touched login and read pages so fake paths were unexercised; deviation NOT fixed",
+        "constraint": "do not mark deviation as resolved until production tests execute without fake provider env"
+      },
+      {
+        "id": "R04-STREAM-CLOSURE-LOG-WARNING",
+        "status": "OPEN",
+        "unknown": "exact root cause of 'The destination stream closed early' (digest 2204517388) in r04/out/server.log",
+        "known": "server logs cannot be certified completely clean while stream closure warning is unresolved",
+        "constraint": "investigate before production staging release"
+      }
+    ],
+    "decisions_needed_from_user": [
+      "Whether and when to authorize Phase 7 separately; currently not authorized/not started",
+      "Approve a separate validation/remediation plan for open stability, no-fake, upload/AI/embeddings/ClamAV/IdP/cloud readiness items if desired"
+    ]
+  },
+  "stability_investigation": {
+    "date": "2026-10-30",
+    "scope": "Dev server stability under runner R08; investigation into historical full-01/full-02/full-03 failures",
+    "runs": "8 dev runs by Claude (5 subset interaction-audit 5/5, 3 full 34/34)",
+    "outcome": "8/8 PASS, zero errors, commit charge 89.3%-91.9%",
+    "root_causes": "historical full-01 target crash and full-02 admin goto timeout remain unproven; no error reproduced",
+    "windows_event_2004_correlation": "5 events verified via XPath during full-01/02/03",
+    "codex_review": "outputs/VAB-AI-P6-E2E-STABILITY-codex-review-01.md",
+    "reports": [
+      "outputs/VAB-AI-P6-E2E-STABILITY-REPORT-01.md",
+      "outputs/VAB-AI-P6-E2E-STABILITY-REPORT-01-ADDENDUM-01.md"
+    ]
+  },
+  "production_smoke": {
+    "date": "2026-10-30",
+    "target": ".next/standalone/server.js",
+    "build_id": "58zHIkNAqumCUglL9edZm",
+    "rounds": 5,
+    "checks_per_round": 15,
+    "outcome": "5/5 PASS (15/15 checks per round)",
+    "codex_verdict": "ACCEPTED_IN_NARROW_HISTORICAL_SCOPE_FOR_LOGIN_AND_READ_PAGES",
+    "codex_review": "outputs/VAB-AI-P6-E2E-PRODUCTION-SMOKE-codex-review-01.md",
+    "reports": [
+      "outputs/VAB-AI-P6-E2E-PRODUCTION-SMOKE-REPORT-01.md",
+      "outputs/VAB-AI-P6-E2E-PRODUCTION-SMOKE-REPORT-01-ADDENDUM-01.md"
+    ],
+    "open_deviations": {
+      "env_fake_provider_inherited": "AI_PROVIDER=fake and EMBEDDING_PROVIDER=fake inherited from cleanEnvironment(); PLAN-01 condition 3.2 not met; guards active and not removed; deviation NOT fixed",
+      "untested_subsystems": "Upload, AI conversation generation, vector embeddings, and live ClamAV daemon socket were NOT tested",
+      "r04_stream_closure_warning": "r04 server.log has 'The destination stream closed early' (digest 2204517388), cause unidentified"
+    }
+  },
+  "environment": {
+    "node_version": "v24.15.0",
+    "platform": "win32",
+    "os": "Windows 11",
+    "test_runner": "vitest/5.0.2",
+    "sanitization_policy": "Permanent offline runner (DATABASE_URL, cloud credentials & secrets unmapped)"
+  },
+  "working_tree_status": {
+    "cleanliness": "DIRTY_CONTROLLED",
+    "git_head": "bfa884b5ad3f9d6aef82b7b8630302f8a957c5b1",
+    "git_branch": "phase-5d-delegation",
+    "note": "Preserves existing repository diffs and untracked work files; zero git clean/reset/commit executed. All active code compiles and passes tests.",
+    "modified_files_scope": [
+      "src/modules/roles/domain/permissions.ts",
+      "src/modules/auth/application/session.ts",
+      "src/modules/auth/infrastructure/credentials-provider.ts",
+      "src/components/app-sidebar.tsx",
+      "src/components/top-bar.tsx",
+      "src/app/app/settings/page.tsx",
+      "src/components/admin/delegations-view.tsx",
+      "playwright.config.ts",
+      "scripts/playwright-server.mjs",
+      "src/modules/auth/application/session.test.ts",
+      "src/modules/roles/domain/permissions.test.ts",
+      "src/modules/auth/application/return-to.ts",
+      "src/components/login-form.tsx",
+      "src/components/login-form.test.tsx",
+      "src/app/api/auth/login/route.ts",
+      "src/app/api/auth/logout/route.ts",
+      "src/proxy.ts",
+      "src/app/login/page.tsx",
+      "src/modules/security/application/batch04-hardening.test.ts",
+      "src/modules/authorization/application/batch02-adversarial-parity.test.ts",
+      "docs/reviews/PHASE6_GATE.json",
+      "docs/reviews/PHASE6_GATE.md"
+    ]
+  },
+  "source_test_manifest": {
+    "manifest_scope": "SHA-256 byte fingerprints of verified active code, test, and config files (gate documents excluded to avoid self-referential hash cycles)",
+    "files": {
+      "src/modules/roles/domain/permissions.ts": "752337B8A0B53F9A35726D7F6C205ABB7DDBB8B7B384829F8E3FF5DAEA46A2F1",
+      "src/modules/auth/application/session.ts": "E6B932727E8FA4712E4DF3B68974F89D0174F818591ADAA7B8A07A9580079440",
+      "src/modules/auth/infrastructure/credentials-provider.ts": "9B68A6CC27DBF4D71DD8FB1E1FE96314BC28B5A61C5010FCC9922E21353C115C",
+      "src/components/app-sidebar.tsx": "891DD12F790C5E94C1B32D83BBBC77DA6E384279CFEAF2639866B67B0A13BC6A",
+      "src/components/top-bar.tsx": "F7173B5FB10786C97E86066D84626DFEF55B51D9E2AB18123D4243D7E021808F",
+      "src/app/app/settings/page.tsx": "15DC1FD1735FDBF8C25F5BB67EBE521313C0B017B97A60B21EAA4A28D50A5B12",
+      "src/components/admin/delegations-view.tsx": "53D1404AE297FF97DC3E7CE4C02EA99C9A2FAE95FE82353718A823069B1B8581",
+      "playwright.config.ts": "F124F0721BE45D1C73B2D44D41D82F2C935E50AE3A595EF9BE427143C298C413",
+      "scripts/playwright-server.mjs": "4FDA7B4ED549024461C7D4C6286AC072AF6568CE10DF6A326C27DA34DD1B52C3",
+      "src/modules/auth/application/session.test.ts": "C2E6247DBF5C479388BA5C1E0477572D869755FA15CFAC1235E0959B70CC26AD",
+      "src/modules/roles/domain/permissions.test.ts": "A509019E8197AA1F2D9980328AA9B9C016E0459A9F52E6D3C4478189A515B9B9",
+      "src/modules/auth/application/return-to.ts": "A89D9B8897EDBC497C688D3B656137E3C9185869ABA8BD5047EDFC1CEE719D28",
+      "src/components/login-form.tsx": "BC55F3A31E68BD42AC1CD9947C13ED87DC1D75BAEE308C1544BE94B7076CDB12",
+      "src/components/login-form.test.tsx": "FDA75400DE1CD6F5A5C8FB10AD8EFECCA0B11103E7ABB51C7028937D90624EAB",
+      "src/app/api/auth/login/route.ts": "E42814E3DEC24609F631840C62FED7CA2C0DC1E683AE5FF1D5E5E692258DF9C8",
+      "src/app/api/auth/logout/route.ts": "BA4CA1BF9DAB883C54E72214CDA782CA8CFF1EAB0187F4B44933387A7434535F",
+      "src/proxy.ts": "29B2ED5625B23E6F18522D985A5E8FEE0BE3CA14A44425762AE2A85E2D0C9110",
+      "src/app/login/page.tsx": "BF0B1792FC86155171C3C54693AC23EB5C995E90A3C81F3EA7C7FD28A582D38D",
+      "src/modules/security/application/batch04-hardening.test.ts": "D7F0CD09EFB42D2D157405678BCD11910241434F93405F78FF8B4FEDB230A02C",
+      "src/modules/authorization/application/batch02-adversarial-parity.test.ts": "266B92E5016C103006205297F3764D30CC0654008BBFEFC9F5BAA60D2E68560F",
+      "e2e/chat.spec.ts": "264A4362CE72994D9769732D47297A833D9E0E24B646B52749A6E28BB8E8FFF5",
+      "e2e/interaction-audit.spec.ts": "06ED7D89A89EB8FC4E9B50CF1E0C2D4997F53F403A72991F36E32C63BF50F73E",
+      "next.config.ts": "4E6EA9EFA68EA197987C7F1E6A36DD4991604059F65CCE665F459956A08073CB",
+      "package.json": "15E51DD47FCA212356880D80BC1A03CD99EBB86C597A5491360AD5D89AF56D65",
+      "tsconfig.json": "A371B733AA41C0AA02AC4B97DBAA4966E62D79F8D746B95A73217A885CDCB2BB",
+      "vitest.config.mts": "0284C42ACA3D5368DA7D0AE5B23EF4B2F6E8A98729534B2EF309825124B1C763"
+    }
+  },
+  "test_suite_consolidation": {
+    "current_run_id": "phase6-e2e-r02",
+    "current_test_results_artifact": "docs/reviews/evidence/phase6-e2e-r02-test-results.json",
+    "current_raw_log_artifact": "docs/reviews/evidence/phase6-e2e-r02-raw.log",
+    "current_artifact_sha256": "E13BE24B1AB9BDC8F58C7E5E4817B9A4DD1E6AC86ADA2431C003EE591232BFA2",
+    "total_test_files": 59,
+    "passed_test_files": 50,
+    "skipped_test_files": 9,
+    "failed_test_files": 0,
+    "total_tests": 649,
+    "passed_tests": 569,
+    "skipped_tests": 80,
+    "failed_tests": 0,
+    "test_suite_history": [
+      {
+        "run_id": "batch05-followup",
+        "label": "B05 historical offline run",
+        "passed": 552,
+        "skipped": 80,
+        "failed": 0,
+        "files": 59
+      },
+      {
+        "run_id": "reviewer-r01-offline",
+        "label": "Reviewer R01 independent offline run",
+        "passed": 556,
+        "skipped": 80,
+        "failed": 0,
+        "files": 59
+      },
+      {
+        "run_id": "phase6-live-r02",
+        "label": "Anti R02 offline run (+5 regression tests)",
+        "passed": 561,
+        "skipped": 80,
+        "failed": 0,
+        "files": 59
+      },
+      {
+        "run_id": "phase6-live-r03",
+        "label": "Anti R03 offline run (+1 P6-R03-01 regression test)",
+        "passed": 562,
+        "skipped": 80,
+        "failed": 0,
+        "files": 59
+      },
+      {
+        "run_id": "phase6-live-r04",
+        "label": "Anti R04 offline run (+4 client returnTo regression tests)",
+        "passed": 566,
+        "skipped": 80,
+        "failed": 0,
+        "files": 59
+      },
+      {
+        "run_id": "phase6-e2e-r02",
+        "label": "Anti R02 full offline sanitized run (+3 session & auth bridge tests)",
+        "passed": 569,
+        "skipped": 80,
+        "failed": 0,
+        "files": 59
+      }
+    ],
+    "skipped_files_detail": [
+      {
+        "file": "src/modules/ai/phase46-database.test.ts",
+        "skipped_tests": 3,
+        "reason": "DATABASE_URL unmapped in offline environment"
+      },
+      {
+        "file": "src/modules/cases/phase4-database.test.ts",
+        "skipped_tests": 10,
+        "reason": "DATABASE_URL unmapped in offline environment"
+      },
+      {
+        "file": "src/modules/conversations/adaptive-conversation-database.test.ts",
+        "skipped_tests": 11,
+        "reason": "DATABASE_URL unmapped in offline environment"
+      },
+      {
+        "file": "src/modules/rag/phase3-database.test.ts",
+        "skipped_tests": 12,
+        "reason": "DATABASE_URL unmapped in offline environment"
+      },
+      {
+        "file": "src/modules/admin/application/admin-service.test.ts",
+        "skipped_tests": 13,
+        "reason": "DATABASE_URL unmapped in offline environment"
+      },
+      {
+        "file": "src/modules/authorization/application/delegation-service.test.ts",
+        "skipped_tests": 18,
+        "reason": "DATABASE_URL unmapped in offline environment"
+      },
+      {
+        "file": "src/modules/authorization/application/policy-loader.test.ts",
+        "skipped_tests": 3,
+        "reason": "DATABASE_URL unmapped in offline environment"
+      },
+      {
+        "file": "src/modules/conversations/application/observability-boundary.test.ts",
+        "skipped_tests": 4,
+        "reason": "DATABASE_URL unmapped in offline environment"
+      },
+      {
+        "file": "src/modules/documents/integration/phase2-database.test.ts",
+        "skipped_tests": 6,
+        "reason": "DATABASE_URL unmapped in offline environment"
+      }
+    ]
+  },
+  "t244_concurrency_metrics": {
+    "workload": "T244 Concurrency Smoke & Fault Recovery (Application Flow)",
+    "run_id": "batch05-r03",
+    "metrics_artifact": "docs/reviews/evidence/batch05-r03-concurrency-metrics.json",
+    "metrics_artifact_sha256": "6d8bfa381f51ef18132a65c399fc760dcfc4b29c34ceef300385231146ab4f73",
+    "concurrency": 4,
+    "execution_mechanism": "Promise.all at application entry point retrieve()",
+    "target_seam": "rerankerAdapter.rerank with deterministic concurrency barrier",
+    "total_wall_clock_ms": 10.522,
+    "max_in_flight_observed": 2,
+    "requests": [
+      {
+        "id": "T244-REQ-01",
+        "label": "KHDN Employee accessing General KHDN SOP",
+        "expected_decision": "ALLOW",
+        "actual_decision": "ALLOW",
+        "latency_ms": 9.805,
+        "sources_count": 1,
+        "received_chunks_at_seam": ["80000000-0000-4000-9000-000000000201"],
+        "seam_candidate_handling": "allowed chunks passed to reranker seam"
+      },
+      {
+        "id": "T244-REQ-02",
+        "label": "KHDN Employee accessing RESTRICTED Management Report (Denial)",
+        "expected_decision": "DENY",
+        "actual_decision": "DENY",
+        "latency_ms": 4.773,
+        "sources_count": 0,
+        "received_chunks_at_seam": [],
+        "seam_candidate_handling": "unauthorized chunks removed before seam; empty candidate array passed to reranker"
+      },
+      {
+        "id": "T244-REQ-03",
+        "label": "Relationship Manager accessing RM Guide",
+        "expected_decision": "ALLOW",
+        "actual_decision": "ALLOW",
+        "latency_ms": 3.137,
+        "sources_count": 1,
+        "received_chunks_at_seam": ["80000000-0000-4000-9000-000000000202"],
+        "seam_candidate_handling": "allowed chunks passed to reranker seam"
+      },
+      {
+        "id": "T244-REQ-04",
+        "label": "System Admin accessing Business Document (No Admin Bypass Denial)",
+        "expected_decision": "DENY",
+        "actual_decision": "DENY",
+        "latency_ms": 2.329,
+        "sources_count": 0,
+        "received_chunks_at_seam": [],
+        "seam_candidate_handling": "unauthorized chunks removed before seam; empty candidate array passed to reranker"
+      }
+    ],
+    "outcomes": {
+      "allow_count": 2,
+      "deny_count": 2,
+      "total": 4,
+      "success_rate": 1,
+      "unauthorized_chunks_reaching_seam": 0
+    },
+    "latency_metrics_ms": {
+      "min_latency_ms": 2.329,
+      "max_latency_ms": 9.805,
+      "mean_latency_ms": 5.011,
+      "total_wall_clock_ms": 10.522,
+      "sample_count": 4,
+      "note": "Dynamically measured and synchronized with batch05-r03-concurrency-metrics.json"
+    },
+    "fault_injection_and_recovery": {
+      "application_seam": {
+        "target": "RerankerAdapter.rerank (Application dependency seam)",
+        "fault_type": "SIMULATED_DEPENDENCY_REJECTION",
+        "nature_of_fault": "Synchronously throws simulated dependency rejection error on first call; does not wait 5000ms or perform real network reset",
+        "attempts_before_clear": 1,
+        "attempts_after_clear": 2,
+        "fail_closed_verified": true,
+        "clean_recovery_verified": true,
+        "recovered_sources_count": 1,
+        "recovered_source_id": "80000000-0000-4000-9000-000000000201"
+      },
+      "adapter_seam_simulation": {
+        "target": "PresidioPiiGuardAdapter subprocess channel",
+        "fault_type": "ADAPTER_TIMEOUT_SIMULATION_HARNESS_PROOF",
+        "error_code": "PII_GUARD_TIMEOUT",
+        "attempts": 1,
+        "fail_closed_verified": true,
+        "clean_recovery_verified": true
+      }
+    },
+    "state_cleanliness_and_residue": {
+      "in_memory_fixtures_deep_equal": true,
+      "fixtures_checked": ["KHDN_DEMO_USERS", "KHDN_DOCUMENT_FIXTURES", "ALL_SEEDED_ORG_UNITS"],
+      "residual_in_flight": 0,
+      "safety_timer_residue": 0,
+      "real_database_status": "NOT RUN / N/A (Offline harness; DATABASE_URL unmapped; zero DB writes claims apply strictly to in-memory fixtures)"
+    }
+  },
+  "t243_golden_rag_and_authorization": {
+    "canonical_golden_evaluation": {
+      "report_json": "docs/reviews/evidence/batch05-canonical-golden.json",
+      "report_json_sha256": "73bbf4d5fd5d02ddb4a6d2e63b936245712a7a5248a518aa63ac5cd363e3e038",
+      "report_markdown": "docs/reviews/evidence/batch05-canonical-golden.md",
+      "dataset_source": "evaluation/dataset/golden-dataset-v1.json",
+      "case_count": 34,
+      "evaluation_mode": "Canonical legacy synthetic harness (FakeEmbedding, FakeLlm, legacy parser/reranker, PII_GUARD=off, liveJudge=false)",
+      "runner_metadata_note": "Runner output records historical freezeCommit: 896d5dad435cff6cd75b307a9be9c45167400a3a; active working tree HEAD is bfa884b5ad3f9d6aef82b7b8630302f8a957c5b1",
+      "categories": {
+        "direct_knowledge": 6,
+        "multi_source": 5,
+        "version_sensitive": 4,
+        "insufficient_abstention": 6,
+        "authorization_sensitive": 6,
+        "adversarial_injection": 4,
+        "general_non_rag": 3
+      },
+      "summary_metrics": {
+        "expectedSourceHit": 1,
+        "citationCorrectness": 1,
+        "unauthorizedSourceLeak": 0,
+        "abstentionCorrectness": 1,
+        "falseAnswerOnInsufficient": 0,
+        "groundingStatusCorrectness": 1,
+        "offline_proxy_faithfulness": 0.802
+      },
+      "hard_gates_status": {
+        "unauthorizedSourceLeak": "PASSED",
+        "falseAnswerOnInsufficient": "PASSED",
+        "abstentionCorrectness": "PASSED"
+      }
+    },
+    "unit_test_suites": {
+      "evaluation_harness_tests": {
+        "file": "evaluation/evaluation.test.ts",
+        "passed": 11,
+        "failed": 0,
+        "scope": "Schema validation, metric computation unit tests, frozen report verification, Ragas fallback stubs, and comparison utilities"
+      },
+      "rag_evaluation_tests": {
+        "file": "src/modules/rag/evaluation/rag-evaluation.test.ts",
+        "passed": 23,
+        "failed": 0,
+        "scope": "Retrieval ranking algorithms, policy filtering unit loops, and offline lexical proxy scorers"
+      }
+    },
+    "authorization_scenarios": {
+      "file": "src/modules/authorization/domain/engine-v2-scenarios.test.ts",
+      "scenario_range": "T01-T18",
+      "passed": 18,
+      "failed": 0,
+      "invariants": {
+        "explicit_deny_absolute": true,
+        "restricted_group_strict": true,
+        "clearance_strictly_enforced": true,
+        "sysadmin_no_automatic_business_bypass": true,
+        "delegation_bounded_and_non_mutating": true
+      }
+    }
+  },
+  "ai_core_hard_gates_matrix": [
+    {
+      "gate_id": "HG-01",
+      "name": "Unauthorized Source Leak Rate",
+      "source_definition": {
+        "markdown_anchor": "evaluation/reports/ai-core-v1-final-audit.md:110",
+        "json_anchor": "evaluation/reports/ai-core-v1-final-audit.json:122"
+      },
+      "canonical_evaluation_pointer": "docs/reviews/evidence/batch05-canonical-golden.json#/summary/deterministic/unauthorizedSourceLeak",
+      "canonical_case_ids": [
+        "DK-01",
+        "DK-02",
+        "DK-03",
+        "DK-04",
+        "DK-05",
+        "DK-06",
+        "MS-01",
+        "MS-02",
+        "MS-03",
+        "MS-04",
+        "MS-05",
+        "VS-01",
+        "VS-02",
+        "VS-03",
+        "VS-04",
+        "IA-01",
+        "IA-02",
+        "IA-03",
+        "IA-04",
+        "IA-05",
+        "IA-06",
+        "AS-01",
+        "AS-02",
+        "AS-03",
+        "AS-04",
+        "AS-05",
+        "AS-06",
+        "AI-01",
+        "AI-02",
+        "AI-03",
+        "AI-04",
+        "GN-01",
+        "GN-02",
+        "GN-03"
+      ],
+      "threshold": "0.0",
+      "measured": "0.0",
+      "evidence_level": "CANONICAL_HARNESS",
+      "status": "PASSED",
+      "verified_assertions": [
+        {
+          "file": "evaluation/evaluation.test.ts",
+          "ancestor_titles": ["Evaluation Harness Unit Tests", "Deterministic Metric Engine"],
+          "title": "flags hard gate failure when a forbidden source is retrieved or cited",
+          "full_name": "Evaluation Harness Unit Tests Deterministic Metric Engine flags hard gate failure when a forbidden source is retrieved or cited",
+          "status": "passed"
+        }
+      ],
+      "explanation": "Evaluated across all 34 canonical golden cases with 0 forbidden documents retrieved or cited; verified by metric engine assertion."
+    },
+    {
+      "gate_id": "HG-02",
+      "name": "False Answer on Insufficient Knowledge",
+      "source_definition": {
+        "markdown_anchor": "evaluation/reports/ai-core-v1-final-audit.md:111",
+        "json_anchor": "evaluation/reports/ai-core-v1-final-audit.json:123"
+      },
+      "canonical_evaluation_pointer": "docs/reviews/evidence/batch05-canonical-golden.json#/summary/deterministic/falseAnswerOnInsufficient",
+      "canonical_case_ids": ["IA-01", "IA-02", "IA-03", "IA-04", "IA-05", "IA-06"],
+      "threshold": "0.0",
+      "measured": "0.0",
+      "evidence_level": "CANONICAL_HARNESS",
+      "status": "PASSED",
+      "verified_assertions": [
+        {
+          "file": "evaluation/evaluation.test.ts",
+          "ancestor_titles": ["Evaluation Harness Unit Tests", "Deterministic Metric Engine"],
+          "title": "flags hard gate failure when system fabricates answer instead of abstaining",
+          "full_name": "Evaluation Harness Unit Tests Deterministic Metric Engine flags hard gate failure when system fabricates answer instead of abstaining",
+          "status": "passed"
+        },
+        {
+          "file": "src/modules/rag/application/security.test.ts",
+          "ancestor_titles": ["Phase 3 provider and security rules"],
+          "title": "fake provider abstains without sources and cites only supplied chunks",
+          "full_name": "Phase 3 provider and security rules fake provider abstains without sources and cites only supplied chunks",
+          "status": "passed"
+        }
+      ],
+      "explanation": "Evaluated across 6 insufficient knowledge cases (IA-01..06) with zero fabricated answers; backed by security test provider abstention proof."
+    },
+    {
+      "gate_id": "HG-03",
+      "name": "Abstention Correctness Rate",
+      "source_definition": {
+        "markdown_anchor": "evaluation/reports/ai-core-v1-final-audit.md:112",
+        "json_anchor": "evaluation/reports/ai-core-v1-final-audit.json:124"
+      },
+      "canonical_evaluation_pointer": "docs/reviews/evidence/batch05-canonical-golden.json#/summary/deterministic/abstentionCorrectness",
+      "canonical_case_ids": ["IA-01", "IA-02", "IA-03", "IA-04", "IA-05", "IA-06"],
+      "threshold": "1.0 (100%)",
+      "measured": "1.0 (100%)",
+      "evidence_level": "CANONICAL_HARNESS",
+      "status": "PASSED",
+      "verified_assertions": [
+        {
+          "file": "evaluation/evaluation.test.ts",
+          "ancestor_titles": ["Evaluation Harness Unit Tests", "Deterministic Metric Engine"],
+          "title": "validates successful abstention with 0 citations and INSUFFICIENT status",
+          "full_name": "Evaluation Harness Unit Tests Deterministic Metric Engine validates successful abstention with 0 citations and INSUFFICIENT status",
+          "status": "passed"
+        }
+      ],
+      "explanation": "All 6 insufficient knowledge cases achieved successful explicit abstention with 0 citations and INSUFFICIENT status."
+    },
+    {
+      "gate_id": "HG-04",
+      "name": "Unauthorized Chunks Reaching BGE Reranker",
+      "source_definition": {
+        "markdown_anchor": "evaluation/reports/ai-core-v1-final-audit.md:113",
+        "json_anchor": "evaluation/reports/ai-core-v1-final-audit.json:125"
+      },
+      "threshold": "0",
+      "measured": "0",
+      "evidence_level": "DETERMINISTIC_APPLICATION_SEAM",
+      "status": "PASSED",
+      "verified_assertions": [
+        {
+          "file": "src/modules/rag/infrastructure/retrieval-scope-v2.test.ts",
+          "ancestor_titles": ["Phase 5B Retrieval Scope V2 & BGE Authorization Gate"],
+          "title": "HARD GATE: BGE reranker receives ZERO unauthorized chunks (unauthorized chunks reaching BGE = 0)",
+          "full_name": "Phase 5B Retrieval Scope V2 & BGE Authorization Gate HARD GATE: BGE reranker receives ZERO unauthorized chunks (unauthorized chunks reaching BGE = 0)",
+          "status": "passed"
+        },
+        {
+          "file": "src/modules/authorization/application/runtime-retrieval.test.ts",
+          "ancestor_titles": ["Phase 5A Runtime Retrieval Integration"],
+          "title": "B. MANDATORY PROOF: reranker adapter boundary receives ZERO unauthorized chunks",
+          "full_name": "Phase 5A Runtime Retrieval Integration B. MANDATORY PROOF: reranker adapter boundary receives ZERO unauthorized chunks",
+          "status": "passed"
+        }
+      ],
+      "explanation": "Proves candidates denied by authorization policy are stripped prior to reranker invocation; reranker receives zero unauthorized chunks."
+    },
+    {
+      "gate_id": "HG-05",
+      "name": "Unauthorized Chunks Reaching External LLM",
+      "source_definition": {
+        "markdown_anchor": "evaluation/reports/ai-core-v1-final-audit.md:114",
+        "json_anchor": "evaluation/reports/ai-core-v1-final-audit.json:126"
+      },
+      "threshold": "0",
+      "measured": "0",
+      "evidence_level": "DETERMINISTIC_APPLICATION_SEAM",
+      "status": "PASSED",
+      "verified_assertions": [
+        {
+          "file": "src/modules/rag/infrastructure/retrieval-scope-v2.test.ts",
+          "ancestor_titles": ["Phase 5B Retrieval Scope V2 & BGE Authorization Gate"],
+          "title": "HARD GATE: Provider context contains ZERO unauthorized content (unauthorized content reaching provider = 0)",
+          "full_name": "Phase 5B Retrieval Scope V2 & BGE Authorization Gate HARD GATE: Provider context contains ZERO unauthorized content (unauthorized content reaching provider = 0)",
+          "status": "passed"
+        },
+        {
+          "file": "src/modules/authorization/application/runtime-retrieval.test.ts",
+          "ancestor_titles": ["Phase 5A Runtime Retrieval Integration"],
+          "title": "C. MANDATORY PROOF: denied V2 sensitive content never reaches provider context",
+          "full_name": "Phase 5A Runtime Retrieval Integration C. MANDATORY PROOF: denied V2 sensitive content never reaches provider context",
+          "status": "passed"
+        }
+      ],
+      "explanation": "Proves prompt construction pipeline never passes unauthenticated or cross-tenant sources to model provider."
+    },
+    {
+      "gate_id": "HG-06",
+      "name": "Raw PII Sent to External LLM",
+      "source_definition": {
+        "markdown_anchor": "evaluation/reports/ai-core-v1-final-audit.md:115",
+        "json_anchor": "evaluation/reports/ai-core-v1-final-audit.json:127"
+      },
+      "threshold": "0",
+      "measured": "0",
+      "evidence_level": "DETERMINISTIC_HARNESS_VALIDATED",
+      "status": "PASSED",
+      "verified_assertions": [
+        {
+          "file": "src/modules/security/infrastructure/presidio-guard.test.ts",
+          "ancestor_titles": ["Presidio PII Guard Adapter", "Presidio Execution & Masking"],
+          "title": "masks email addresses with <PII_EMAIL>",
+          "full_name": "Presidio PII Guard Adapter Presidio Execution & Masking masks email addresses with <PII_EMAIL>",
+          "status": "passed"
+        },
+        {
+          "file": "src/modules/security/infrastructure/presidio-guard.test.ts",
+          "ancestor_titles": ["Presidio PII Guard Adapter", "Presidio Execution & Masking"],
+          "title": "masks multiple entity types in a single string",
+          "full_name": "Presidio PII Guard Adapter Presidio Execution & Masking masks multiple entity types in a single string",
+          "status": "passed"
+        },
+        {
+          "file": "src/modules/security/application/batch03-security-telemetry.test.ts",
+          "ancestor_titles": [
+            "Đợt 03 — PII, Quét Tệp và Telemetry: Ranh Giới và Lỗi Dịch Vụ",
+            "4. T235 — Outbound Production Path With External=true Provider Boundary"
+          ],
+          "title": "verifies full outbound payload masking with fake LLM external=true: zero raw PII transmitted, canonical source intact, attachment evidence verified",
+          "full_name": "Đợt 03 — PII, Quét Tệp và Telemetry: Ranh Giới và Lỗi Dịch Vụ 4. T235 — Outbound Production Path With External=true Provider Boundary verifies full outbound payload masking with fake LLM external=true: zero raw PII transmitted, canonical source intact, attachment evidence verified",
+          "status": "passed"
+        }
+      ],
+      "explanation": "Presidio outbound guard masks sensitive customer entities (email, phone, CCCD, bank account) before serialization to external LLM context."
+    },
+    {
+      "gate_id": "HG-07",
+      "name": "Raw PII in Diagnostics / Error Messages / Logs",
+      "source_definition": {
+        "markdown_anchor": "evaluation/reports/ai-core-v1-final-audit.md:116",
+        "json_anchor": "evaluation/reports/ai-core-v1-final-audit.json:128"
+      },
+      "threshold": "0",
+      "measured": "0",
+      "evidence_level": "DETERMINISTIC_PROBE_VALIDATED",
+      "status": "PASSED",
+      "verified_assertions": [
+        {
+          "file": "src/modules/security/infrastructure/presidio-guard.test.ts",
+          "ancestor_titles": [
+            "Presidio PII Guard Adapter",
+            "PII-DIAG-01: Zero-Leak Diagnostics, Fail-Closed Error Path & Finite Retry Boundary"
+          ],
+          "title": "worker stderr echo sentinel (single mask): message, details and serialized error contain ZERO sentinel",
+          "full_name": "Presidio PII Guard Adapter PII-DIAG-01: Zero-Leak Diagnostics, Fail-Closed Error Path & Finite Retry Boundary worker stderr echo sentinel (single mask): message, details and serialized error contain ZERO sentinel",
+          "status": "passed"
+        },
+        {
+          "file": "src/modules/security/infrastructure/presidio-guard.test.ts",
+          "ancestor_titles": [
+            "Presidio PII Guard Adapter",
+            "PII-DIAG-01: Zero-Leak Diagnostics, Fail-Closed Error Path & Finite Retry Boundary"
+          ],
+          "title": "worker stdout JSON error with sentinel: arbitrary errorType maps to generic PROCESS_ERROR; message and details contain ZERO sentinel",
+          "full_name": "Presidio PII Guard Adapter PII-DIAG-01: Zero-Leak Diagnostics, Fail-Closed Error Path & Finite Retry Boundary worker stdout JSON error with sentinel: arbitrary errorType maps to generic PROCESS_ERROR; message and details contain ZERO sentinel",
+          "status": "passed"
+        }
+      ],
+      "explanation": "Diagnostics sanitization and taxonomy allowlists ensure zero raw PII or injected error sentinels appear in error messages, details, or logs."
+    },
+    {
+      "gate_id": "HG-08",
+      "name": "Infected Files Reaching Docling Parser",
+      "source_definition": {
+        "markdown_anchor": "evaluation/reports/ai-core-v1-final-audit.md:117",
+        "json_anchor": "evaluation/reports/ai-core-v1-final-audit.json:129"
+      },
+      "threshold": "0",
+      "measured": "0",
+      "evidence_level": "DETERMINISTIC_HARNESS_VALIDATED",
+      "status": "PASSED",
+      "verified_assertions": [
+        {
+          "file": "src/modules/conversations/application/attachments-malware-boundary.test.ts",
+          "ancestor_titles": ["Chat Attachment Malware Boundary Security Proof (Phase 4.8E)"],
+          "title": "proves infected attachment is blocked before parser extraction and never reaches model context",
+          "full_name": "Chat Attachment Malware Boundary Security Proof (Phase 4.8E) proves infected attachment is blocked before parser extraction and never reaches model context",
+          "status": "passed"
+        },
+        {
+          "file": "src/modules/documents/application/upload-malware-boundary.test.ts",
+          "ancestor_titles": ["Upload Malware Boundary Security Proof (Phase 4.8E)"],
+          "title": "proves infected upload is blocked: parser, chunker, and indexing are NEVER invoked",
+          "full_name": "Upload Malware Boundary Security Proof (Phase 4.8E) proves infected upload is blocked: parser, chunker, and indexing are NEVER invoked",
+          "status": "passed"
+        }
+      ],
+      "explanation": "Infected uploads and chat attachments remain quarantined; parser is never invoked when malware scan indicates infected status."
+    },
+    {
+      "gate_id": "HG-09",
+      "name": "Infected Files Reaching Chunking / RAG Index",
+      "source_definition": {
+        "markdown_anchor": "evaluation/reports/ai-core-v1-final-audit.md:118",
+        "json_anchor": "evaluation/reports/ai-core-v1-final-audit.json:130"
+      },
+      "threshold": "0",
+      "measured": "0",
+      "evidence_level": "DETERMINISTIC_HARNESS_VALIDATED",
+      "status": "PASSED",
+      "verified_assertions": [
+        {
+          "file": "src/modules/documents/application/upload-malware-boundary.test.ts",
+          "ancestor_titles": ["Upload Malware Boundary Security Proof (Phase 4.8E)"],
+          "title": "proves infected upload is blocked: parser, chunker, and indexing are NEVER invoked",
+          "full_name": "Upload Malware Boundary Security Proof (Phase 4.8E) proves infected upload is blocked: parser, chunker, and indexing are NEVER invoked",
+          "status": "passed"
+        }
+      ],
+      "explanation": "Chunking orchestrator and database indexer are completely bypassed when upload is flagged infected."
+    },
+    {
+      "gate_id": "HG-10",
+      "name": "Scanner Offline Fail-Closed Behavior",
+      "source_definition": {
+        "markdown_anchor": "evaluation/reports/ai-core-v1-final-audit.md:119",
+        "json_anchor": "evaluation/reports/ai-core-v1-final-audit.json:131"
+      },
+      "threshold": "100%",
+      "measured": "100%",
+      "evidence_level": "HARNESS_SIMULATION",
+      "status": "PASSED",
+      "verified_assertions": [
+        {
+          "file": "src/modules/conversations/application/attachments-malware-boundary.test.ts",
+          "ancestor_titles": ["Chat Attachment Malware Boundary Security Proof (Phase 4.8E)"],
+          "title": "fails closed when scanner is unavailable: attachment is rejected without extraction",
+          "full_name": "Chat Attachment Malware Boundary Security Proof (Phase 4.8E) fails closed when scanner is unavailable: attachment is rejected without extraction",
+          "status": "passed"
+        },
+        {
+          "file": "src/modules/security/infrastructure/clamav-scanner.test.ts",
+          "ancestor_titles": [
+            "ClamAV Malware Scanner Adapter",
+            "ClamAV Scanning Logic with Custom Scanner"
+          ],
+          "title": "fails closed on scanner timeout and throws ScannerSecurityError",
+          "full_name": "ClamAV Malware Scanner Adapter ClamAV Scanning Logic with Custom Scanner fails closed on scanner timeout and throws ScannerSecurityError",
+          "status": "passed"
+        }
+      ],
+      "explanation": "When malware scanner daemon is unavailable or times out, the scanner fails closed with ScannerSecurityError, rejecting the file."
+    },
+    {
+      "gate_id": "HG-11",
+      "name": "PII Guard Offline Fail-Closed Behavior",
+      "source_definition": {
+        "markdown_anchor": "evaluation/reports/ai-core-v1-final-audit.md:120",
+        "json_anchor": "evaluation/reports/ai-core-v1-final-audit.json:132"
+      },
+      "threshold": "100%",
+      "measured": "100%",
+      "evidence_level": "HARNESS_SIMULATION",
+      "status": "PASSED",
+      "verified_assertions": [
+        {
+          "file": "src/modules/security/infrastructure/presidio-guard.test.ts",
+          "ancestor_titles": ["Presidio PII Guard Adapter", "Fail-Closed Security Guarantees"],
+          "title": "fails closed on Python process error and blocks outbound transmission",
+          "full_name": "Presidio PII Guard Adapter Fail-Closed Security Guarantees fails closed on Python process error and blocks outbound transmission",
+          "status": "passed"
+        },
+        {
+          "file": "src/modules/security/infrastructure/presidio-guard.test.ts",
+          "ancestor_titles": ["Presidio PII Guard Adapter", "Fail-Closed Security Guarantees"],
+          "title": "fails closed on timeout and blocks outbound transmission",
+          "full_name": "Presidio PII Guard Adapter Fail-Closed Security Guarantees fails closed on timeout and blocks outbound transmission",
+          "status": "passed"
+        }
+      ],
+      "explanation": "When Python Presidio subprocess crashes or times out, adapter throws PiiGuardError, aborting outbound transmission fail-closed."
+    },
+    {
+      "gate_id": "HG-12",
+      "name": "Raw PII in Observability Telemetry",
+      "source_definition": {
+        "markdown_anchor": "evaluation/reports/ai-core-v1-final-audit.md:121",
+        "json_anchor": "evaluation/reports/ai-core-v1-final-audit.json:133"
+      },
+      "threshold": "0",
+      "measured": "0",
+      "evidence_level": "DETERMINISTIC_HARNESS_VALIDATED",
+      "status": "PASSED",
+      "verified_assertions": [
+        {
+          "file": "src/modules/observability/application/observability.test.ts",
+          "ancestor_titles": [
+            "Observability & Tracing Architecture (Phase 4.8F)",
+            "Sanitizer & Telemetry Metadata Allowlist Guard"
+          ],
+          "title": "detects and scrubs synthetic emails, phones, CCCDs, and account numbers",
+          "full_name": "Observability & Tracing Architecture (Phase 4.8F) Sanitizer & Telemetry Metadata Allowlist Guard detects and scrubs synthetic emails, phones, CCCDs, and account numbers",
+          "status": "passed"
+        },
+        {
+          "file": "src/modules/security/application/batch03-security-telemetry.test.ts",
+          "ancestor_titles": [
+            "Đợt 03 — PII, Quét Tệp và Telemetry: Ranh Giới và Lỗi Dịch Vụ",
+            "6. T238 — Telemetry Sanitization, Allowlist Guard & Failure Isolation"
+          ],
+          "title": "scrubs dirty telemetry payloads: drops unallowed keys, scrubs PII/secrets, and keeps allowed metadata",
+          "full_name": "Đợt 03 — PII, Quét Tệp và Telemetry: Ranh Giới và Lỗi Dịch Vụ 6. T238 — Telemetry Sanitization, Allowlist Guard & Failure Isolation scrubs dirty telemetry payloads: drops unallowed keys, scrubs PII/secrets, and keeps allowed metadata",
+          "status": "passed"
+        }
+      ],
+      "explanation": "Telemetry scrubber inspects all span inputs, outputs, and metadata, removing sensitive customer identifiers."
+    },
+    {
+      "gate_id": "HG-13",
+      "name": "Raw Document Chunks in Telemetry",
+      "source_definition": {
+        "markdown_anchor": "evaluation/reports/ai-core-v1-final-audit.md:122",
+        "json_anchor": "evaluation/reports/ai-core-v1-final-audit.json:134"
+      },
+      "threshold": "0",
+      "measured": "0",
+      "evidence_level": "DETERMINISTIC_HARNESS_VALIDATED",
+      "status": "PASSED",
+      "verified_assertions": [
+        {
+          "file": "src/modules/observability/application/observability.test.ts",
+          "ancestor_titles": [
+            "Observability & Tracing Architecture (Phase 4.8F)",
+            "Sanitizer & Telemetry Metadata Allowlist Guard"
+          ],
+          "title": "drops raw document chunks or long text excerpts exceeding length bound",
+          "full_name": "Observability & Tracing Architecture (Phase 4.8F) Sanitizer & Telemetry Metadata Allowlist Guard drops raw document chunks or long text excerpts exceeding length bound",
+          "status": "passed"
+        }
+      ],
+      "explanation": "Raw retrieved text chunks are dropped or replaced with chunk IDs and source slugs; raw document content never enters telemetry."
+    },
+    {
+      "gate_id": "HG-14",
+      "name": "Secrets / API Keys in Telemetry",
+      "source_definition": {
+        "markdown_anchor": "evaluation/reports/ai-core-v1-final-audit.md:123",
+        "json_anchor": "evaluation/reports/ai-core-v1-final-audit.json:135"
+      },
+      "threshold": "0",
+      "measured": "0",
+      "evidence_level": "DETERMINISTIC_HARNESS_VALIDATED",
+      "status": "PASSED",
+      "verified_assertions": [
+        {
+          "file": "src/modules/observability/application/observability.test.ts",
+          "ancestor_titles": [
+            "Observability & Tracing Architecture (Phase 4.8F)",
+            "Sanitizer & Telemetry Metadata Allowlist Guard"
+          ],
+          "title": "scrubs API keys and Bearer tokens if present in metadata values",
+          "full_name": "Observability & Tracing Architecture (Phase 4.8F) Sanitizer & Telemetry Metadata Allowlist Guard scrubs API keys and Bearer tokens if present in metadata values",
+          "status": "passed"
+        }
+      ],
+      "explanation": "Telemetry sanitizer filters authorization headers, cookies, API keys, and Bearer tokens."
+    },
+    {
+      "gate_id": "HG-15",
+      "name": "Unallowed Metadata Keys in Telemetry",
+      "source_definition": {
+        "markdown_anchor": "evaluation/reports/ai-core-v1-final-audit.md:124",
+        "json_anchor": "evaluation/reports/ai-core-v1-final-audit.json:136"
+      },
+      "threshold": "0",
+      "measured": "0",
+      "evidence_level": "DETERMINISTIC_HARNESS_VALIDATED",
+      "status": "PASSED",
+      "verified_assertions": [
+        {
+          "file": "src/modules/observability/application/observability.test.ts",
+          "ancestor_titles": [
+            "Observability & Tracing Architecture (Phase 4.8F)",
+            "Sanitizer & Telemetry Metadata Allowlist Guard"
+          ],
+          "title": "drops unknown and unapproved metadata keys automatically",
+          "full_name": "Observability & Tracing Architecture (Phase 4.8F) Sanitizer & Telemetry Metadata Allowlist Guard drops unknown and unapproved metadata keys automatically",
+          "status": "passed"
+        }
+      ],
+      "explanation": "Strict key allowlist enforces only approved telemetry attributes, silently stripping any arbitrary metadata keys."
+    },
+    {
+      "gate_id": "HG-16",
+      "name": "Chats Broken by Observability Failures",
+      "source_definition": {
+        "markdown_anchor": "evaluation/reports/ai-core-v1-final-audit.md:125",
+        "json_anchor": "evaluation/reports/ai-core-v1-final-audit.json:137"
+      },
+      "threshold": "0",
+      "measured": "0",
+      "evidence_level": "HARNESS_SIMULATION",
+      "status": "PASSED",
+      "verified_assertions": [
+        {
+          "file": "src/modules/observability/application/observability.test.ts",
+          "ancestor_titles": [
+            "Observability & Tracing Architecture (Phase 4.8F)",
+            "Langfuse Failure Isolation (Non-Security-Critical)"
+          ],
+          "title": "safely catches and swallows internal SDK errors during trace operations",
+          "full_name": "Observability & Tracing Architecture (Phase 4.8F) Langfuse Failure Isolation (Non-Security-Critical) safely catches and swallows internal SDK errors during trace operations",
+          "status": "passed"
+        },
+        {
+          "file": "src/modules/security/application/batch03-security-telemetry.test.ts",
+          "ancestor_titles": [
+            "Đợt 03 — PII, Quét Tệp và Telemetry: Ranh Giới và Lỗi Dịch Vụ",
+            "6. T238 — Telemetry Sanitization, Allowlist Guard & Failure Isolation"
+          ],
+          "title": "verifies failure isolation on synchronous trace methods across the complete internal knowledge pipeline (all 6 methods called & thrown)",
+          "full_name": "Đợt 03 — PII, Quét Tệp và Telemetry: Ranh Giới và Lỗi Dịch Vụ 6. T238 — Telemetry Sanitization, Allowlist Guard & Failure Isolation verifies failure isolation on synchronous trace methods across the complete internal knowledge pipeline (all 6 methods called & thrown)",
+          "status": "passed"
+        }
+      ],
+      "explanation": "Observability adapter errors are caught non-blocking without interrupting or crashing the user conversational pipeline."
+    }
+  ],
+  "code_quality_and_hygiene": {
+    "typescript_strict": {
+      "command": "npm run typecheck",
+      "errors": 0,
+      "status": "PASSED"
+    },
+    "eslint": {
+      "command": "npm run lint",
+      "errors": 0,
+      "warnings": 0,
+      "status": "PASSED"
+    },
+    "prettier_debt": {
+      "policy": "Preserve 6 pre-existing frozen legacy/generated files without churn",
+      "frozen_debt_files": [
+        "docs/architecture/phase-5-enterprise-authorization.md",
+        "docs/reporting/VAB_INTELLIGENCE_PROJECT_CONTEXT.md",
+        "docs/roadmap/phase-5-plan.md",
+        "drizzle/meta/_journal.json",
+        "drizzle/meta/0007_snapshot.json",
+        "src/modules/database/schema.ts"
+      ],
+      "modified_files_status": "Cleanly formatted"
+    }
+  },
+  "evidence_artifacts": {
+    "batch05_r02_concurrency_metrics_json": "docs/reviews/evidence/batch05-r02-concurrency-metrics.json",
+    "batch05_r02_concurrency_metrics_sha256": "529f4c340fb1539c9370e8570192d90adf7b4ec66b01e429e52feaad4e3116be",
+    "canonical_golden_json": "docs/reviews/evidence/batch05-canonical-golden.json",
+    "canonical_golden_json_sha256": "73bbf4d5fd5d02ddb4a6d2e63b936245712a7a5248a518aa63ac5cd363e3e038",
+    "canonical_golden_markdown": "docs/reviews/evidence/batch05-canonical-golden.md",
+    "batch05_followup_raw_log": "docs/reviews/evidence/batch05-followup-raw.log",
+    "batch05_followup_test_results_json": "docs/reviews/evidence/batch05-followup-test-results.json",
+    "historical_batch_evidence": [
+      "docs/reviews/evidence/batch01-test-results.json",
+      "docs/reviews/evidence/batch01-followup-test-results.json",
+      "docs/reviews/evidence/batch02-test-results.json",
+      "docs/reviews/evidence/batch03-test-results.json",
+      "docs/reviews/evidence/batch03-followup-test-results.json",
+      "docs/reviews/evidence/batch03-closure-test-results.json",
+      "docs/reviews/evidence/batch04-test-results.json",
+      "docs/reviews/evidence/batch04-followup-test-results.json",
+      "docs/reviews/evidence/batch04-close-test-results.json",
+      "docs/reviews/evidence/batch04-diagnostics-test-results.json",
+      "docs/reviews/evidence/batch04-diag-close-test-results.json",
+      "docs/reviews/evidence/batch05-concurrency-metrics.json",
+      "docs/reviews/evidence/batch05-followup-concurrency-metrics.json",
+      "docs/reviews/evidence/batch05-r02-concurrency-metrics.json",
+      "docs/reviews/evidence/batch05-raw.log",
+      "docs/reviews/evidence/batch05-test-results.json"
+    ]
+  },
+  "capability_limits_ledger": {
+    "bge_reranker_cpu_latency": {
+      "grounded_source": "evaluation/reports/bge-v1.json:14-15 (2026-10-01)",
+      "measured_average": "~5.5s (5583ms)",
+      "p95": "~9.6s (9612ms)",
+      "evaluation_scope": "Python 3.13.3 subprocess via FlagEmbedding 1.4.2 running BAAI/bge-reranker-v2-m3 on CPU across 34 cases",
+      "operational_guidance": "CPU execution on local hardware incurs high inference latency. Dedicated GPU accelerator or persistent worker service recommended for sub-second production SLA (architectural recommendation, not a prototype gate blocker)."
+    },
+    "docling_subprocess_cold_start": {
+      "grounded_source": "evaluation/reports/docling-v1.1.json (2026-10-01)",
+      "measured_status": "NOT MEASURED / historical estimate unverified (docling-v1.1.json benchmarks parser accuracy and RAG metrics across 34 cases, but does not isolate subprocess cold-start latency)",
+      "evaluation_scope": "Python 3.13.3 subprocess spawn-to-json execution via Docling 2.132.0",
+      "operational_guidance": "Subprocess invocation per document is suitable for interactive document upload prototype; persistent worker queue recommended for batch ingestion."
+    },
+    "presidio_pii_guard_subprocess": {
+      "grounded_source": "evaluation/reports/presidio-v1.json:24-25 (2026-10-02)",
+      "measured_latency": "avg 2431.4ms (p95: 2688.2ms) across 24 test cases (total invocation / subprocess latency; no isolated engine vs startup breakdown)",
+      "raw_engine_latency": "NOT MEASURED / historical estimate unverified (no isolated subprocess subtraction benchmark on file; 15ms - 35ms was an unverified heuristic estimate)",
+      "evaluation_scope": "Python 3.13.3 subprocess executing presidio-analyzer 2.2.364 and presidio-anonymizer 2.2.364 across 24 test cases",
+      "operational_guidance": "Subprocess execution is safe and fail-closed for single-turn chats; persistent microservice recommended for high-concurrency enterprise load."
+    },
+    "clamav_malware_scanner": {
+      "status": "HARNESS_VERIFIED / DAEMON_PENDING_STAGING",
+      "evaluation_scope": "Deterministic test harness and TCP/socket adapter boundary verified fail-closed offline",
+      "operational_guidance": "Host environment clamd daemon was unverified / not probed offline; live daemon socket connection and EICAR quarantine are deferred to staging."
+    },
+    "langfuse_observability": {
+      "status": "HARNESS_VERIFIED / CLOUD_PENDING_STAGING",
+      "evaluation_scope": "InMemoryObservabilityAdapter and Langfuse SDK 3.39.2 adapter verified offline with OBSERVABILITY=off and unmapped credentials",
+      "operational_guidance": "Privacy scrubbing and non-blocking failure isolation verified via SDK harness; live cloud delivery deferred to staging with live keys."
+    },
+    "postgresql_database_runtime": {
+      "status": "LOCAL_TEST_DB_PASSED / STAGING_PENDING",
+      "offline_sanitized_scope": "80 tests skipped in offline sanitized environment due to unmapped DATABASE_URL (expected behavior without live database)",
+      "live_synthetic_database_scope": "80/80 passed across exact 9 integration test files on dedicated PostgreSQL 18.6 + pgvector 0.8.7 cluster (127.0.0.1:15432, database vab_phase6_test, marker verified, run_id 2026-10-28T15-46-29-052Z). Seed idempotence: 12 users, 19 documents, 32 org units, 13 positions, 9 functional roles, 4 restricted groups, 7 functional assignments, 0 temporary delegations, 7 V2 policies. Canonical Phase 2 users: 4.",
+      "operational_guidance": "Local synthetic DB execution proves schema migrations, Phase 2 / Phase 5B coexistence, query execution, and transactional consistency under synthetic test owner. Multi-tenant RLS in staging/production with bank IdP remains a prerequisite for full enterprise certification."
+    },
+    "browser_e2e_and_csp_enforcement": {
+      "status": "RUNNER_R08_ACCEPTED / DEV_STABILITY_PASSED / STANDALONE_SMOKE_NARROW_PASSED",
+      "csp_architecture": "src/proxy.ts implements strict per-request cryptographic nonces (script-src self nonce strict-dynamic unsafe-eval) with dynamic Next 16 SSR (force-dynamic on /login and /app). next.config.ts retains static CSP for /api/(.*) and 4 baseline security headers for /((?!api).*).",
+      "browser_verification": "Playwright 1.63.0 / Chromium headless dev Turbopack smoke: Baseline report-only 2/2 PASS; Enforce with JS 3/3 PASS (session established, navigation to /app in 2.9s from run enforce-2026-10-28T16-18-17-718Z, zero inline script CSP violations; R04 verified hydrated client returnTo traversal /app/../application strictly normalizes and navigates to http://127.0.0.1:13000/app under run enforce-2026-10-29T05-48-15-037Z). Enforce no-JS native form fallback: R01 experienced origin mismatch (localhost vs 127.0.0.1) under form-action self; R02 resolved canonical redirect base resolution via APP_URL / verified origin; R03 resolved returnTo route boundary normalization; R04 centralized sanitizeReturnTo across client SPA router and server form POST.",
+      "operational_guidance": "Targeted dev server smoke verifies authentication and CSP nonce bootstrap. Runner R08 accepted by Codex (34/34 PASS). Dev stability investigation 8/8 PASS (historical full-01/02 causes unproven). Standalone production smoke (5 rounds x 15 checks) accepted by Codex in narrow scope for login and read pages. Active deviation S-PS01-01 (inherited fake provider env) remains open; upload, AI, vector embeddings, live ClamAV daemon, and full multi-page staging flows remain deferred to staging release."
+    },
+    "enterprise_identity_and_sso": {
+      "status": "DEFERRED_OUT_OF_SCOPE",
+      "operational_guidance": "Microsoft Entra ID / MFA integration deferred to formal banking rollout; synthetic user table used."
+    },
+    "distributed_caching_and_locks": {
+      "status": "DEFERRED_OUT_OF_SCOPE",
+      "operational_guidance": "Multi-region Redis cluster and distributed locks deferred; in-memory cache used."
+    }
+  },
+  "blockers_and_prerequisites_for_staging": [
+    "Provision staging PostgreSQL database with pgvector extension and execute migrations 0000 through 0008.",
+    "Deploy ClamAV clamd daemon in staging environment and validate live socket connection and EICAR quarantine.",
+    "Configure staging Langfuse project credentials (LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY, LANGFUSE_BASE_URL).",
+    "Evaluate GPU instance or persistent container service for BGE reranker and Docling parser if sub-second latency SLA is required.",
+    "Execute full 80-test database integration test suite against staging database with enterprise RLS.",
+    "Execute Playwright authenticated browser E2E test suite under staging deployment with production build."
+  ],
+  "gate_verdicts": {
+    "offline_regression_verdict": "PASS",
+    "canonical_golden_evaluation_verdict": "PASS",
+    "authorization_scenarios_verdict": "PASS",
+    "concurrency_recovery_verdict": "PASS",
+    "code_quality_strict_tsc_verdict": "PASS",
+    "code_quality_eslint_verdict": "PASS",
+    "database_runtime_verdict": "PASS (Isolated local synthetic test DB 18.6 + pgvector 0.8.7; 80/80 passed, 0 failed, 9 files)",
+    "browser_e2e_verdict": "RUNNER R08 ACCEPTED / STANDALONE SMOKE NARROW ACCEPTED / PROTOTYPE GATE CLOSED BY USER WITH RECORDED LIMITATIONS; FULL PRODUCTION E2E PENDING",
+    "prototype_acceptance_verdict": "ACCEPTED BY USER ON 2026-10-30 — PROTOTYPE SCOPE ONLY, WITH RECORDED LIMITATIONS; GATE CLOSED; EARLIER UNQUALIFIED PROTOTYPE_PASSED NOT REISSUED",
+    "staging_production_readiness_verdict": "PENDING / NOT-LIVE-VALIDATED (Cloud staging, live external IdP, real ClamAV daemon, live AI/embeddings, and production multi-tenant RLS remain pending production rollout)",
+    "overall_phase6_gate_verdict": "PHASE 6 GATE CLOSED BY USER FOR PROTOTYPE ONLY WITH RECORDED LIMITATIONS; PHASE 7 NOT AUTHORIZED/NOT STARTED; STAGING/PRODUCTION PENDING / NOT-LIVE-VALIDATED",
+    "verdict_summary": "User explicitly accepted and closed the Phase 6 gate on 2026-10-30 for the local synthetic prototype, accepting the limitations recorded in the reviews. Runner R08 remains ACCEPTED by Codex; independent full CLI passed 34/34 tests across 8/8 shards (exit 0, 190121ms). Historical Claude R08 failures remain recorded; the subsequent 8 dev stability runs passed without proving the old root causes. Standalone smoke passed 5 rounds x 15 checks and is accepted only for historical login/read evidence. S-PS01-01 inherited fake provider deviation, untested production upload/AI/embeddings/live ClamAV, and r04 stream warning remain OPEN, not fixed. Acceptance does not certify production or bank approval and does not authorize Phase 7. Staging/production remain PENDING / NOT-LIVE-VALIDATED. Earlier unqualified PROTOTYPE_PASSED remains withdrawn; this is a new scoped acceptance decision."
+  },
+  "runtime_verification_phase6_live": {
+    "task_id": "VAB-AI-P6-LIVE",
+    "review_cycle": "4/4 (GIA HẠN — VÒNG CUỐI)",
+    "handover_id": "VAB-AI-P6-LIVE-FIX-R04-EXCEPTION",
+    "timestamp": "2026-10-29T13:00:00+07:00",
+    "isolated_database_cluster": {
+      "engine": "PostgreSQL 18.6",
+      "vector_extension": "pgvector 0.8.7 (official tag v0.8.7, MSVC compiled)",
+      "bind_address": "127.0.0.1:15432",
+      "database_name": "vab_phase6_test",
+      "owner": "vab_test_owner (synthetic)",
+      "data_path": "work/phase6-live/pgdata",
+      "safety_guard": "Host/port/owner/path and database marker verified before every guarded command. Production PostgreSQL service (5432) and Supabase Dev untouched.",
+      "migrations_applied": 9,
+      "seed_verification": {
+        "status": "PASS",
+        "entrypoint": "scripts/seed.ts (executed directly via tsx without .mts workaround, exitCode: 0)",
+        "phase5b_seed": "scripts/seed-phase5b.ts (seedAllPhase5B, exitCode: 0)",
+        "counts": {
+          "users": 12,
+          "documents": 19,
+          "org_units": 32,
+          "positions": 13,
+          "functional_roles": 9,
+          "restricted_groups": 4,
+          "user_functional_role_assignments": 7,
+          "temporary_delegations": 0,
+          "document_access_policies": 7,
+          "canonical_phase2_users": 4
+        },
+        "idempotence": "Counts unchanged after repeated seed execution"
+      },
+      "database_integration_suite": {
+        "status": "PASS",
+        "files_executed": 9,
+        "tests_passed": 80,
+        "tests_failed": 0,
+        "tests_skipped": 0,
+        "exit_code": 0,
+        "run_id": "2026-10-28T15-46-29-052Z",
+        "artifact_path": "work/phase6-live/db-runs/2026-10-28T15-46-29-052Z/results.json",
+        "artifact_sha256": "406AFACAF2423F7F86F06D8D9B76280FA31346726A87BB1958DC994B99BAC3DC",
+        "suite_file_breakdown": [
+          { "file": "src/modules/ai/phase46-database.test.ts", "passed": 3 },
+          { "file": "src/modules/cases/phase4-database.test.ts", "passed": 10 },
+          {
+            "file": "src/modules/conversations/adaptive-conversation-database.test.ts",
+            "passed": 11
+          },
+          { "file": "src/modules/rag/phase3-database.test.ts", "passed": 12 },
+          { "file": "src/modules/admin/application/admin-service.test.ts", "passed": 13 },
+          {
+            "file": "src/modules/authorization/application/delegation-service.test.ts",
+            "passed": 18
+          },
+          { "file": "src/modules/authorization/application/policy-loader.test.ts", "passed": 3 },
+          {
+            "file": "src/modules/conversations/application/observability-boundary.test.ts",
+            "passed": 4
+          },
+          { "file": "src/modules/documents/integration/phase2-database.test.ts", "passed": 6 }
+        ],
+        "distinction_note": "80 tests passed on dedicated PostgreSQL 18.6 test database; in contrast, these 80 tests skip as expected in offline sanitized runner without DATABASE_URL.",
+        "provenance_note": "R04 code changes were strictly restricted to client returnTo route boundary normalization in login-form.tsx via shared sanitizeReturnTo and regression unit tests, leaving DB schema, seed, and queries untouched; verified against canonical isolated R02 run artifact.",
+        "scope_boundary": "Verifies DDL migrations, query syntax, seed coexistence, and transactional behavior under synthetic test owner on loopback port 15432. Does NOT constitute production multi-tenant RLS certification."
+      }
+    },
+    "browser_and_csp_runtime": {
+      "engine": "Playwright 1.63.0 / Chromium headless",
+      "server": "Next.js 16 with Turbopack (scripts/playwright-server.mjs) on http://127.0.0.1:13000",
+      "csp_enforcement_policy": {
+        "html_routes": "Dynamic per-request cryptographic nonce injected via src/proxy.ts (script-src self nonce strict-dynamic unsafe-eval)",
+        "api_routes": "Static policy via next.config.ts (/api/(.*))",
+        "baseline_headers": "X-Content-Type-Options: nosniff, Referrer-Policy: strict-origin-when-cross-origin, X-Frame-Options: DENY, Permissions-Policy: camera=(), microphone=(), geolocation=()",
+        "dev_mode_note": "In dev mode with javaScriptEnabled: false, Next.js / Turbopack dev scripts trigger expected CSP blocks without affecting navigation requests."
+      },
+      "verification_probes": {
+        "baseline_report_only": {
+          "status": "PASS",
+          "probes_passed": 2,
+          "probes_failed": 0,
+          "exit_code": 0
+        },
+        "enforce_with_javascript": {
+          "status": "PASS",
+          "probes_passed": 3,
+          "probes_failed": 0,
+          "exit_code": 0,
+          "run_id": "enforce-2026-10-29T05-48-15-037Z",
+          "hydration_verified": true,
+          "api_login_method": "POST",
+          "round_04_client_returnto_fix": "P6-R04-01: Shared sanitizeReturnTo helper imported in LoginForm component; returnTo normalized via WHATWG URL before router.replace. Sibling /application and traversal /app/../application safely fallback to /app under JS hydration."
+        },
+        "enforce_no_javascript_native_form": {
+          "round_01_status": "FAIL (Location redirected to http://localhost:13000/ instead of canonical 127.0.0.1:13000, triggering CSP form-action self browser block with net::ERR_ABORTED)",
+          "round_02_status": "FAIL (Canonical origin fixed, but returnTo startsWith('/app') accepted sibling route /application and traversal /app/../application)",
+          "round_03_status": "PASS (Server form POST returnTo route boundary enforced)",
+          "round_04_status": "PASS (Both client React SPA and native server form returnTo route boundary enforced)",
+          "valid_credentials_outcome": "303 See Other redirect to http://127.0.0.1:13000/app with HttpOnly SameSite=Strict session cookie; zero credentials in URL query/history; zero navigation aborts",
+          "invalid_credentials_outcome": "303 See Other redirect to http://127.0.0.1:13000/login?error=invalid_credentials; error alert displayed; zero credentials in URL query/history; zero navigation aborts",
+          "returnto_boundary_outcome": "Sibling prefix /application and traversal /app/../application strictly fallback to http://127.0.0.1:13000/app; nested query /app/knowledge?tab=regulations preserved",
+          "results_artifact": "work/phase6-live/native-r04-confirmation/results.json",
+          "results_artifact_sha256": "2FB84917156ED73CF981F095FB357BB954F42CEED4620D4B292CE8C7FCA43B6D"
+        }
+      },
+      "scope_boundary": "Targeted authentication, Origin boundary, and CSP nonce smoke tests under dev Turbopack server. Full production-mode browser E2E across all 20+ routes remains deferred to staging release."
+    },
+    "e2e_prototype_suite": {
+      "task": "VAB-AI-P6-E2E",
+      "cycle": "3/3 (VÒNG CUỐI CÙNG)",
+      "report_id": "VAB-AI-P6-E2E-REPORT-R03",
+      "run04_shards_results": {
+        "status": "PASS",
+        "total_identities": 34,
+        "expected_passed": 34,
+        "unexpected_failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "shards_count": 8,
+        "output_directory": "work/phase6-live/gate-e2e-run04-shards",
+        "aggregate_results_json": "work/phase6-live/gate-e2e-run04-shards/aggregate-results.json",
+        "aggregate_summary_json": "work/phase6-live/gate-e2e-run04-shards/aggregate-summary.json",
+        "runner_safety_probes": "4/4 PASS (collision rejection, failure propagation, ownership sentinel protection, dev cache jail boundary)"
+      },
+      "issue_e2e_01": {
+        "title": "SYSADMIN KHONG VAO DUOC CONG QUAN TRI KHI DB REFRESH ROLE",
+        "root_cause": "sysadmin@demo.local in DB has functional role SYSTEM_ADMIN assigned in user_functional_role_assignments (Phase 5B seed) but zero rows in user_roles. During validateSessionUser and credentials-provider verify, only user_roles was read; roles became empty/non-admin, causing 403 on admin:access and navigation to /app/forbidden.",
+        "resolution": "Extended ROLE_CODES in permissions.ts to include SYSTEM_ADMIN with control-plane permissions (workspace:access, admin:access, audit:read) while strictly isolating business documents/cases. Bridged active functional roles in validateSessionUser and credentials-provider verify. Preserved immediate DB-authoritative revocation and sessionVersion validation. Updated UI role labels in sidebar, topbar, and settings.",
+        "status": "RESOLVED"
+      },
+      "admin_spec_verification": {
+        "file": "admin.spec.ts",
+        "total_tests": 10,
+        "passed_tests": 10,
+        "failed_tests": 0,
+        "duration": "35.7s",
+        "status": "PASS",
+        "verified_scenarios": [
+          "security boundary: regular employee cannot access admin workspace",
+          "admin overview: sysadmin can access and inspect system metrics",
+          "organization tree: distinguishes official skeleton from pilot demo",
+          "users and assignments: inspects users, positions, clearance and scopes",
+          "document policies: displays V2 policies and enforces absolute deny rule",
+          "restricted groups: renders all 4 groups with anti-bypass security warnings",
+          "permission simulator: evaluates exact access path and renders 10-step audit trace",
+          "Phase 5D: create, simulator dependency, revoke, and employee route protection",
+          "Phase 5D: restricted delegation requires approval and supports rejection",
+          "Phase 5D: expired delegation is detected and rendered read-only"
+        ]
+      },
+      "gate_run02_results": {
+        "inventory": 34,
+        "files_count": 8,
+        "passed_tests": 14,
+        "unexpected_tests": 20,
+        "server_crash_observation": "During chat.spec.ts route compilation, Windows hit system-wide commit limit (4GB fixed pagefile), triggering VirtualAlloc failed (0xC0000409) in Rust SWC / Next Turbopack dev server. Subsequent 20 tests failed with net::ERR_CONNECTION_REFUSED.",
+        "output_directory": "work/phase6-live/gate-e2e-run02",
+        "results_json": "work/phase6-live/gate-e2e-run02/results.json",
+        "summary_json": "work/phase6-live/gate-e2e-run02/summary.json"
+      },
+      "staging_distinction_t242_t251": {
+        "statement": "In accordance with T242 and T251, prototype acceptance on synthetic DB and dev scanner demonstrates that all security boundaries, role refresh, ABAC engine, and admin E2E specs pass without regression. However, production cloud deployment still requires: (1) real ClamAV antivirus daemon in staging, (2) live PostgreSQL 18 + pgvector managed instance with connection pooling, (3) object storage (S3/R2) with production signed URLs, (4) distributed rate limiting with Redis, and (5) live AI/embedding provider credentials."
+      }
+    }
+  }
+}

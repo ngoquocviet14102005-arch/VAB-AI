@@ -1,0 +1,12 @@
+{
+  "checks": [
+    "Avatar opens settings/logout menu; arrow keys and Escape restore focus; task hover lifts as approved",
+    "Navigation, knowledge filtering, sliding source drawer, source tabs, keyboard and focus restoration work",
+    "Settings changes theme and reduced motion; sidebar collapse and cases view work",
+    "Sample answer entry, clickable citation, new conversation and reopening history work",
+    "Logout reverses the login transition: chat right, login from left; password cleared and theme retained",
+    "Mobile navigation traps focus; header avatar opens an account menu that fits the screen",
+    "Both transition directions work with reduced motion at 390/320px; setting persists across preview login",
+    "No browser exceptions or external requests"
+  ]
+}

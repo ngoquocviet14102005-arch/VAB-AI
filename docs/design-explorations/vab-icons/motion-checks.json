@@ -1,0 +1,14 @@
+{
+  "checks": [
+    "Navigation, task sample, source tabs, arrow keys, Escape and focus restoration work",
+    "Sidebar collapses; manual motion reduction disables movement",
+    "Live OS reduced-motion changes disable page, task and drawer animations",
+    "Three pages and source drawer fit at 1440px",
+    "Three pages and source drawer fit at 1024px",
+    "Three pages and source drawer fit at 768px",
+    "Three pages and source drawer fit at 760px",
+    "Three pages and source drawer fit at 390px",
+    "Three pages and source drawer fit at 320px",
+    "No browser exceptions, broken icons or external requests"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "checks": [
+    "light, 1440px: readable supporting text, aligned input and tasks, no horizontal overflow, all tasks reachable",
+    "light, 1024px: readable supporting text, aligned input and tasks, no horizontal overflow, all tasks reachable",
+    "light, 768px: readable supporting text, aligned input and tasks, no horizontal overflow, all tasks reachable",
+    "light, 390px: readable supporting text, aligned input and tasks, no horizontal overflow, all tasks reachable",
+    "light, 320px: readable supporting text, aligned input and tasks, no horizontal overflow, all tasks reachable",
+    "dark, 1440px: readable supporting text, aligned input and tasks, no horizontal overflow, all tasks reachable",
+    "dark, 1024px: readable supporting text, aligned input and tasks, no horizontal overflow, all tasks reachable",
+    "dark, 768px: readable supporting text, aligned input and tasks, no horizontal overflow, all tasks reachable",
+    "dark, 390px: readable supporting text, aligned input and tasks, no horizontal overflow, all tasks reachable",
+    "dark, 320px: readable supporting text, aligned input and tasks, no horizontal overflow, all tasks reachable",
+    "After sending a message, composer returns to bottom of conversation",
+    "320x568: tasks scroll independently and send action remains reachable"
+  ]
+}

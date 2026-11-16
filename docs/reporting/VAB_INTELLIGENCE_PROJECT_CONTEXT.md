@@ -1,8 +1,9 @@
 # VAB Intelligence — Authoritative Project Context & Technical Reference
 
-**Document Version**: 1.1.0  
-**Current Branch**: `phase-5b-khdn-pilot`  
-**Current Checkpoint**: `bac1f4c`  
+**Document Version**: 1.2.1  
+**Current Branch**: `phase-5d-delegation`  
+**Current Checkpoint**: `bfa884b5ad3f9d6aef82b7b8630302f8a957c5b1` (canonical timeline freeze, 2026-10-03)  
+**Final Phase 5 Audit Checkpoint**: `210e82b27eddd134ad83aba2f81ba65b509912e8` (PASS; Phase 5 FROZEN, 2026-10-03)  
 **Classification**: Internal Technical Reference & Reporting Context  
 **Target Audience**: Academic Evaluators, Technical Auditors, AI Reporting Models (specifically Claude)  
 
@@ -13,21 +14,26 @@
 VAB Intelligence is a secure, permission-aware internal AI workspace and enterprise Retrieval-Augmented Generation (RAG) platform designed for banking operations. The project was conceived and developed as an independent engineering initiative motivated by operational knowledge management challenges observed during an internship in a commercial banking environment. The system is engineered to eliminate generative hallucinations, enforce multi-tier organizational data boundaries, preserve exact document provenance, and maintain a defense-in-depth security perimeter.
 
 > [!IMPORTANT]
-> **Institutional Scope Notice**: VietABank has not formally commissioned, approved, reviewed, or deployed this project. All references to VietABank governance bodies, divisions, and operational documents describe project data modeling baselines and synthetic evaluation fixtures rather than production deployment assertions.
+> **Institutional Scope Notice**: This is an independent local/student software prototype. VietABank has not formally commissioned, approved, reviewed, deployed, or adopted this project. All references to VietABank governance bodies, divisions, and operational documents describe project data modeling baselines and synthetic evaluation fixtures rather than production deployment assertions.
 
 ### Current Subsystem Frozen State
 
 | Subsystem / Milestone | Git Commit Reference | Implementation Status | Detailed Verification State |
 | :--- | :--- | :--- | :--- |
-| **VAB Product UI v1** | `3e33e2c` | `FROZEN` | `TESTED` (Playwright E2E 9/9, Responsive Desktop/390px baseline verified) |
-| **VAB Interaction Layer v1** | `3e33e2c` | `FROZEN` | `TESTED` (7-mode deterministic adaptive routing, structured stream consumption) |
+| **VAB Product UI v1** | `896d5da` | `FROZEN` | `TESTED` (historical Playwright E2E 9/9, Responsive Desktop/390px baseline verified; preserved through AI Core freeze `3e33e2c`) |
+| **VAB Interaction Layer v1** | `896d5da` | `FROZEN` | `TESTED` (7-mode deterministic adaptive routing, structured stream consumption; preserved through AI Core freeze `3e33e2c`) |
 | **VAB Intelligence AI Core v1** | `3e33e2c` | `FROZEN` | Component-level status: <br>• **Docling Parser**: `REAL-RUNTIME-VALIDATED` (v2.132.0, Python 3.13)<br>• **BGE Reranker**: `REAL-RUNTIME-VALIDATED` (v2-m3, PyTorch)<br>• **Presidio PII Guard**: `REAL-RUNTIME-VALIDATED` (v2.2.364)<br>• **ClamAV Gateway**: `IMPLEMENTED`, `TESTED` (harness verified; `NOT-LIVE-VALIDATED` on host)<br>• **Langfuse Tracing**: `IMPLEMENTED`, `TESTED` (SDK verified; `NOT-LIVE-VALIDATED` against live cloud)<br>• **Official Ragas Judge**: `NOT-LIVE-VALIDATED` (live judge opt-in not run in baseline) |
 | **Phase 5 Master Specification** | `a7aa22e` | `FROZEN` | Specification complete (`docs/architecture/phase-5-enterprise-authorization.md`) |
-| **Phase 5A Foundation Implementation** | `dd06ceb` | `IMPLEMENTED` | Drizzle additive schema (14 tables, 4 enums), `AuthorizationEngineV2`, 50/50 unit tests |
+| **Phase 5A Foundation Implementation** | `dd06ceb`, `7188f17` | `FROZEN` | Drizzle additive schema (14 tables, 4 enums), `AuthorizationEngineV2`, historical 50/50 unit tests and local runtime validation |
 | **Phase 5A Runtime Validation** | `7188f17` | `FROZEN` | `LOCAL-DB-VALIDATED`, `TESTED` (runtime boundary gate, 34/34 golden RAG cases) |
 | **Phase 5B VAB Org Skeleton & KHDN Pilot** | `bac1f4c` | `FROZEN` | `LOCAL-DB-VALIDATED`, `TESTED` (18/18 scenarios, 34/34 golden RAG, 0 leaks to BGE/provider) |
-| **Phase 5C Enterprise Administration UI** | *Unstarted* | `PLANNED` | Implementation not started; strict boundary enforced |
-| **Phase 5D Enterprise Operations** | *Unstarted* | `PLANNED` | Implementation not started; schema defined in Phase 5A |
+| **Phase 5C Admin Workspace & Permission Simulator** | `358aacf` (implementation `6ee34e7`) | `FROZEN` | `LOCAL-DB-VALIDATED`, `TESTED`; protected `/app/admin` workspace and simulator share the retrieval authorization path; assignment defect subsequently fixed in Final Audit |
+| **Phase 5D Secure Temporary Delegation** | `2f9b052fc8148c38ddfc36219f3ca5b7a60c98e6` | `FROZEN` | `LOCAL-DB-VALIDATED`, `TESTED`; time-bound lifecycle, dynamically bounded delegation authority, runtime use and audit events |
+| **Final Phase 5 Audit** | `210e82b27eddd134ad83aba2f81ba65b509912e8` | `PASS` | Targeted security/admin 112/112; RAG regression 34/34; lint/typecheck passed; post-fix Playwright mutation 1/1; local fixture integrity verified |
+| **Phase 5 Overall** | `210e82b27eddd134ad83aba2f81ba65b509912e8` | `FROZEN` | Implemented enterprise authorization scope verified locally; broader Enterprise Operations and production/staging gates remain pending |
+| **Canonical Project Timeline** | `bfa884b5ad3f9d6aef82b7b8630302f8a957c5b1` | `FROZEN` (planning document) | `docs/project-management/Timeline_v2_Canonical.md`; reviewed Phase 6–7 plan remains 62 PL tasks / 150.5h; no Phase 6–7 execution or implementation freeze |
+| **Phase 6 — Security Hardening & Production Readiness** | No implementation checkpoint | `NOT STARTED / PLANNED` | Next work; readiness review does not imply staging/production validation or delivery of deferred infrastructure |
+| **Phase 7 — Visual Polish & Demo Readiness** | No implementation checkpoint | `NOT STARTED / PLANNED` | Future work; no completion or freeze evidence |
 
 > [!IMPORTANT]
 > **Production Status Boundary**: The core platform, authorization engine, RAG pipeline, and local database integrations are fully implemented and verified against PostgreSQL 17 on the local development environment. However, the system as a whole is **NOT declared production-ready**. Specific infrastructure components (such as live ClamAV daemon execution on host, dedicated GPU worker provisioning for the BGE reranker, containerized Docling workers, enterprise Microsoft Entra ID integration, and live Langfuse backend connectivity) are explicitly marked as `PRODUCTION/STAGING-PENDING`.
@@ -97,6 +103,8 @@ The project was structured as an engineering initiative to demonstrate how a mod
 - **Adaptive Conversation Orchestration**: Deterministic pre-retrieval routing across the 7 authoritative conversation modes.
 - **Operational Case Workspace**: Structured case lifecycle management, evidence file attachment, and append-only event logging.
 - **Enterprise Authorization**: 10-step precedence engine evaluating organizational hierarchy, positions, functional roles, security clearances, access scopes, and restricted groups.
+- **Phase 5C Administration**: Protected admin workspace for organization inspection, user assignments, document policies, restricted groups and a Permission Simulator using the same compatibility/policy-loading path as retrieval.
+- **Phase 5D Temporary Delegation**: Creation, approval, rejection, revocation, expiry detection, runtime authorization and lifecycle audit within the local prototype.
 
 ---
 
@@ -110,7 +118,8 @@ The project was structured as an engineering initiative to demonstrate how a mod
 - **Live External Langfuse Backend**: Langfuse tracing is validated via in-memory SDK harnesses; live backend delivery is deferred to staging.
 - **OCR Ingestion**: Scanned documents requiring Optical Character Recognition currently fail safely into a reviewable state; live OCR worker deployment is pending.
 - **Non-KHDN Sub-Department Modeling**: Only Khối KHDN has internal pilot sub-units seeded; sub-departments for other divisions are intentionally omitted.
-- **Phase 5C Admin UI**: Visual user, organizational, and document policy administration interfaces are scheduled for Phase 5C.
+- **Broader Enterprise Operations**: Access-review workflow, dedicated authorization-audit UI/export, denial analytics and policy-expiry notifications from the original 5D roadmap are not implemented in the frozen temporary-delegation scope.
+- **Production Operations & Full-Bank Rollout**: Official deployment/adoption, HA, production expiry scheduling, production RLS/retention review and staging validation remain unimplemented or unvalidated rollout work. An `OFFICIAL_SKELETON` data model is not evidence of bank-wide deployment.
 
 ---
 
@@ -584,11 +593,25 @@ Primary Palette:
 
 Phase 5 introduces an enterprise multi-dimensional authorization model that supersedes simple department-based RBAC while preserving backwards compatibility.
 
+Phase 5 is **FROZEN** at `210e82b27eddd134ad83aba2f81ba65b509912e8` after the Final Audit passed within the implemented local scope. This includes Phase 5C and Secure Temporary Delegation in Phase 5D; it does not mark every Enterprise Operations item in the original roadmap as implemented.
+
 ### Guiding Principles
 
 1. **Bank-Wide Architecture + KHDN-First Implementation**: The data model and authorization engine are architected to support the entire bank structure, while seed data and test scenarios are piloted specifically within Khối KHDN.
 2. **Coarse SQL Scoping + Full Pre-Reranker Gate**: Coarse SQL scoping eliminates unauthorized V1 documents and explicit V2 user denies during search candidate discovery; full `AuthorizationEngineV2` evaluation executes immediately after search and strictly before BGE reranking or prompt construction.
 3. **Dual-Read Compatibility**: Legacy documents lacking V2 policies continue to authorize seamlessly via Phase 4 logic.
+
+### Phase 5C Admin Workspace & Permission Simulator
+
+The protected workspace provides `/app/admin`, `/app/admin/organization`, `/app/admin/users`, `/app/admin/policies`, `/app/admin/restricted-groups` and `/app/admin/simulator`. Server-side `admin:access` guards protect the workspace and API; hiding navigation links is not the authorization boundary. The organization view preserves the 26 `OFFICIAL_SKELETON` versus 6 `PILOT_DEMO` distinction.
+
+`adminService.simulateAccess` loads the principal/policy and calls `resolveAndEvaluate` through the same V1/V2 compatibility path used by retrieval. It returns decision metadata and trace without document chunks or embeddings. Checkpoint `358aacf` aligns simulator and application authorization; Final Audit subsequently fixes assignment synchronization (Section 38). Equivalence is evidenced for tested local cases, not all possible production inputs.
+
+### Phase 5D Secure Temporary Delegation
+
+`/app/admin/delegations` and `/api/admin/delegations` expose the time-bound lifecycle. Active delegations are dynamically bounded by the delegator's current permanent authority and evaluated through the existing compatibility/authorization engine. Invalid scope, expired/revoked/rejected delegations and later loss of delegator authority fail closed. Restricted-group membership is non-delegatable; explicit denies, clearance requirements and System Admin segregation remain enforced.
+
+Creation, approval, rejection, revocation, detected expiry and delegated use record audit events without document content or customer data. Expiry denies access at authorization time; persistence/audit synchronization occurs when the administration list is synchronized. No background expiry scheduler or production expiry operations were added. Phase 5D uses existing `ADMIN_ACCESS` audit events with typed lifecycle metadata; broader Enterprise Operations remain pending.
 
 ---
 
@@ -640,7 +663,7 @@ classDiagram
 
 1. **Org Unit (`OrgUnit`)**: Generic hierarchical tree node (arbitrary depth) representing governance bodies, divisions, centers, departments, or teams.
 2. **Position (`Position`)**: Data-driven organizational rank or title (`CEO`, `DIVISION_HEAD`, `DEPARTMENT_HEAD`, `SPECIALIST`, `EMPLOYEE`). **Seniority does NOT grant automatic access**.
-3. **Functional Role (`FunctionalRole`)**: Business responsibility codes independent of org unit (`RELATIONSHIP_MANAGER`, `CREDIT_ANALYST`, `CREDIT_APPROVER`, `AUDITOR`, `SYSTEM_ADMIN`).
+3. **Functional Role (`FunctionalRole`)**: Generic business responsibility codes (`RELATIONSHIP_MANAGER`, `CREDIT_ANALYST`, `CREDIT_APPROVER`, `AUDITOR`, `SYSTEM_ADMIN`); assignments may be scoped to an org unit. Admin saves must preserve that binding rather than silently converting a scoped assignment to an unscoped one (Final Audit fix, Section 38).
 4. **Clearance (`ClearanceLevel`)**: User security clearance ceiling (`PUBLIC`, `INTERNAL`, `CONFIDENTIAL`, `RESTRICTED`).
 5. **Access Scope (`AccessScope`)**: Spatial reach of an org unit assignment (`SELF`, `ORG_UNIT`, `SELF_AND_DESCENDANTS`, `EXPLICIT`, `BANK_WIDE`).
 6. **Restricted Groups (`RestrictedGroup`)**: Orthogonal containment boundaries (`INTERNAL_AUDIT`, `HR_SENSITIVE`, `LEGAL_COMPLIANCE`, `BOARD_RESTRICTED`) requiring explicit membership regardless of seniority.
@@ -823,11 +846,11 @@ All users utilize `@demo.local` identities with non-production test credentials:
 
 ## 36. Testing Strategy
 
-The repository enforces a comprehensive test pyramid executed via automated CI-compatible scripts:
+The repository provides a test pyramid through CI-compatible scripts. The counts below distinguish historical frozen results, currently defined database cases and the targeted Final Phase 5 Audit; they are not a claim that a new full-repository run occurred during this documentation update:
 
 ```
                     [Playwright E2E Tests]
-                    9/9 Passed (Chromium)
+                 UI v1 historical baseline: 9/9
                  ────────────────────────────
               [RAG Golden Regression Evaluation]
               34/34 Passed (rag-eval + evaluation)
@@ -836,13 +859,15 @@ The repository enforces a comprehensive test pyramid executed via automated CI-c
                     18/18 Passed Synchronously
        ────────────────────────────────────────────────
      [Database Integration & Lifecycle Suites (PostgreSQL 17)]
-               Phase 2 (6), Phase 3 (12), Phase 4 (41)
+           Defined cases: Phase 2 (6), Phase 3 (12), Phase 4 (10)
    ──────────────────────────────────────────────────────────────
  [Pure Domain Unit Tests: Auth Engine V2, Hierarchy, Parsers, PII]
              100% Deterministic Offline Execution
 ```
 
-### Freeze Test Verification Metrics (at commit `bac1f4c`)
+The Phase 4 database count is **10 defined cases** in `src/modules/cases/phase4-database.test.ts` (7 individual cases plus 3 `it.each` search modes). The former 41-case database wording was unsupported by the current file; defined cases are not a new test-pass result.
+
+### Historical Phase 5B Freeze Test Metrics (at commit `bac1f4c`)
 
 - **Test Files**: 46 files
 - **Total Defined Tests**: 368 tests
@@ -850,6 +875,18 @@ The repository enforces a comprehensive test pyramid executed via automated CI-c
 - **Tests Skipped**: 49 skipped (conditional integration and live-provider suites requiring explicit flags or live credentials)
 - **RAG Golden Regression**: 34/34 passed (100% pass rate in controlled evaluation fixtures)
 - *(Historical note: The earlier Phase 5A baseline recorded 337 passing tests prior to subsequent conditional suite re-partitioning in Phase 5B).*
+
+These historical 368/319/49 counts describe the Phase 5B snapshot only. They are not current full-repository totals and must not be added to the targeted Final Audit counts.
+
+### Final Phase 5 Audit Verification (2026-10-03, `210e82b`)
+
+- **Targeted Security/Admin Suite**: 112/112 passed across 7 files; 0 failed, 0 skipped. The configured database allowed `policy-loader.test.ts` to execute; its conditional skip when `DATABASE_URL` is absent remains documented.
+- **Affected Admin-Service Regression**: 13/13 passed after the assignment fix.
+- **Deterministic RAG Regression**: 34/34 passed in controlled fixtures.
+- **Lint / Strict Typecheck**: Passed.
+- **Playwright**: Initial targeted audit 9/10; one transient PostgreSQL connection reset passed its isolated retry 1/1. The relevant assignment-mutation test after the fix passed 1/1. These are separate runs, not a single clean 10/10 result.
+- **Formatting**: Final Audit changed code/tests passed; the repository-wide check retained six pre-existing frozen/generated failures. No repository-wide formatting pass is claimed (Section 41).
+- **Verification Boundary**: Existing `phase-5-final-audit.md`/`.json` record local database and application-path validation. No Gemini/OpenAI call, live Ragas run or production VietABank environment was exercised by that audit.
 
 ---
 
@@ -863,9 +900,19 @@ Boundary isolation is verified across five dedicated security gates in determini
 4. **Explicit Deny Precedence**: Verified that an explicit per-user deny halts evaluation at Step 3, overriding inherited organizational allows.
 5. **Restricted Group Containment**: Verified that senior managers lacking explicit group membership are blocked at Step 4 (`RESTRICTED_GROUP_REQUIRED`).
 
+Final Phase 5 Audit additionally covers delegated authority and the protected admin/simulator path. Reported unauthorized V1, V2 and delegated chunks reaching BGE, unauthorized content reaching provider context, and explicit-deny/restricted-group/clearance/System Admin bypass counts are all **0 in the tested local cases**. This is controlled boundary evidence, not production validation or a proof covering every input.
+
 ---
 
 ## 38. Important Measured Results
+
+### Final Phase 5 Audit — Assignment Defect Discovered and Fixed
+
+The audit found that `updateUserAssignment` deleted the user's functional-role rows and recreated selected roles without `orgUnitId`. An otherwise unchanged save could therefore convert an organization-scoped role into an unscoped role, potentially widening authorization scope.
+
+The fix preserves a valid existing row already bound to the selected org unit, binds new or updated functional-role assignments to that unit, and removes deselected/excess/duplicate rows safely. The database-backed admin-service regression checks exact role count and org-unit binding; the relevant Playwright flow performs a real no-op assignment save through `/api/admin/users` and verifies success feedback. Recorded results are **13/13** for the affected admin-service suite and **1/1** for the post-fix Playwright mutation flow. The audit separately records **112/112** targeted security/admin tests and **34/34** RAG regression (Section 36); these counts must not be summed as disjoint suites.
+
+Final Audit verdict: **PASS; Phase 5 FROZEN** at `210e82b27eddd134ad83aba2f81ba65b509912e8`. This verifies the implemented local authorization scope; it is not a product production-readiness declaration. The following Phase 5B tables remain historical evidence.
 
 ### Phase 5B Hard Gate Verification (Deterministic Runtime Boundaries)
 
@@ -915,6 +962,9 @@ Boundary isolation is verified across five dedicated security gates in determini
   - `0007_phase_5a_enterprise_authorization.sql`: Additive enterprise authorization schema (4 enums, 14 tables, 29 foreign keys, 22 indexes, 8 unique indexes).
 - **Schema Additivity**: Migration `0007` contains zero destructive statements (`0 DROP TABLE`, `0 ALTER TABLE ... DROP COLUMN`). Legacy Phase 4 tables (`departments`, `user_departments`, `document_permissions`) remain fully intact.
 - **Seeding Idempotency**: Verified via `scripts/seed-phase5b.ts` against local PostgreSQL. Re-running the seed script produces 0 duplicate records and 0 primary key collisions.
+- **Final Audit Fixture Integrity (2026-10-03)**: 7 Phase 5 role assignments, 0 duplicate assignment groups, 0 unintended unscoped assignments, 0 temporary delegation residue and 0 E2E delegation residue after targeted cleanup. Seed idempotency was reverified with two consecutive runs.
+- **Fixture Provenance**: 26 `OFFICIAL_SKELETON` nodes, 6 `PILOT_DEMO` nodes, 13 positions, 9 functional roles, 4 restricted groups, 8 synthetic demo users and 7 demo documents. These are local audit fixtures, not approved enterprise identities or production data.
+- **Staging Boundary**: Migration application under staging backup/rollback/change control and formal production RLS/retention review remain pending; the local checks do not establish staging or production validation.
 
 ---
 
@@ -929,6 +979,8 @@ Boundary isolation is verified across five dedicated security gates in determini
          │
 [Phase 4 Enterprise Workspaces] ──────► Exact source viewing, cases, audit trails, multi-model AI.
          │
+[Commit 896d5da] ─────────────────────► FREEZE: Product UI v1 and Interaction baseline.
+         │
 [Commit 3e33e2c] ─────────────────────► AUDIT FREEZE: VAB Intelligence AI Core v1 (Phases 4.8A - 4.8F).
          │
 [Commit a7aa22e] ─────────────────────► Master Specification: Phase 5 Enterprise Authorization.
@@ -937,8 +989,24 @@ Boundary isolation is verified across five dedicated security gates in determini
          │
 [Commit 7188f17] ─────────────────────► AUDIT FREEZE: Phase 5A Runtime Validation & Reranker Boundary.
          │
-[Commit bac1f4c] (HEAD) ──────────────► AUDIT FREEZE: Phase 5B VAB Org Skeleton & KHDN Authorization Pilot.
+[Commit bac1f4c] ─────────────────────► Phase 5B FROZEN: VAB Org Skeleton & KHDN Authorization Pilot.
+         │
+[Commit 6ee34e7] ─────────────────────► Phase 5C: Protected Admin Workspace.
+         │
+[Commit 358aacf] ─────────────────────► Phase 5C FROZEN: Simulator aligned with application authorization.
+         │
+[Commit 2f9b052] ─────────────────────► Phase 5D FROZEN: Secure Temporary Delegation.
+         │
+[Commit 210e82b] ─────────────────────► Final Phase 5 Audit PASS; assignment defect fixed; Phase 5 FROZEN.
+         │
+[Commit bfa884b] (HEAD) ──────────────► Canonical timeline FROZEN; reviewed Phase 6–7 tasks remain PL.
+         │
+[Phase 6] ────────────────────────────► NOT STARTED / PLANNED: Security Hardening & Production Readiness.
+         │
+[Phase 7] ────────────────────────────► NOT STARTED / PLANNED: Visual Polish & Demo Readiness.
 ```
+
+Phase 5D checkpoint: `2f9b052fc8148c38ddfc36219f3ca5b7a60c98e6`. Final Phase 5 Audit checkpoint: `210e82b27eddd134ad83aba2f81ba65b509912e8`. Canonical timeline freeze: `bfa884b5ad3f9d6aef82b7b8630302f8a957c5b1`. Milestones above follow repository history; the latest commit freezes only the planning document, and planned phases have no implementation checkpoint.
 
 ---
 
@@ -949,6 +1017,9 @@ Boundary isolation is verified across five dedicated security gates in determini
 3. **Presidio Subprocess Invocation**: Outbound PII masking subprocess invocation averages ~15ms - 35ms per request. While acceptable for real-time chat, a persistent daemon would optimize throughput.
 4. **Offline Scanning & Telemetry Validation**: ClamAV malware scanning and Langfuse observability are verified via rigorous offline simulation harnesses; live host daemon and live cloud connectivity are pending staging.
 5. **Single Division Sub-Tree**: Only Khối KHDN has sub-department and team structures modeled; sub-units under other divisions are intentionally unseeded.
+6. **Temporary Delegation Operations**: Expiry is enforced during authorization and persisted/audited when the admin list is synchronized. There is no background expiry scheduler or production operational expiry process. Lifecycle audit uses existing `ADMIN_ACCESS` events with typed metadata; dedicated enum values require a future additive migration.
+7. **Broader Enterprise Operations & Production Readiness**: Access review, dedicated authorization-audit UI/export, denial analytics and policy-expiry notifications remain unimplemented. Enterprise IdP/MFA, HA, production RLS/retention review, staging validation, official deployment and full-bank rollout remain pending; no bank adoption is evidenced.
+8. **Formatting Debt**: The Final Audit recorded six repository-wide formatting failures in `docs/architecture/phase-5-enterprise-authorization.md`, `docs/reporting/VAB_INTELLIGENCE_PROJECT_CONTEXT.md`, `docs/roadmap/phase-5-plan.md`, `drizzle/meta/_journal.json`, `drizzle/meta/0007_snapshot.json` and `src/modules/database/schema.ts`. This historical formatting result is retained; this documentation update does not claim a new clean repository-wide check.
 
 ---
 
@@ -965,35 +1036,44 @@ Before VAB Intelligence can be declared production-ready, the following operatio
 | **Distributed Rate Limiting** | Replace in-memory rate limiters with distributed Redis-backed sliding window limiters. |
 | **Object Storage Adapter** | Transition from `LocalObjectStorage` to enterprise S3/MinIO storage with encryption at rest and server-side KMS keys. |
 | **Live Observability Backend** | Configure production `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_BASE_URL` to verify end-to-end trace telemetry. |
+| **Staging Authorization Validation** | Apply the additive migration with backups, rollback and change control; validate concurrent mutations, connection resilience, load and monitoring. Pending; local tests do not satisfy this gate. |
+| **Production Authorization & Privacy** | Complete formal enterprise authorization, production RLS, audit retention/export and privacy review; replace synthetic pilot identities/data with approved enterprise sources. Pending. |
+| **HA & Delegation Expiry Operations** | Design and validate high availability and operational expiry processing; local request-time expiry checks are implemented, production scheduling/operations are not. |
+| **Institutional Release & Rollout** | Obtain business, security, compliance and release approvals before official deployment/full-bank rollout. No commissioning, approval, deployment or adoption by VietABank is claimed. |
 
 ---
 
 ## 43. Current Project Status
 
-- **Branch**: `phase-5b-khdn-pilot`
-- **Checkpoint Commit**: `bac1f4c`
-- **Application Behavior**: Stable, fully verified against local PostgreSQL 17.
+- **Branch**: `phase-5d-delegation`
+- **Checkpoint Commit**: `bfa884b5ad3f9d6aef82b7b8630302f8a957c5b1` (canonical timeline freeze, 2026-10-03).
+- **Frozen Product Baselines**: Product UI v1 and Interaction Layer v1 remain `FROZEN` at `896d5da`; AI Core v1 remains `FROZEN` at `3e33e2c`.
+- **Phase 5 State**: Master Spec complete at `a7aa22e`; Phase 5A `FROZEN` at `7188f17`; Phase 5B `FROZEN` at `bac1f4c`; Phase 5C `FROZEN` at `358aacf`; Phase 5D `FROZEN` at `2f9b052fc8148c38ddfc36219f3ca5b7a60c98e6`; Final Audit `PASS` at `210e82b27eddd134ad83aba2f81ba65b509912e8`; Phase 5 overall `FROZEN` within implemented local scope.
+- **Canonical Timeline**: `docs/project-management/Timeline_v2_Canonical.md` is frozen at the current checkpoint. Its reviewed Phase 6–7 plan contains 62 tasks / 150.5h, all `PL – Planned / Not Started`; freezing the plan does not start or complete either phase.
+- **Application Verification Boundary**: Local PostgreSQL 17 and application authorization/admin/simulator/delegation paths were exercised in the recorded audit. Controlled tests do not establish staging or production validation.
 - **Verification Summary**:
-  - Test Suite Status: **319 passed, 49 skipped (368 defined tests across 46 files)**.
-  - Phase 5B Scenarios: **18/18 security scenarios passing**.
-  - AI Core Golden Regression: **34/34 golden RAG cases passing in controlled evaluation fixtures**.
-  - Code Quality: TypeScript typecheck clean (0 errors); ESLint clean (0 errors, 0 warnings); Prettier 100% formatted.
-- **Production Declaration**: Verified on local development environment; staging deployment gates remain pending.
+  - Final targeted security/admin suite: **112/112 passed**, 7 files, 0 failures/skips.
+  - RAG regression: **34/34 passed** in controlled deterministic fixtures.
+  - Affected admin-service regression after the assignment fix: **13/13 passed**; relevant post-fix Playwright mutation test: **1/1 passed**.
+  - Code quality: lint and strict typecheck **passed**; repository-wide Prettier retained the historical six-file formatting debt.
+  - DB integrity: **7 role assignments; 0 duplicates; 0 unintended unscoped assignments; 0 temporary delegation residue; 0 E2E delegation residue** after cleanup.
+  - Historical Phase 5B counts **368 defined / 319 passed / 49 skipped** are retained only in their historical context (Section 36), not presented as the final current suite totals.
+- **Next Work**: Phase 6 Security Hardening & Production Readiness is **not started/planned**; Phase 7 Visual Polish & Demo Readiness remains **not started/planned**.
+- **Production Declaration**: Independent local/student prototype; **not production-ready**. Institutional deployment/adoption and staging/production gates remain pending.
 
 ---
 
 ## 44. Next Planned Phase
 
-### Phase 5C — Enterprise Permission Administration UI
+### Phase 6 — Security Hardening & Production Readiness
 
-Phase 5C will deliver administrative interfaces for managing the Phase 5 enterprise authorization system without altering backend engine invariants:
-1. **Interactive Organizational Tree Viewer**: Visual explorer for the 26 bank skeleton nodes and KHDN sub-tree.
-2. **User Assignment Console**: UI for assigning users to org units, positions, functional roles, clearances, and access scopes.
-3. **Document Policy Editor**: Interface for configuring allowed/denied org units, required positions, functional roles, and restricted groups on documents.
-4. **Interactive Permission Simulator UI**: Visual simulation tool executing `evaluateAuthorizationV2()` in real time to display the full 10-step evaluation trace for any user/document pair.
+**Status: NOT STARTED / PLANNED.** Phase 5 is frozen after its Final Audit; this document update does not begin Phase 6. The canonical phase remains Security hardening and evaluation; production readiness here means documenting and reviewing unmet rollout gates, not adding production infrastructure to the prototype baseline.
 
-> [!CAUTION]
-> Phase 5C implementation has **NOT** begun. No application behavior, UI screens, or database schemas have been modified beyond the frozen Phase 5B milestone (`bac1f4c`).
+The reviewed plan is frozen in `docs/project-management/Timeline_v2_Canonical.md` at `bfa884b5ad3f9d6aef82b7b8630302f8a957c5b1`: Phase 6 has 30 planned tasks / 72.5h (05/10–21/10/2026); Phase 7 has 32 planned tasks / 78h (22/10–05/11/2026). These are planning dates and effort, not execution records.
+
+Planned work focuses on prototype fail-closed configuration, threat-model review, adversarial authorization/admin/delegation/RAG tests, org-unit-bound assignment regression, simulator parity, PII and malware/telemetry boundaries, CSP/session safeguards and evaluation. Existing tasks cover a small local load/recovery smoke, DB/migration/RLS/IdP readiness assessment and post-fix regression before the gate. ClamAV runtime smoke is conditional on an already configured local engine; missing/error runtime must remain NOT-LIVE-VALIDATED. Formal staging migration validation, full load/reliability validation, production RLS/retention, IdP/MFA integration, HA and production expiry operations remain pending gates, not completed capabilities.
+
+**Phase 7 — Visual Polish & Demo Readiness: NOT STARTED / PLANNED.** Future chat/admin polish, simulator and delegation UX, loading/empty/error states, responsive/accessibility checks, synthetic fixtures/demo scenarios, final E2E regression, evidence packaging and presentation readiness remain planned. OFFICIAL_SKELETON/PILOT_DEMO provenance and assignment/delegation cleanup remain acceptance criteria. Neither Phase 6 nor Phase 7 has completion, test-pass or implementation-freeze evidence; only the planning document is frozen.
 
 ---
 
@@ -1010,7 +1090,8 @@ This Evidence Map provides explicit, verifiable citations to repository files an
 | **Product Principles** | `docs/PRODUCT_SPEC.md` | Core product principles: authorization precedes retrieval; AI is an advisory tool; 5 core experiences. |
 | **Docling Ingestion Architecture** | `docs/architecture/docling-ingestion.md` | Ingestion flow, structured layout extraction, table Markdown formatting, subprocess boundary, rollback protocol. |
 | **Phase 5 Master Spec** | `docs/architecture/phase-5-enterprise-authorization.md` | 10-step precedence chain, UserAccessPrincipalV2, DocumentAccessPolicyV2, 26 official skeleton nodes, 18 scenarios (T01-T18). |
-| **Phase 5 Roadmap** | `docs/roadmap/phase-5-plan.md` | Implementation phases 5A through 5D, dual-read compatibility strategy, rollback rules. |
+| **Phase 5 Roadmap** | `docs/roadmap/phase-5-plan.md` | Original 5A–5D scope and rollback rules; read with final reports because broader Enterprise Operations items are not implemented by the temporary-delegation checkpoint. |
+| **Frozen Canonical Timeline & Next Phases** | `docs/project-management/Timeline_v2_Canonical.md` | Planning-document freeze `bfa884b5ad3f9d6aef82b7b8630302f8a957c5b1`; Sections C/H preserve 30 Phase 6 tasks / 72.5h and 32 Phase 7 tasks / 78h, all PL. Reviewed scope covers assignment integrity, simulator/delegation regression, bounded local security/readiness checks and demo polish; no new test results or Phase 6–7 implementation freeze. |
 | **AI Core v1 Final Audit** | `evaluation/reports/ai-core-v1-final-audit.md` | Comprehensive audit freezing AI Core v1 at commit `3e33e2c`; hard gate results; package and model versions. |
 | **RAG Baseline Evaluation** | `evaluation/reports/baseline-v1.1.md` | 34 evaluation cases, zero leakage (0.00%), 100% abstention, separation of offline proxies from official Ragas. |
 | **Docling Parser Benchmark** | `evaluation/reports/docling-v1.1.md`, `evaluation/reports/parser-comparison.md` | Real extraction on `VAB-SOP-DIGITAL-042`, 3 headings vs 0, 2 tables vs 0, Markdown formatting. |
@@ -1022,6 +1103,11 @@ This Evidence Map provides explicit, verifiable citations to repository files an
 | **Phase 5A Foundation Report** | `evaluation/reports/phase-5a-authorization-foundation.md` | Additive migration `0007`, 4 new enums, 14 new tables, 50 unit tests. |
 | **Phase 5A Runtime Validation** | `evaluation/reports/phase-5a-runtime-validation.md` | Runtime call site in `retrieve()`, zero unauthorized V1/V2 chunks to BGE, 34/34 golden cases passed. |
 | **Phase 5B KHDN Pilot Report** | `evaluation/reports/phase-5b-khdn-pilot.md` | 26 official skeleton nodes, 6 KHDN pilot nodes, 18/18 scenarios passed, zero leakage to BGE/LLM, idempotent seed. |
+| **Phase 5C Admin Workspace & Simulator** | `evaluation/reports/phase-5c-admin-ui.md`, `evaluation/reports/phase-5c-admin-ui.json`, `src/modules/admin/application/admin-service.ts`, `src/app/app/admin/page.tsx`, `src/app/api/admin/simulator/route.ts` | Admin workspace, assignments/policies/restricted groups, shared simulator authorization path; implementation `6ee34e7`, simulator alignment/frozen checkpoint `358aacf`. The report's “5D not started” statement is historical to its 5C snapshot. |
+| **Phase 5D Temporary Delegation** | `evaluation/reports/phase-5d-delegation.md`, `evaluation/reports/phase-5d-delegation.json`, `src/modules/authorization/application/delegation-service.ts`, `src/modules/authorization/application/delegation-service.test.ts`, `src/app/app/admin/delegations/page.tsx`, `src/app/api/admin/delegations/route.ts` | Frozen checkpoint `2f9b052fc8148c38ddfc36219f3ca5b7a60c98e6`; bounded delegation lifecycle, fail-closed runtime authorization, audit events and request-time expiry. No background scheduler or broader Enterprise Operations completion. |
+| **Final Phase 5 Audit** | `evaluation/reports/phase-5-final-audit.md`, `evaluation/reports/phase-5-final-audit.json` | `210e82b27eddd134ad83aba2f81ba65b509912e8`: Final Audit PASS and Phase 5 FROZEN; 112/112 targeted tests, 34/34 RAG, lint/typecheck, local DB integrity and explicit production/staging limitations. |
+| **Authorization-Assignment Defect & Regression** | `src/modules/admin/application/admin-service.ts`, `src/modules/admin/application/admin-service.test.ts`, `e2e/admin.spec.ts`, `evaluation/reports/phase-5-final-audit.md` | Org-unit binding preserved during role synchronization; excess/duplicate rows removed; affected admin-service 13/13 and relevant post-fix Playwright mutation 1/1 according to the audit. |
+| **Phase 4 Database Defined Cases** | `src/modules/cases/phase4-database.test.ts` | 7 individual tests plus 3 `it.each` search modes = 10 defined cases; replaces unsupported 41-case wording, without asserting a new run. |
 | **Database Schema Definition** | `src/modules/database/schema.ts` | Drizzle schema for org_units, positions, functional_roles, document_access_policies, vector(1536). |
 | **Authorization Engine V2** | `src/modules/authorization/domain/engine-v2.ts` | Pure TypeScript implementation of the 10-step precedence evaluation chain. |
 | **Org Hierarchy Traversal** | `src/modules/authorization/domain/hierarchy.ts` | Cycle-safe ancestor and descendant tree traversal, org scope matching functions. |

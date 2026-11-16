@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>VAB Intelligence — Đăng nhập</title>
+  <script>
+    (() => {
+      let preference = 'system';
+      try { preference = localStorage.getItem('vab-login-design-theme') || 'system'; } catch {}
+      if (!['light','dark','system'].includes(preference)) preference = 'system';
+      const theme = preference === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : preference;
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.dataset.preference = preference;
+      document.documentElement.style.colorScheme = theme;
+    })();
+  </script>
+  <style>
+    :root{--bg:#f2f6fc;--surface:#fff;--surface-soft:#f7f9fd;--ink:#142b4d;--muted:#61718a;--subtle:#72829a;--line:#d8e2ef;--input-line:#c1cfe1;--blue:#1756a9;--blue-hover:#10458d;--on-blue:#fff;--focus:#287bd2;--halo:#d6e6fa;--halo-cyan:#ddf0f5;--art-line:#88aada;--art-fill:#e2ecf9;--error:#af2638;--error-bg:#fff0f2;--error-line:#efb8c1;--success:#176646;--success-bg:#ebf7f0;--shadow:0 18px 70px #1c42670d,0 2px 5px #102d5c05;--ease:cubic-bezier(.2,.8,.2,1)}
+    :root[data-theme=dark]{--bg:#0b1423;--surface:#111f33;--surface-soft:#15253c;--ink:#e7eef8;--muted:#acbdd5;--subtle:#9aacc6;--line:#2b3d55;--input-line:#435875;--blue:#73b5ff;--blue-hover:#95c8ff;--on-blue:#0a203c;--focus:#8bc2ff;--halo:#142c4c;--halo-cyan:#0e2e3d;--art-line:#355d87;--art-fill:#172f4b;--error:#ffb6c0;--error-bg:#36232e;--error-line:#784452;--success:#9ce1bd;--success-bg:#163429;--shadow:0 18px 70px #00000020,0 2px 5px #00000015}
+    *{box-sizing:border-box}body{margin:0;min-height:100svh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}button,input,select{font:inherit}button,select{cursor:pointer}button:disabled{cursor:default}h1,p{margin:0}button,a,input,select{-webkit-tap-highlight-color:transparent}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:4px}.theme-ready body,.theme-ready .login-card,.theme-ready input,.theme-ready select,.theme-ready button,.theme-ready .ambient-tile,.theme-ready .review-bar{transition:background-color 180ms var(--ease),color 180ms var(--ease),border-color 180ms var(--ease)}
+    .ambient{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-1}.halo{position:absolute;width:680px;height:680px;background:radial-gradient(ellipse,var(--halo),transparent 68%);left:calc(50% - 630px);top:calc(50% - 410px)}.halo.second{background:radial-gradient(ellipse,var(--halo-cyan),transparent 68%);left:auto;right:calc(50% - 650px);top:auto;bottom:calc(50% - 410px)}.art{position:absolute;left:50%;top:50%;width:1320px;height:850px;transform:translate(-50%,-50%);fill:none;stroke:var(--art-line);stroke-width:1;opacity:.55}.art .strong{stroke-width:1.4}.art .node{fill:var(--bg);stroke:var(--art-line)}.ambient-tile{position:absolute;display:flex;align-items:center;gap:12px;padding:15px 20px;border:1px solid var(--line);background:var(--surface);border-radius:13px;color:var(--muted);font-size:12px;box-shadow:0 6px 24px #102d5c03}.ambient-tile svg{width:27px;height:29px;flex-shrink:0;fill:none;stroke:var(--blue);stroke-width:1.4}.tile-left{left:calc(50% - 525px);top:calc(50% - 122px);transform:rotate(-7deg);animation:drift-left 14s ease-in-out infinite}.tile-right{right:calc(50% - 527px);top:calc(50% + 96px);transform:rotate(6deg);animation:drift-right 16s ease-in-out infinite}.ambient-kicker{position:absolute;left:calc(50% - 510px);top:calc(50% + 40px);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);opacity:.8}.dot{position:absolute;width:6px;height:6px;border-radius:50%;background:var(--blue);opacity:.3}.dot.one{left:calc(50% - 370px);top:calc(50% + 245px)}.dot.two{right:calc(50% - 410px);top:calc(50% - 230px)}@keyframes drift-left{50%{transform:translateY(-12px) rotate(-5deg)}}@keyframes drift-right{50%{transform:translateY(12px) rotate(4deg)}}
+    .topbar{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:16px;width:100%;max-width:1500px;margin:0 auto;padding:24px 38px 16px}.product{display:flex;gap:9px;align-items:center;font-size:13px;font-weight:600;letter-spacing:-.015em}.product svg{width:22px;height:24px;fill:none;stroke:var(--blue);stroke-width:1.6}.top-controls{display:flex;align-items:center;gap:9px}.theme-select{min-height:38px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:7px 29px 7px 11px;font-size:12px;max-width:155px}.motion-toggle{min-height:38px;width:38px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted)}.motion-toggle svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}.motion-toggle:hover{color:var(--blue)}.stage{display:grid;place-items:center;flex:1;padding:25px 20px 31px;position:relative}.login-card{width:100%;max-width:432px;background:var(--surface);border:1px solid var(--line);border-radius:21px;padding:29px 35px 25px;box-shadow:var(--shadow);animation:card-enter 360ms var(--ease) both}.brand{text-align:center;margin-bottom:23px}.bank-logo{width:80px;height:80px;display:block;margin:0 auto 17px;object-fit:contain}.eyebrow{font-size:10px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;color:var(--blue);margin-bottom:8px}h1{font-size:25px;font-weight:650;letter-spacing:-.03em;line-height:1.3}.intro{font-size:12px;color:var(--muted);margin-top:9px}.field{margin-top:17px}.field-label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:7px}.field label{font-size:12px;font-weight:600}.input-wrap{position:relative;display:flex;align-items:center}.input-icon{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:18px;height:18px;fill:none;stroke:var(--subtle);stroke-width:1.6;pointer-events:none}input{width:100%;min-width:0;min-height:46px;border:1px solid var(--input-line);border-radius:8px;background:var(--surface-soft);color:var(--ink);padding:10px 12px 10px 40px;font-size:14px}input::placeholder{color:var(--subtle);opacity:1}input:hover{border-color:var(--blue)}input:focus{border-color:var(--focus)}input[aria-invalid=true]{border-color:var(--error)}input:disabled{opacity:.75}.password-input{padding-right:48px}.show-password{position:absolute;right:3px;top:3px;min-width:40px;min-height:40px;display:grid;place-items:center;background:transparent;border:0;border-radius:6px;color:var(--muted)}.show-password svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5}.show-password:hover{background:var(--art-fill);color:var(--blue)}.field-error{font-size:11px;line-height:1.4;color:var(--error);margin-top:5px;min-height:0}.field-error:empty{display:none}.caps{font-size:11px;color:var(--muted);margin-top:6px}.help-row{text-align:right;margin-top:10px}.text-button{background:transparent;border:0;padding:3px 0;min-height:30px;font-size:11px;color:var(--muted)}.text-button:hover{color:var(--blue);text-decoration:underline}.feedback-space{min-height:47px;display:flex;align-items:center;padding:5px 0 7px}.feedback{width:100%;font-size:11px;line-height:1.5;color:var(--error);border:1px solid var(--error-line);background:var(--error-bg);padding:8px 10px;border-radius:7px}.feedback:empty{display:none}.feedback[data-kind=success]{color:var(--success);border-color:var(--success);background:var(--success-bg)}.submit{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:46px;padding:11px 14px;border:1px solid transparent;border-radius:8px;background:var(--blue);color:var(--on-blue);font-size:13px;font-weight:600}.submit:hover:not(:disabled){background:var(--blue-hover)}.submit:active:not(:disabled){transform:translateY(1px)}.submit:disabled{opacity:.8}.spinner{width:15px;height:15px;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}.spinner[hidden]{display:none}.secure-note{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--muted);font-size:10px;margin-top:18px}.secure-note svg{width:13px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5}.card-bottom{border-top:1px solid var(--line);padding-top:16px;margin-top:20px;text-align:center;font-size:10px;color:var(--muted)}.footer{text-align:center;font-size:10px;color:var(--muted);padding:0 16px 18px}.review-bar{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:14px;border-top:1px solid var(--line);padding:11px 24px;background:var(--surface);font-size:11px;color:var(--muted);flex-wrap:wrap}.review-title{display:flex;align-items:center;gap:9px}.review-badge{font-size:10px;letter-spacing:.05em;text-transform:uppercase;background:var(--art-fill);color:var(--blue);border-radius:4px;padding:3px 6px}.review-controls{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.review-controls select{background:var(--surface);border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:5px 24px 5px 8px;min-height:32px;font-size:11px}.review-controls button{color:var(--blue);border:0;background:transparent;min-height:32px;padding:4px;font-size:11px}.review-controls a{color:var(--muted);font-size:11px}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}@keyframes card-enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}@keyframes spin{to{transform:rotate(360deg)}}
+    dialog{width:min(380px,calc(100% - 32px));padding:25px;border:1px solid var(--line);border-radius:15px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}dialog::backdrop{background:#071a34a6}dialog h2{font-size:18px;margin:0 0 12px}dialog p{font-size:13px;color:var(--muted)}dialog button{margin-top:20px;min-height:40px;border:0;border-radius:7px;background:var(--blue);color:var(--on-blue);padding:8px 18px;font-size:12px}.paused .ambient-tile{animation-play-state:paused}.paused .motion-toggle{color:var(--blue);border-color:var(--blue)}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}@media(max-width:1100px){.ambient-tile{opacity:.7}.tile-left{left:calc(50% - 470px)}.tile-right{right:calc(50% - 470px)}}@media(max-width:900px){.ambient-tile,.ambient-kicker,.dot{display:none}.art{opacity:.3}.halo{left:calc(50% - 600px)}.topbar{padding:20px 24px 10px}}@media(max-width:500px){.topbar{padding:15px 16px 8px;gap:8px}.product{font-size:11px;gap:5px}.product svg{width:19px;height:21px}.theme-select{font-size:11px;max-width:130px;padding:7px 20px 7px 8px}.top-controls{gap:6px}.motion-toggle{width:34px;min-height:36px}.stage{padding:22px 16px 23px}.login-card{padding:25px 24px 22px;border-radius:17px}.bank-logo{width:72px;height:72px;margin-bottom:15px}.brand{margin-bottom:22px}h1{font-size:23px}.intro{font-size:11px}input{font-size:16px;min-height:48px}.field{margin-top:16px}.submit{min-height:48px}.review-bar{padding:12px 16px;gap:9px}.review-title{flex-wrap:wrap;gap:5px}.review-controls{width:100%;gap:7px}.review-controls a{margin-left:auto}.footer{font-size:9px;padding-bottom:15px}.art{width:970px}.eyebrow{font-size:9px}.card-bottom{font-size:10px}}@media(max-width:350px){.product span{max-width:73px;line-height:1.3}.topbar{padding-inline:12px}.top-controls{gap:4px}.theme-select{max-width:121px}.login-card{padding:23px 19px}.stage{padding-inline:12px}.review-controls{column-gap:6px}.review-controls a{margin-left:0}}
+    body{isolation:isolate}
+    .login-card{padding:26px 32px 23px}
+    .brand{margin-bottom:20px}
+    .bank-logo{position:relative;width:132px;height:92.8px;margin:0 auto 14px}
+    .eyebrow{margin-bottom:11px}
+    .greeting-frame{display:block;min-height:0;overflow:visible}
+    .greeting-frame h1{font-size:24px;max-width:100%;text-wrap:balance}
+    .greeting-date-row{display:flex;justify-content:center;align-items:center;margin-top:9px}
+    .greeting-date{font-size:13px;line-height:1.5;font-weight:500;color:var(--muted);margin:0}
+    .intro{margin-top:6px}
+    .field{margin-top:0}
+    .field+.field{margin-top:17px}
+    .field-label{margin-bottom:6px}
+    .field-label .text-button{min-height:20px;padding:0}
+    .field-error{min-height:0;line-height:1.45;margin-top:4px}
+    .field-error:empty{display:none}
+    .feedback-space{min-height:0;padding:0;margin:12px 0 0}
+    .feedback-space:has(.feedback:empty),.feedback-space:has(.feedback[data-kind=success]){display:none}
+    .submit{margin-top:17px}
+    .secure-note{margin-top:14px}
+    .card-bottom{margin-top:15px;padding-top:12px}
+    @media(max-width:500px){.login-card{padding:24px 24px 21px}.bank-logo{width:120px;height:84.36px;margin-bottom:13px}.greeting-frame h1{font-size:22px}.brand{margin-bottom:19px}.field+.field{margin-top:16px}}
+    @media(max-width:350px){.login-card{padding:22px 19px 20px}}
+    [hidden]{display:none!important}
+    .login-screen{display:flex;flex-direction:column;flex:1;min-width:0;isolation:isolate}
+    body.is-transitioning,body.chat-open{overflow:hidden}
+    body.chat-open .review-bar{position:fixed;bottom:0;left:0;right:0;z-index:7}
+    .chat-screen{position:fixed;inset:0 0 var(--review-height,54px);z-index:4;display:flex;background:var(--bg);color:var(--ink);overflow:hidden}
+    .chat-sidebar{width:232px;flex-shrink:0;background:#102d5c;color:#e9f1ff;padding:21px 14px 15px;display:flex;flex-direction:column;border-right:1px solid #ffffff13}
+    .chat-brand{display:flex;align-items:center;gap:13px;padding:1px 9px 24px}
+    .chat-brand .bank-logo{--ink:#f5f8ff;width:64px;height:45px;flex-shrink:0;margin:0}
+    .chat-brand strong{font-size:12px;line-height:1.4;font-weight:600}
+    .chat-brand small{display:block;color:#adc4e3;font-size:10px;font-weight:400;margin-top:3px}
+    .chat-new{border:1px solid #ffffff24;background:#1756a9;color:#fff;min-height:41px;border-radius:9px;font-size:12px;font-weight:500;padding:9px 12px;text-align:left;margin-bottom:17px}
+    .chat-nav{display:grid;gap:4px}
+    .chat-nav-item{display:flex;align-items:center;gap:11px;padding:10px 12px;color:#c5d6ec;font-size:12px;border-radius:7px}
+    .chat-nav-item.active{background:#ffffff14;color:#fff}
+    .chat-nav-item img{width:19px;height:21px;filter:brightness(0) invert(1);opacity:.85}
+    .chat-nav-note{margin-top:auto;padding:18px 10px 3px;color:#a9bfdd;font-size:10px}
+    .chat-main{display:flex;flex:1;min-width:0;flex-direction:column}
+    .chat-topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;background:var(--surface);border-bottom:1px solid var(--line);padding:12px 23px;min-height:63px;flex-shrink:0}
+    .chat-topbar strong{font-size:13px;font-weight:600}
+    .chat-top-actions{display:flex;align-items:center;gap:10px}
+    .chat-avatar{width:29px;height:29px;display:grid;place-items:center;border-radius:50%;background:var(--blue);color:var(--on-blue);font-size:10px}
+    .chat-scroll{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;padding:27px 26px}
+    .chat-welcome{max-width:740px;width:100%;margin:auto;padding:20px 0}
+    .chat-signature{width:38px;height:41px;fill:none;stroke:var(--blue);stroke-width:1.6;margin-bottom:16px}
+    .chat-welcome h1{font-size:27px;line-height:1.35;letter-spacing:-.03em;font-weight:600}
+    .chat-welcome h1:focus{outline:none}
+    .chat-welcome>p{font-size:13px;color:var(--muted);margin-top:9px}
+    .chat-tasks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin-top:27px}
+    .chat-task{display:flex;gap:13px;align-items:center;text-align:left;padding:16px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--ink);min-width:0}
+    .chat-task:hover{border-color:var(--blue);background:var(--surface-soft)}
+    .chat-task svg{width:28px;height:30px;fill:none;stroke:var(--blue);stroke-width:1.6;flex-shrink:0}
+    .chat-task strong{display:block;font-size:12px;font-weight:600}
+    .chat-task small{display:block;font-size:11px;color:var(--muted);margin-top:3px}
+    .chat-composer-area{padding:0 24px 18px;flex-shrink:0}
+    .chat-composer{max-width:780px;width:100%;margin:0 auto;border:1px solid var(--input-line);background:var(--surface);border-radius:14px;padding:12px 13px 9px}
+    .chat-composer:focus-within{border-color:var(--blue)}
+    .chat-composer textarea{display:block;resize:none;width:100%;min-height:45px;max-height:100px;border:0;background:transparent;color:var(--ink);padding:4px 3px;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+    .chat-composer textarea:focus{outline:none}
+    .chat-composer textarea::placeholder{color:var(--muted)}
+    .chat-composer-tools{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px}
+    .chat-composer-tools small{color:var(--muted);font-size:10px}
+    .chat-send{width:32px;height:32px;border-radius:9px;border:0;background:var(--blue);color:var(--on-blue);font-size:19px}
+    .chat-send:disabled{opacity:.4}
+    .chat-thread{width:100%;max-width:740px;margin:0 auto}
+    .chat-bubble{font-size:13px;line-height:1.65;padding:13px 15px;border-radius:12px;margin:14px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+    .chat-bubble.user{margin-left:auto;max-width:85%;background:var(--art-fill)}
+    .chat-bubble.assistant{background:var(--surface);border:1px solid var(--line)}
+    .chat-bubble.assistant strong{display:block;font-size:12px;color:var(--blue);margin-bottom:8px}
+    .chat-screen .theme-select{max-width:145px}
+    @media(max-width:900px){.chat-sidebar{width:196px}.chat-brand{gap:9px;padding-inline:2px}.chat-brand strong{font-size:11px}.chat-brand .bank-logo{width:54px;height:38px}.chat-scroll{padding:23px}.chat-welcome h1{font-size:24px}}
+    @media(max-width:680px){.chat-sidebar{display:none}.chat-topbar{padding:11px 16px}.chat-scroll{padding:20px 18px}.chat-welcome{padding:10px 0}.chat-welcome h1{font-size:23px}.chat-welcome>p{font-size:12px}.chat-tasks{gap:9px;margin-top:22px}.chat-task{padding:12px;gap:10px}.chat-task strong{font-size:11px}.chat-task small{font-size:10px}.chat-task svg{width:24px;height:26px}.chat-composer-area{padding:0 16px 13px}.chat-composer textarea{font-size:16px}.chat-screen .theme-select{max-width:130px}}
+    @media(max-width:420px){.chat-tasks{grid-template-columns:1fr}.chat-task{padding:11px 13px}.chat-task small{display:none}.chat-welcome h1{font-size:22px}.chat-signature{width:31px;height:33px;margin-bottom:13px}.chat-composer-tools small{font-size:9px}}
+  </style>
+  <link rel="stylesheet" href="chat-preview.css">
+</head>
+<body>
+  <div class="login-screen" id="login-screen">
+  <div class="ambient" aria-hidden="true">
+    <div class="halo"></div><div class="halo second"></div>
+    <svg class="art" viewBox="0 0 1320 850"><path d="M40 135h210l410 580 410-580h210"/><path d="M100 135 660 770l560-635"/><path d="m170 80 490 635 490-635"/><path d="M0 400h240l105-145h630l105 145h240" opacity=".6"/><path d="M0 480h205l125 180h660l125-180h205" opacity=".6"/><circle class="node" cx="240" cy="400" r="5"/><circle class="node" cx="1080" cy="400" r="5"/><circle class="node" cx="330" cy="660" r="4"/><circle class="node" cx="990" cy="660" r="4"/><path class="strong" d="m110 135 50 65m1040-65-50 65"/></svg>
+    <div class="ambient-tile tile-left"><svg viewBox="0 0 32 34"><path d="M6 27V5h13l5 5v5M19 5v6h5M10 12h5M10 17h5M10 22h3m6 0 3 3 6-8"/></svg><span>Tri thức nội bộ</span></div>
+    <div class="ambient-tile tile-right"><svg viewBox="0 0 32 34"><path d="M5 7h7v6H5ZM20 7h7v6h-7ZM12 22h8v6h-8ZM8.5 13v5h15v-5M16 18v4m-2.5-13.5 2.5 5 2.5-5"/></svg><span>Kết nối công việc</span></div>
+    <span class="ambient-kicker">V-Line / Intelligence</span><i class="dot one"></i><i class="dot two"></i>
+  </div>
+  <header class="topbar">
+    <div class="product"><svg viewBox="0 0 32 34" aria-hidden="true"><path d="M5 8h7l4 9 4-9h7l-11 19Z"/><path d="m5 8 11 19M20 8h7l-5 9"/></svg><span>VAB Intelligence</span></div>
+    <div class="top-controls"><button class="motion-toggle" id="motion-toggle" type="button" aria-label="Tạm dừng chuyển động nền" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path id="motion-glyph" d="M7 5v10M13 5v10"/></svg></button><label class="sr-only" for="theme">Giao diện</label><select class="theme-select" id="theme"><option value="system">Theo hệ thống</option><option value="light">Sáng</option><option value="dark">Tối</option></select></div>
+  </header>
+  <main class="stage">
+    <section class="login-card" aria-labelledby="login-title">
+      <div class="brand"><!-- bank-logo:start --><svg class="bank-logo" viewBox="100 134 404 284" role="img" aria-label="VietABank" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <image id="bank-pixels" width="600" height="600" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAlgAAAJYCAIAAAAxBA+LAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAAyZpVFh0WE1MOmNvbS5hZG9iZS54bXAAAAAAADw/eHBhY2tldCBiZWdpbj0i77u/IiBpZD0iVzVNME1wQ2VoaUh6cmVTek5UY3prYzlkIj8+IDx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9IkFkb2JlIFhNUCBDb3JlIDUuNi1jMTQ1IDc5LjE2MzQ5OSwgMjAxOC8wOC8xMy0xNjo0MDoyMiAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iIHhtbG5zOnN0UmVmPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvc1R5cGUvUmVzb3VyY2VSZWYjIiB4bWxuczp4bXA9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8iIHhtcE1NOkRvY3VtZW50SUQ9InhtcC5kaWQ6OEE0QkVCRjcxMjAwMTFFQkJDQkNBRThGMzg4NzMxOTAiIHhtcE1NOkluc3RhbmNlSUQ9InhtcC5paWQ6OEE0QkVCRjYxMjAwMTFFQkJDQkNBRThGMzg4NzMxOTAiIHhtcDpDcmVhdG9yVG9vbD0iQWRvYmUgUGhvdG9zaG9wIENDIDIwMTkgKFdpbmRvd3MpIj4gPHhtcE1NOkRlcml2ZWRGcm9tIHN0UmVmOmluc3RhbmNlSUQ9InhtcC5paWQ6RkJFRURFRjQwOTVFMTFFQjg4MkY4MUUyNkUzMzU0RDQiIHN0UmVmOmRvY3VtZW50SUQ9InhtcC5kaWQ6RkJFRURFRjUwOTVFMTFFQjg4MkY4MUUyNkUzMzU0RDQiLz4gPC9yZGY6RGVzY3JpcHRpb24+IDwvcmRmOlJERj4gPC94OnhtcG1ldGE+IDw/eHBhY2tldCBlbmQ9InIiPz6rJfZjAAAp7klEQVR42uzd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"/>
+    <filter id="bank-mark-alpha" x="0" y="0" width="600" height="600" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0.838815789474 0 -0.838815789474 0 0.351973684211"/><feComponentTransfer><feFuncA type="linear" slope="1.111111111111" intercept="-0.111111111111"/></feComponentTransfer></filter>
+    <filter id="bank-type-alpha" x="0" y="0" width="600" height="600" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 1.363636363636 0 0 -0.363636363636"/><feComponentTransfer><feFuncA type="linear" slope="1.111111111111" intercept="-0.111111111111"/></feComponentTransfer></filter>
+    <mask id="bank-mark" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="350" style="mask-type:alpha"><use href="#bank-pixels" filter="url(#bank-mark-alpha)"/></mask>
+    <mask id="bank-type" maskUnits="userSpaceOnUse" x="0" y="350" width="600" height="100" style="mask-type:alpha"><use href="#bank-pixels" filter="url(#bank-type-alpha)"/></mask>
+  </defs>
+  <rect class="bank-logo-mark" width="600" height="350" fill="#ec2027" mask="url(#bank-mark)"/>
+  <rect class="bank-logo-type" y="350" width="600" height="100" fill="var(--ink)" mask="url(#bank-type)"/>
+</svg><!-- bank-logo:end --><p class="eyebrow">Không gian làm việc AI nội bộ</p><div class="greeting-frame"><h1 id="login-title">Chào mừng trở lại</h1></div><div class="greeting-date-row"><time class="greeting-date" id="greeting-date"></time></div><p class="intro">Đăng nhập để tiếp tục cùng VAB Intelligence.</p></div>
+      <form id="login-form" novalidate>
+        <div class="field"><div class="field-label"><label for="email">Email nội bộ</label></div><div class="input-wrap"><svg class="input-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 6 9 7 9-7"/></svg><input id="email" type="email" autocomplete="off" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="ten.cua.ban@vab.com.vn" aria-describedby="email-error" required></div><p class="field-error" id="email-error"></p></div>
+        <div class="field"><div class="field-label"><label for="password">Mật khẩu</label><button class="text-button" id="help" type="button" aria-label="Cần hỗ trợ đăng nhập?">Cần hỗ trợ?</button></div><div class="input-wrap"><svg class="input-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg><input class="password-input" id="password" type="password" autocomplete="off" placeholder="Nhập mật khẩu của bạn" aria-describedby="password-error caps-warning" required><button class="show-password" id="show-password" type="button" aria-label="Hiện mật khẩu" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path id="eye-strike" d="m3 3 18 18" hidden/></svg></button></div><p class="field-error" id="password-error"></p><p class="caps" id="caps-warning" hidden>Caps Lock đang bật.</p></div>
+        <div class="feedback-space"><p class="feedback" id="feedback" role="status" aria-live="polite"></p></div>
+        <button class="submit" id="submit" type="submit"><span class="spinner" id="spinner" aria-hidden="true" hidden></span><span id="submit-label">Đăng nhập</span><span id="submit-arrow" aria-hidden="true">→</span></button>
+      </form>
+      <p class="secure-note"><svg viewBox="0 0 20 22" aria-hidden="true"><path d="m10 2 7 3v6c0 5-7 9-7 9S3 16 3 11V5Z"/><path d="m6.5 10.5 2.5 2.5 4.5-5"/></svg>Dành cho cán bộ nhân viên VietABank</p>
+      <p class="card-bottom">Tri thức nội bộ. Kết nối công việc.</p>
+    </section>
+  </main>
+  <footer class="footer">© 2026 Ngân hàng TMCP Việt Á</footer>
+  </div>
+  <section class="chat-screen" id="chat-screen" aria-label="Giao diện chat minh họa" hidden inert>
+    <button class="chat-menu-backdrop" id="chat-menu-backdrop" type="button" aria-label="Đóng menu điều hướng" hidden></button>
+    <aside class="chat-sidebar" id="chat-sidebar" aria-label="Điều hướng VAB AI"><div class="chat-brand"><span id="chat-bank-logo"></span><strong>VAB Intelligence<small>Trợ lý công việc nội bộ</small></strong><button class="mobile-menu-close" id="chat-menu-close" type="button" aria-label="Đóng menu">×</button></div><button class="chat-new" id="chat-new" type="button" aria-label="Cuộc hội thoại mới"><span aria-hidden="true">＋</span><span class="sidebar-label">Cuộc hội thoại mới</span></button><nav class="chat-nav" id="chat-nav" aria-label="Điều hướng chính"><span class="chat-nav-marker" id="chat-nav-marker" aria-hidden="true"></span><button class="chat-nav-item active" data-chat-page="assistant" type="button" aria-label="Hỏi trợ lý" aria-current="page"><img src="assets/a-assistant.svg" alt=""><span class="sidebar-label">Hỏi trợ lý</span></button><button class="chat-nav-item" data-chat-page="knowledge" type="button" aria-label="Kho tri thức"><img src="assets/a-procedure.svg" alt=""><span class="sidebar-label">Kho tri thức</span></button><button class="chat-nav-item" data-chat-page="cases" type="button" aria-label="Tình huống"><img src="assets/a-case-analysis.svg" alt=""><span class="sidebar-label">Tình huống</span></button><button class="chat-nav-item" data-chat-page="history" type="button" aria-label="Lịch sử hội thoại"><img src="assets/a-summary.svg" alt=""><span class="sidebar-label">Lịch sử hội thoại</span></button></nav><div class="chat-recent" id="chat-recent" hidden><p>Gần đây</p><div id="chat-recent-list"></div></div><div class="chat-sidebar-bottom"><button class="chat-profile" id="chat-account-button" type="button" aria-label="Mở menu tài khoản" aria-haspopup="menu" aria-controls="chat-account-menu" aria-expanded="false"><span class="chat-avatar" aria-hidden="true">AN</span><span class="sidebar-label"><strong>An Nguyễn</strong><small>Nhân viên · Tài khoản mẫu</small></span></button><button class="chat-collapse" id="chat-collapse" type="button" aria-label="Thu gọn thanh điều hướng" aria-expanded="true"><span aria-hidden="true">⇤</span><span class="sidebar-label">Thu gọn menu</span></button></div></aside>
+    <main class="chat-main" id="chat-main"><header class="chat-topbar"><div class="chat-top-left"><button class="chat-menu-button" id="chat-menu-button" type="button" aria-label="Mở menu điều hướng" aria-controls="chat-sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><strong id="chat-page-title">Hỏi trợ lý</strong></div><div class="chat-top-actions"><button class="chat-avatar chat-account-mobile" id="chat-account-mobile" type="button" aria-label="Mở menu tài khoản" aria-haspopup="menu" aria-controls="chat-account-menu" aria-expanded="false">AN</button></div></header>
+      <div class="chat-scroll" id="chat-scroll"><div class="chat-welcome" id="chat-welcome"><svg class="chat-signature" viewBox="0 0 32 34" aria-hidden="true"><path d="M5 8h7l4 9 4-9h7l-11 19Z"/><path d="m5 8 11 19M20 8h7l-5 9"/></svg><h1 id="chat-title" tabindex="-1">Hôm nay bạn cần hỗ trợ gì?</h1><p>Tra cứu quy trình, làm việc với tài liệu và xử lý tình huống cùng VAB.</p><div class="chat-tasks">
+        <button class="chat-task" type="button" data-chat-query="Tra cứu quy trình xác minh thông tin khách hàng"><svg viewBox="0 0 32 34" aria-hidden="true"><path d="M6 27V5h13l5 5v5M19 5v6h5M10 12h5M10 17h5M10 22h3m6 0 3 3 6-8"/></svg><span><strong>Tra cứu quy trình</strong><small>Tìm căn cứ cho công việc</small></span></button>
+        <button class="chat-task" type="button" data-chat-query="Tôi muốn tóm tắt nội dung một tài liệu"><svg viewBox="0 0 32 34" aria-hidden="true"><path d="M6 27V5h14l5 5v17ZM20 5v6h5M10 14h11M10 18h8m-7 4 3 3 7-5"/></svg><span><strong>Tóm tắt tài liệu</strong><small>Nắm nhanh nội dung chính</small></span></button>
+        <button class="chat-task" type="button" data-chat-query="Tôi muốn phân tích một tình huống nghiệp vụ"><svg viewBox="0 0 32 34" aria-hidden="true"><path d="M5 7h7v6H5ZM20 7h7v6h-7ZM12 22h8v6h-8ZM8.5 13v5h15v-5M16 18v4m-2.5-13.5 2.5 5 2.5-5"/></svg><span><strong>Phân tích tình huống</strong><small>Xác định bước tiếp theo</small></span></button>
+        <button class="chat-task" type="button" data-chat-query="Tôi muốn so sánh hai văn bản"><svg viewBox="0 0 32 34" aria-hidden="true"><path d="M3 24V5h10l3 3M19 8V5h7l3 3v19H19M7 11h5M7 15h5M23 12h2M23 16h2m-14 7 5 5 5-5M16 17v11"/></svg><span><strong>So sánh văn bản</strong><small>Đối chiếu điểm khác biệt</small></span></button>
+      </div><p class="chat-hint">Chọn tác vụ hoặc nhập câu hỏi để bắt đầu.</p></div><div class="chat-thread" id="chat-thread" aria-live="polite" hidden></div><div class="chat-workspace" id="chat-workspace" hidden></div></div>
+      <div class="chat-composer-area"><form class="chat-composer" id="chat-form"><label class="sr-only" for="chat-input">Tin nhắn cho trợ lý</label><textarea id="chat-input" rows="2" placeholder="Hỏi Trợ lý VAB…"></textarea><div class="chat-composer-tools"><small>Tra cứu tri thức · Làm việc cùng tài liệu</small><button class="chat-send" id="chat-send" type="submit" aria-label="Gửi tin nhắn mẫu" disabled>↑</button></div></form></div>
+    </main>
+  </section>
+  <div class="chat-account-menu" id="chat-account-menu" role="menu" aria-label="Tài khoản An Nguyễn" hidden>
+    <div class="account-menu-summary" role="presentation"><strong>An Nguyễn</strong><small>Nhân viên · Tài khoản mẫu</small></div>
+    <button class="account-menu-item" id="chat-settings" type="button" role="menuitem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 3-.7 3-2.1 1.2-3-.8-2 3.5 2.3 2.1v2.4l-2.3 2.1 2 3.5 3-.8 2.1 1.2.7 3h4l.7-3 2.1-1.2 3 .8 2-3.5-2.3-2.1V12l2.3-2.1-2-3.5-3 .8L14.7 6 14 3Z"/><circle cx="12" cy="13" r="3"/></svg><span>Cài đặt</span></button>
+    <button class="account-menu-item account-menu-logout" id="chat-logout" type="button" role="menuitem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6M10 12h11m-4-4 4 4-4 4"/></svg><span>Đăng xuất</span></button>
+  </div>
+  <dialog class="workspace-drawer settings-drawer" id="chat-settings-dialog" aria-labelledby="chat-settings-title">
+    <header class="workspace-drawer-header"><div><small>VAB Intelligence</small><h2 id="chat-settings-title">Cài đặt</h2></div><button class="drawer-close" type="button" data-close-drawer aria-label="Đóng cài đặt">×</button></header>
+    <div class="workspace-drawer-body">
+      <section class="settings-account"><span class="chat-avatar" aria-hidden="true">AN</span><div><strong>An Nguyễn</strong><p>Tài khoản minh họa · Nhân viên</p></div></section>
+      <section class="settings-section"><h3>Giao diện</h3><p>Áp dụng cho cả đăng nhập và không gian làm việc.</p><label class="settings-label" for="chat-theme">Chế độ màu</label><select class="theme-select" id="chat-theme"><option value="system">Theo hệ thống</option><option value="light">Sáng</option><option value="dark">Tối</option></select><div class="theme-samples" aria-hidden="true"><div class="theme-sample light-sample"><span></span><i></i><i></i></div><div class="theme-sample dark-sample"><span></span><i></i><i></i></div></div></section>
+      <section class="settings-section"><h3>Chuyển động</h3><label class="motion-setting"><span><strong>Giảm chuyển động</strong><small>Chuyển màn hình ngay, giữ các điều khiển hoạt động.</small></span><input id="chat-motion-reduce" type="checkbox"></label><p id="motion-setting-note">Các hiệu ứng trượt và phản hồi nhỏ đang bật.</p></section>
+      <section class="settings-section"><h3>Soạn tin nhắn</h3><p>Nhấn Enter để gửi. Dùng Shift + Enter khi muốn xuống dòng.</p></section>
+    </div>
+  </dialog>
+  <dialog class="workspace-drawer source-drawer" id="chat-source-dialog" aria-labelledby="chat-source-title"><header class="workspace-drawer-header"><div><small>Căn cứ minh họa</small><h2 id="chat-source-title">Nguồn tham khảo</h2></div><button class="drawer-close" type="button" data-close-drawer aria-label="Đóng nguồn">×</button></header><div class="workspace-drawer-body"><div class="source-document"><svg viewBox="0 0 32 34" aria-hidden="true"><path d="M6 27V5h13l5 5v5M19 5v6h5M10 12h5M10 17h5M10 22h3m6 0 3 3 6-8"/></svg><div><h3 id="source-document-name">Quy trình xác minh khách hàng</h3><p>Phiên bản 02 · Vận hành · Tài liệu mẫu</p></div></div><div class="source-tabs" role="tablist" aria-label="Nội dung nguồn"><button id="source-excerpt-tab" type="button" role="tab" aria-selected="true" aria-controls="source-excerpt-panel" data-source-tab="0">Trích đoạn</button><button id="source-info-tab" type="button" role="tab" aria-selected="false" aria-controls="source-info-panel" tabindex="-1" data-source-tab="1">Thông tin tài liệu</button><span id="source-tab-indicator" aria-hidden="true"></span></div><section id="source-excerpt-panel" class="source-panel" role="tabpanel" aria-labelledby="source-excerpt-tab"><span class="source-location">Trang 04 · Mục 2</span><blockquote>Đối chiếu thông tin định danh của khách hàng. Nếu có dữ liệu chưa khớp, bổ sung thông tin và chuyển đầu mối có thẩm quyền xem xét trước khi tiếp tục.</blockquote><p class="source-context">Trích đoạn mẫu để thử cách đọc căn cứ cùng câu trả lời.</p></section><section id="source-info-panel" class="source-panel" role="tabpanel" aria-labelledby="source-info-tab" hidden><div class="motion-rhythm"><span>Phiên bản</span><strong>02</strong></div><div class="motion-rhythm"><span>Phòng ban</span><strong>Vận hành</strong></div><div class="motion-rhythm"><span>Vị trí</span><strong>Trang 04 · Mục 2</strong></div><p class="source-context">Nội dung minh họa thiết kế, chưa kết nối kho tài liệu thật.</p></section></div></dialog>
+  <aside class="review-bar" aria-label="Điều khiển bản xem thử"><div class="review-title"><span class="review-badge">Bản thiết kế</span><span>Dùng dữ liệu giả để thử · Chưa kết nối đăng nhập thật</span></div><div class="review-controls"><label for="scenario">Kết quả mô phỏng</label><select id="scenario"><option value="invalid">Sai thông tin</option><option value="network">Mất kết nối</option><option value="success">Thành công</option></select><button type="button" id="try-transition">Thử chuyển cảnh →</button><button type="button" id="reset">Đặt lại</button><a href="motion-preview.html">V-Line & chuyển động ↗</a></div></aside>
+  <dialog id="help-dialog" aria-labelledby="help-title"><h2 id="help-title">Hỗ trợ đăng nhập</h2><p>Liên hệ quản trị viên IT nội bộ để được hỗ trợ tài khoản hoặc cấp lại mật khẩu.</p><p style="margin-top:12px">Bản thiết kế sẽ dùng kênh hỗ trợ chính thức của ngân hàng khi tích hợp.</p><button id="close-help" type="button">Đã hiểu</button></dialog>
+  <script id="login-interactions">
+    const page = document.documentElement;
+    const themeSelect = document.getElementById('theme');
+    const colorPreference = matchMedia('(prefers-color-scheme: dark)');
+    const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+    const motionButton = document.getElementById('motion-toggle');
+    const loginCard = document.querySelector('.login-card');
+    loginCard.addEventListener('animationend', () => { loginCard.style.animation = 'none'; }, { once: true });
+    const form = document.getElementById('login-form');
+    const email = document.getElementById('email');
+    const password = document.getElementById('password');
+    const visibilityButton = document.getElementById('show-password');
+    const feedback = document.getElementById('feedback');
+    const scenario = document.getElementById('scenario');
+    const submit = document.getElementById('submit');
+    const help = document.getElementById('help-dialog');
+    const loginScreen = document.getElementById('login-screen');
+    const chatScreen = document.getElementById('chat-screen');
+    const chatTheme = document.getElementById('chat-theme');
+    const chatInput = document.getElementById('chat-input');
+    const chatSend = document.getElementById('chat-send');
+    const resetButton = document.getElementById('reset');
+    const tryTransition = document.getElementById('try-transition');
+    const reviewBar = document.querySelector('.review-bar');
+    let changingScene = false;
+    let sceneEpoch = 0;
+    let sceneAnimations = [];
+    const updateReviewHeight = () => page.style.setProperty('--review-height', Math.ceil(reviewBar.getBoundingClientRect().height) + 'px');
+    new ResizeObserver(updateReviewHeight).observe(reviewBar);
+    updateReviewHeight();
+    document.getElementById('chat-bank-logo').innerHTML = loginScreen.querySelector('.bank-logo').outerHTML
+      .replace(/id="bank-/g, 'id="chat-bank-')
+      .replace(/href="#bank-/g, 'href="#chat-bank-')
+      .replace(/url\(#bank-/g, 'url(#chat-bank-');
+    let paused = false;
+    let userReducedMotion = false;
+    try { userReducedMotion = localStorage.getItem('vab-login-design-reduced-motion') === 'true'; } catch {}
+    const reducedMotion = () => motionPreference.matches || userReducedMotion;
+    let pending = false;
+    let resultTimer;
+    const greeting = document.getElementById('login-title');
+    const greetingDate = document.getElementById('greeting-date');
+    const dateFormatter = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', weekday: 'long', day: 'numeric', month: 'numeric', year: 'numeric' });
+    const hourFormatter = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: 'numeric', hourCycle: 'h23' });
+    const weekdayFormatter = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', weekday: 'long' });
+    function updateCalendar() {
+      const now = new Date();
+      greetingDate.textContent = dateFormatter.format(now);
+      greetingDate.dateTime = now.toISOString();
+    }
+    function selectVisitGreeting() {
+      const now = new Date();
+      const hour = Number(hourFormatter.format(now));
+      const period = hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 18 ? 'afternoon' : 'evening';
+      const weekday = weekdayFormatter.format(now).toLocaleLowerCase('vi-VN');
+      const weekdayCopy = weekday.charAt(0).toLocaleUpperCase('vi-VN') + weekday.slice(1) + ' vui vẻ';
+      const choices = {
+        morning: ['Chào buổi sáng', 'Một buổi sáng nhiều ý tưởng', weekdayCopy, 'Hôm nay mình bắt đầu nhé?'],
+        afternoon: ['Chào buổi chiều', 'Một buổi chiều hiệu quả', weekdayCopy, 'Tiếp tục một ngày thật tốt'],
+        evening: ['Chào buổi tối', 'Một buổi tối nhẹ nhàng', weekdayCopy, 'Chào bạn, mình bắt đầu nhé?']
+      }[period];
+      greeting.textContent = choices[Math.floor(Math.random() * choices.length)];
+    }
+    selectVisitGreeting();
+    updateCalendar();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) updateCalendar(); });
+    setInterval(updateCalendar, 60000);
+    themeSelect.value = page.dataset.preference;
+    try { paused = localStorage.getItem('vab-login-design-motion') === 'paused'; } catch {}
+    function applyTheme() {
+      const preference = themeSelect.value;
+      const theme = preference === 'system' ? (colorPreference.matches ? 'dark' : 'light') : preference;
+      page.dataset.theme = theme;
+      page.dataset.preference = preference;
+      page.style.colorScheme = theme;
+      chatTheme.value = preference;
+    }
+    themeSelect.addEventListener('change', () => {
+      applyTheme();
+      try { localStorage.setItem('vab-login-design-theme', themeSelect.value); } catch {}
+    });
+    colorPreference.addEventListener('change', applyTheme);
+    chatTheme.value = themeSelect.value;
+    chatTheme.addEventListener('change', () => {
+      themeSelect.value = chatTheme.value;
+      themeSelect.dispatchEvent(new Event('change'));
+    });
+    function applyMotion() {
+      const stopped = paused || reducedMotion();
+      page.classList.toggle('reduce-motion', reducedMotion());
+      if (reducedMotion()) loginCard.style.animation = 'none';
+      if (reducedMotion()) sceneAnimations.forEach(animation => animation.finish());
+      page.classList.toggle('paused', stopped);
+      motionButton.setAttribute('aria-pressed', String(stopped));
+      motionButton.disabled = reducedMotion();
+      motionButton.setAttribute('aria-label', reducedMotion() ? 'Chuyển động đã giảm theo cài đặt' : stopped ? 'Tiếp tục chuyển động nền' : 'Tạm dừng chuyển động nền');
+      document.getElementById('motion-glyph').setAttribute('d', stopped ? 'M7 4l8 6-8 6Z' : 'M7 5v10M13 5v10');
+      window.dispatchEvent(new Event('vab:motion-change'));
+    }
+    motionButton.addEventListener('click', () => {
+      paused = !paused;
+      try { localStorage.setItem('vab-login-design-motion', paused ? 'paused' : 'playing'); } catch {}
+      applyMotion();
+    });
+    motionPreference.addEventListener('change', applyMotion);
+    window.addEventListener('vab:motion-preference', event => {
+      userReducedMotion = Boolean(event.detail);
+      try { localStorage.setItem('vab-login-design-reduced-motion', String(userReducedMotion)); } catch {}
+      applyMotion();
+    });
+    applyMotion();
+    requestAnimationFrame(() => requestAnimationFrame(() => page.classList.add('theme-ready')));
+    function setPending(value) {
+      pending = value;
+      form.setAttribute('aria-busy', String(value));
+      [email,password,visibilityButton,submit,scenario].forEach(control => { control.disabled = value; });
+      document.getElementById('spinner').hidden = !value;
+      document.getElementById('submit-arrow').hidden = value;
+      document.getElementById('submit-label').textContent = value ? 'Đang xác thực…' : 'Đăng nhập';
+    }
+    function fieldError(input, message) {
+      input.setAttribute('aria-invalid', String(Boolean(message)));
+      document.getElementById(input.id + '-error').textContent = message;
+    }
+    function clearFeedback() { feedback.textContent = ''; delete feedback.dataset.kind; }
+    function clearState() {
+      clearTimeout(resultTimer);
+      setPending(false);
+      clearFeedback();
+      fieldError(email, '');
+      fieldError(password, '');
+    }
+    function resetChat() {
+      window.dispatchEvent(new Event('vab:chat-reset'));
+    }
+    function returnToLogin() {
+      window.dispatchEvent(new Event('vab:chat-exit'));
+      sceneEpoch++;
+      sceneAnimations.forEach(animation => animation.cancel());
+      sceneAnimations = [];
+      changingScene = false;
+      document.body.classList.remove('is-transitioning', 'chat-open');
+      loginScreen.hidden = false;
+      loginScreen.inert = false;
+      loginScreen.removeAttribute('aria-hidden');
+      chatScreen.hidden = true;
+      chatScreen.inert = true;
+      resetButton.disabled = false;
+      tryTransition.disabled = false;
+      scenario.disabled = false;
+      document.title = 'VAB Intelligence — Đăng nhập';
+    }
+    async function enterChat() {
+      if (changingScene || document.body.classList.contains('chat-open')) return;
+      changingScene = true;
+      const epoch = ++sceneEpoch;
+      resetChat();
+      updateReviewHeight();
+      resetButton.disabled = true;
+      tryTransition.disabled = true;
+      scenario.disabled = true;
+      loginScreen.inert = true;
+      loginScreen.setAttribute('aria-hidden', 'true');
+      chatScreen.hidden = false;
+      document.body.classList.add('is-transitioning');
+      chatScreen.removeAttribute('aria-hidden');
+      if (!reducedMotion()) {
+        const timing = { duration: 600, easing: 'cubic-bezier(.22,.8,.25,1)', fill: 'forwards' };
+        sceneAnimations = [
+          loginScreen.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-100%)' }], timing),
+          chatScreen.animate([{ transform: 'translateX(100%)' }, { transform: 'translateX(0)' }], timing)
+        ];
+        await Promise.all(sceneAnimations.map(animation => animation.finished.catch(() => {})));
+      }
+      if (epoch !== sceneEpoch) return;
+      document.body.classList.add('chat-open');
+      document.body.classList.remove('is-transitioning');
+      loginScreen.hidden = true;
+      chatScreen.inert = false;
+      sceneAnimations.forEach(animation => animation.cancel());
+      sceneAnimations = [];
+      changingScene = false;
+      resetButton.disabled = false;
+      tryTransition.disabled = false;
+      scenario.disabled = false;
+      password.value = '';
+      document.title = 'VAB Intelligence — Trợ lý';
+      window.dispatchEvent(new Event('vab:chat-enter'));
+      document.getElementById('chat-title').focus({ preventScroll: true });
+    }
+    async function logoutChat() {
+      if (changingScene || !document.body.classList.contains('chat-open')) return;
+      changingScene = true;
+      const epoch = ++sceneEpoch;
+      window.dispatchEvent(new Event('vab:chat-leave'));
+      clearState();
+      password.value = '';
+      password.type = 'password';
+      visibilityButton.setAttribute('aria-label', 'Hiện mật khẩu');
+      visibilityButton.setAttribute('aria-pressed', 'false');
+      document.getElementById('eye-strike').style.display = 'none';
+      selectVisitGreeting();
+      updateCalendar();
+      resetButton.disabled = true;
+      tryTransition.disabled = true;
+      scenario.disabled = true;
+      chatScreen.inert = true;
+      chatScreen.setAttribute('aria-hidden', 'true');
+      loginScreen.hidden = false;
+      loginScreen.inert = true;
+      document.body.classList.add('is-transitioning');
+      if (!reducedMotion()) {
+        const timing = { duration: 600, easing: 'cubic-bezier(.22,.8,.25,1)', fill: 'forwards' };
+        sceneAnimations = [
+          chatScreen.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(100%)' }], timing),
+          loginScreen.animate([{ transform: 'translateX(-100%)' }, { transform: 'translateX(0)' }], timing)
+        ];
+        await Promise.all(sceneAnimations.map(animation => animation.finished.catch(() => {})));
+      }
+      if (epoch !== sceneEpoch) return;
+      document.body.classList.remove('chat-open', 'is-transitioning');
+      chatScreen.hidden = true;
+      loginScreen.inert = false;
+      loginScreen.removeAttribute('aria-hidden');
+      sceneAnimations.forEach(animation => animation.cancel());
+      sceneAnimations = [];
+      changingScene = false;
+      resetButton.disabled = false;
+      tryTransition.disabled = false;
+      scenario.disabled = false;
+      window.dispatchEvent(new Event('vab:chat-exit'));
+      document.title = 'VAB Intelligence — Đăng nhập';
+      greeting.tabIndex = -1;
+      greeting.focus({ preventScroll: true });
+    }
+    window.addEventListener('vab:logout', logoutChat);
+    [email,password].forEach(input => input.addEventListener('input', () => {
+      fieldError(input, '');
+      clearFeedback();
+    }));
+    function updateCaps(event) {
+      document.getElementById('caps-warning').hidden = !(event.getModifierState && event.getModifierState('CapsLock'));
+    }
+    password.addEventListener('keydown', updateCaps);
+    password.addEventListener('keyup', updateCaps);
+    password.addEventListener('blur', () => { document.getElementById('caps-warning').hidden = true; });
+    visibilityButton.addEventListener('click', () => {
+      const show = password.type === 'password';
+      password.type = show ? 'text' : 'password';
+      visibilityButton.setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+      visibilityButton.setAttribute('aria-pressed', String(show));
+      document.getElementById('eye-strike').style.display = show ? 'block' : 'none';
+    });
+    document.getElementById('eye-strike').style.display = 'none';
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      if (pending) return;
+      clearState();
+      email.value = email.value.trim();
+      const emailError = !email.value ? 'Vui lòng nhập email nội bộ.' : email.validity.typeMismatch ? 'Email chưa đúng định dạng.' : '';
+      const passwordError = !password.value ? 'Vui lòng nhập mật khẩu.' : password.value.length < 8 ? 'Mật khẩu cần ít nhất 8 ký tự.' : '';
+      fieldError(email, emailError);
+      fieldError(password, passwordError);
+      if (emailError || passwordError) {
+        feedback.textContent = 'Vui lòng kiểm tra các thông tin được đánh dấu.';
+        (emailError ? email : password).focus();
+        return;
+      }
+      const outcome = scenario.value;
+      setPending(true);
+      resultTimer = setTimeout(() => {
+        setPending(false);
+        if (outcome === 'invalid') feedback.textContent = 'Email hoặc mật khẩu chưa đúng. Vui lòng thử lại.';
+        if (outcome === 'network') feedback.textContent = 'Chưa thể kết nối. Vui lòng kiểm tra kết nối và thử lại.';
+        if (outcome === 'success') {
+          feedback.dataset.kind = 'success';
+          feedback.textContent = 'Đăng nhập thành công — trạng thái minh họa.';
+          document.getElementById('submit-label').textContent = 'Đã xác thực';
+          enterChat();
+        }
+      }, 1100);
+    });
+    document.getElementById('reset').addEventListener('click', () => {
+      returnToLogin();
+      clearState();
+      form.reset();
+      scenario.value = 'invalid';
+      password.type = 'password';
+      visibilityButton.setAttribute('aria-label', 'Hiện mật khẩu');
+      visibilityButton.setAttribute('aria-pressed', 'false');
+      document.getElementById('eye-strike').style.display = 'none';
+      document.getElementById('caps-warning').hidden = true;
+      email.focus();
+    });
+    scenario.addEventListener('change', clearState);
+    tryTransition.addEventListener('click', () => {
+      if (changingScene || pending) return;
+      returnToLogin();
+      clearState();
+      email.value = 'demo@example.invalid';
+      password.value = 'ExampleOnly2026!';
+      scenario.value = 'success';
+      form.requestSubmit();
+    });
+    document.getElementById('help').addEventListener('click', () => help.showModal());
+    document.getElementById('close-help').addEventListener('click', () => help.close());
+  </script>
+  <script src="chat-preview.js"></script>
+</body>
+</html>

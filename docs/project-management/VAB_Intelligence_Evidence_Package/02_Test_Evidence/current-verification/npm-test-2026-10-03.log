@@ -1,0 +1,1921 @@
+
+> vab-intelligence@0.1.0 test
+> node --env-file-if-exists=.env --env-file-if-exists=.env.local ./node_modules/vitest/vitest.mjs run --testTimeout=30000 --hookTimeout=30000
+
+.env not found. Continuing without it.
+
+ RUN  v5.0.2 D:/VAB AI
+
+ ❯ src/modules/authorization/application/delegation-service.test.ts (18 tests | 18 failed) 19998ms
+   ❯ Phase 5D — Temporary Delegation & Enterprise Operations Workflows (18)
+     × 1. Active valid delegation within delegator authority grants ALLOW 118ms
+     × 2. Delegation before validFrom grants ZERO access (not yet active) 14ms
+     × 3. Delegation after validUntil grants ZERO access (expired) 16ms
+     × 4. Revoked delegation grants ZERO access immediately 15ms
+     × 5. Rejected delegation grants ZERO access 16ms
+     × 6. Delegator authority validation: cannot delegate authority they do not possess 16ms
+     × 7. Dynamic authority bounding: if delegator loses authority, delegatee access drops 2ms
+     × 8. Explicit user deny remains absolute: cannot be bypassed by active delegation 16ms
+     × 9. Restricted group requirements CANNOT be bypassed via delegation 4ms
+     × 10. Insufficient clearance cannot be elevated beyond delegator authority 12ms
+     × 11. RESTRICTED clearance delegation requires approval to grant access 2ms
+     × 12. SYSTEM_ADMIN cannot delegate business content access they do not possess 13ms
+     × 13. Delegation must NEVER mutate permanent assignments 162ms
+     × 14. All delegation lifecycle operations emit audit events 516ms
+     × 15. Retrieval runtime integration: unauthorized delegated chunks are stripped before BGE reranker 722ms
+     × 16. Delegation does not open unrelated organizational content outside its document scope 2318ms
+     × 17. Overlapping delegations produce a stable decision and deterministic dependency set 16019ms
+     × 18. Malformed delegation scope fails closed 15ms
+ ❯ src/modules/security/infrastructure/presidio-guard.test.ts (18 tests | 12 failed) 559ms
+   ❯ Presidio PII Guard Adapter (18)
+     ❯ Presidio Availability & Factory (2)
+       × detects real Presidio environment as available 156ms
+     ❯ Presidio Execution & Masking (11)
+       × masks email addresses with <PII_EMAIL> 35ms
+       × masks Vietnamese phone numbers with <PII_PHONE> 30ms
+       × masks Vietnamese 12-digit CCCD with <PII_CCCD> 33ms
+       × masks Vietnamese 9-digit CMND with context 33ms
+       × masks Vietnamese bank accounts with <PII_ACCOUNT> 40ms
+       × masks payment cards with <PII_CARD> 40ms
+       × masks Vietnamese Tax IDs with <PII_TAX_ID> 35ms
+       × masks IP addresses with <PII_IP> 32ms
+       × masks multiple entity types in a single string 34ms
+       × does not false-positive on currency amounts, dates, and policy codes 33ms
+       × sanitizes diagnostics and NEVER includes raw PII values 32ms
+ ❯ src/modules/admin/application/admin-service.test.ts (13 tests | 11 failed) 17396ms
+   ❯ adminService (13)
+     × simulateAccess evaluates access accurately with 10-step audit trace 7ms
+     × simulateAccess returns DENY when clearance is insufficient or group restricted 30ms
+     × updateUserAssignment updates assignment and logs audit record 40ms
+     × updateRestrictedGroupMembership adds and removes member with audit logging 161ms
+     × SYSTEM_ADMIN does not bypass RESTRICTED business authorization 404ms
+     × invalid or unparseable V2 policy / missing records fails closed safely 1551ms
+     × explicit deny remains absolute even if user belongs to owner unit 3383ms
+     × V1 simulator routing correctly evaluates documents without V2 policy 10906ms
+     × equivalence proof: simulator decision matches production resolveAndEvaluate directly 16ms
+     × senior position and explicit grant cannot bypass restricted group requirement 860ms
+     × insufficient clearance cannot be bypassed by explicit grant 15ms
+ ❯ src/modules/authorization/application/policy-loader.test.ts (3 tests | 3 skipped) 32ms
+ ❯ src/modules/security/application/provider-boundary.test.ts (4 tests | 1 failed) 74ms
+   ❯ Outbound Provider Security Boundary Proof (Phase 4.8D) (4)
+     × proves raw PII exists before guard -> guard masks it -> provider receives masked text only (Query + Context) 49ms
+ ❯ evaluation/evaluation.test.ts (11 tests | 2 failed) 36ms
+   ❯ Evaluation Harness Unit Tests (11)
+     ❯ Official Ragas Safety & Opt-In Guard (2)
+       × exits safely with code 0 and reports disabled when EVAL_LIVE_JUDGE is not set 12ms
+       × exits safely with code 0 and setup instructions when EVAL_LIVE_JUDGE=true but ragas not installed 3ms
+ ❯ .artifact-runtime/node_modules/xml/test/xml.test.js (0 test)
+ ❯ src/modules/ai/phase46-database.test.ts (3 tests | 3 skipped) 138ms
+ ❯ src/modules/cases/phase4-database.test.ts (10 tests | 10 skipped) 23ms
+ ❯ src/modules/conversations/adaptive-conversation-database.test.ts (11 tests | 11 failed) 177ms
+   ❯ adaptive conversation orchestration (11)
+     × answers a greeting naturally without retrieval or an LLM call 50ms
+     × answers product help from the manifest without retrieval or hidden configuration 6ms
+     × handles general workplace assistance without retrieval: Viết lại email này giúp tôi: cuộc họp chuyển sang 3 giờ 7ms
+     × handles general workplace assistance without retrieval: Dịch sang tiếng Anh: Xin chào 16ms
+     × preserves meaning, context, audience and formality for rewrite requests 5ms
+     × summarizes a scanned user attachment without treating it as approved knowledge 11ms
+     × keeps internal SOP questions on strict RAG with citations 14ms
+     × abstains when approved internal evidence is missing 17ms
+     × uses the prior answer for an edit follow-up without rerunning retrieval 12ms
+     × labels a general banking explanation as non-policy 19ms
+     × preserves department authorization for internal retrieval 16ms
+ ❯ src/modules/rag/phase3-database.test.ts (12 tests | 12 skipped) 37ms
+ ❯ src/modules/conversations/application/observability-boundary.test.ts (4 tests | 4 failed) 55ms
+   ❯ Observability & Telemetry Boundary Security Proofs (Phase 4.8F) (4)
+     × MANDATORY SECURITY PROOF: proves telemetry does NOT leak raw PII, document text, or API keys 26ms
+     × FAILURE ISOLATION: proves observability adapter failure does NEVER break AI chat response 3ms
+     × FAILURE ISOLATION: proves span recording errors inside trace context do not break response 8ms
+     × TRACE HIERARCHY: captures complete lifecycle with expected spans and generations 16ms
+ ❯ src/modules/documents/integration/phase2-database.test.ts (6 tests | 6 skipped) 32ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/ai/phase46-database.test.ts > Phase 4.6 synthetic live-provider corpus
+Error: Failed query: insert into "conversations" ("id", "user_id", "title", "status", "created_at", "updated_at") values (default, $1, $2, default, default, default) returning "id", "user_id", "title", "status", "created_at", "updated_at"
+params: 00000000-0000-4000-8000-000000000001,Synthetic Phase 4.6 verification
+ ❯ PostgresJsPreparedQuery.queryWithCache ../VAB%20AI/node_modules/drizzle-orm/pg-core/session.js:41:15
+ ❯ ../VAB%20AI/node_modules/drizzle-orm/postgres-js/session.js:37:20
+ ❯ createConversation src/modules/conversations/application/service.ts:156:17
+    154| }
+    155| export async function createConversation(user: AuthenticatedUser, titl…
+    156|   const [row] = await getDb()
+       |                 ^
+    157|     .insert(conversations)
+    158|     .values({ userId: user.id, title: (await piiRedactor.redact(title)…
+ ❯ src/modules/ai/phase46-database.test.ts:58:23
+
+{
+  stack: 'AggregateError: \n' +
+    '    at internalConnectMultiple (node:net:1193:18)\n' +
+    '    at afterConnectMultiple (node:net:1783:7)',
+  errors: [
+    {
+      stack: 'Error: connect EACCES 13.124.111.232:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 13.124.111.232:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '13.124.111.232',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 15.164.120.176:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.164.120.176:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.164.120.176',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 15.165.245.138:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.165.245.138:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.165.245.138',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    }
+  ],
+  code: 'EACCES',
+  query: undefined,
+  parameters: undefined,
+  args: [
+    '00000000-0000-4000-8000-000000000001',
+    'Synthetic Phase 4.6 verification'
+  ],
+  types: null,
+  constructor: 'Function<AggregateError>',
+  name: 'Caused by: AggregateError',
+  message: '',
+  toString: 'Function<toString>',
+  stacks: []
+}
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { errors: [ { stack: 'Error: connect EACCES 13.124.111.232:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 13.124.111.232:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '13.124.111.232', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 15.164.120.176:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.164.120.176:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.164.120.176', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 15.165.245.138:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.165.245.138:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.165.245.138', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' } ], code: 'EACCES', query: undefined, parameters: undefined, args: [ '00000000-0000-4000-8000-000000000001', 'Synthetic Phase 4.6 verification' ], types: null }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/68]⎯
+
+ FAIL  src/modules/cases/phase4-database.test.ts > Phase 4 real PostgreSQL integration
+Error: Failed query: select conversation_id from cases limit 1
+params: 
+ ❯ PostgresJsPreparedQuery.queryWithCache ../VAB%20AI/node_modules/drizzle-orm/pg-core/session.js:41:15
+ ❯ src/modules/cases/phase4-database.test.ts:59:5
+     57|   let citationId = "";
+     58|   beforeAll(async () => {
+     59|     await getDb().execute(sql`select conversation_id from cases limit …
+       |     ^
+     60|     conversationId = (await createConversation(employee, "Synthetic Ph…
+     61|     const answer = await ask(employee, conversationId, "identity evide…
+
+{
+  stack: 'AggregateError: \n' +
+    '    at internalConnectMultiple (node:net:1193:18)\n' +
+    '    at afterConnectMultiple (node:net:1783:7)',
+  errors: [
+    {
+      stack: 'Error: connect EACCES 13.124.111.232:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 13.124.111.232:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '13.124.111.232',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 15.164.120.176:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.164.120.176:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.164.120.176',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 15.165.245.138:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.165.245.138:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.165.245.138',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    }
+  ],
+  code: 'EACCES',
+  query: undefined,
+  parameters: undefined,
+  args: [],
+  types: null,
+  constructor: 'Function<AggregateError>',
+  name: 'Caused by: AggregateError',
+  message: '',
+  toString: 'Function<toString>',
+  stacks: []
+}
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { errors: [ { stack: 'Error: connect EACCES 13.124.111.232:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 13.124.111.232:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '13.124.111.232', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 15.164.120.176:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.164.120.176:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.164.120.176', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 15.165.245.138:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.165.245.138:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.165.245.138', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' } ], code: 'EACCES', query: undefined, parameters: undefined, args: [], types: null }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/68]⎯
+
+ FAIL  src/modules/rag/phase3-database.test.ts > Phase 3 real PostgreSQL integration
+Error: Failed query: select embedding_status from document_chunks limit 1
+params: 
+ ❯ PostgresJsPreparedQuery.queryWithCache ../VAB%20AI/node_modules/drizzle-orm/pg-core/session.js:41:15
+ ❯ src/modules/rag/phase3-database.test.ts:53:5
+     51|   let conversationId: string;
+     52|   beforeAll(async () => {
+     53|     await getDb().execute(sql`select embedding_status from document_ch…
+       |     ^
+     54|     conversationId = (await createConversation(employee, "Synthetic Ph…
+     55|   });
+
+{
+  stack: 'AggregateError: \n' +
+    '    at internalConnectMultiple (node:net:1193:18)\n' +
+    '    at afterConnectMultiple (node:net:1783:7)',
+  errors: [
+    {
+      stack: 'Error: connect EACCES 13.124.111.232:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 13.124.111.232:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '13.124.111.232',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 15.164.120.176:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.164.120.176:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.164.120.176',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 15.165.245.138:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.165.245.138:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.165.245.138',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    }
+  ],
+  code: 'EACCES',
+  query: undefined,
+  parameters: undefined,
+  args: [],
+  types: null,
+  constructor: 'Function<AggregateError>',
+  name: 'Caused by: AggregateError',
+  message: '',
+  toString: 'Function<toString>',
+  stacks: []
+}
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { errors: [ { stack: 'Error: connect EACCES 13.124.111.232:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 13.124.111.232:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '13.124.111.232', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 15.164.120.176:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.164.120.176:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.164.120.176', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 15.165.245.138:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.165.245.138:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.165.245.138', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' } ], code: 'EACCES', query: undefined, parameters: undefined, args: [], types: null }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/68]⎯
+
+ FAIL  src/modules/authorization/application/policy-loader.test.ts > Phase 5A PostgreSQL Policy Loader Integration
+Error: Failed query: delete from "document_policy_positions" where "document_policy_positions"."policy_id" = $1
+params: 60000000-0000-4000-8000-000000000077
+ ❯ PostgresJsPreparedQuery.queryWithCache ../VAB%20AI/node_modules/drizzle-orm/pg-core/session.js:41:15
+ ❯ src/modules/authorization/application/policy-loader.test.ts:33:5
+     31|
+     32|     // Clean up any stale test rows first
+     33|     await db
+       |     ^
+     34|       .delete(documentPolicyPositions)
+     35|       .where(eq(documentPolicyPositions.policyId, testPolicyId));
+
+{
+  stack: 'AggregateError: \n' +
+    '    at internalConnectMultiple (node:net:1193:18)\n' +
+    '    at afterConnectMultiple (node:net:1783:7)',
+  errors: [
+    {
+      stack: 'Error: connect EACCES 15.165.245.138:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.165.245.138:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.165.245.138',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 15.164.120.176:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.164.120.176:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.164.120.176',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 13.124.111.232:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 13.124.111.232:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '13.124.111.232',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    }
+  ],
+  code: 'EACCES',
+  query: undefined,
+  parameters: undefined,
+  args: [ '60000000-0000-4000-8000-000000000077' ],
+  types: null,
+  constructor: 'Function<AggregateError>',
+  name: 'Caused by: AggregateError',
+  message: '',
+  toString: 'Function<toString>',
+  stacks: []
+}
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { errors: [ { stack: 'Error: connect EACCES 15.165.245.138:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.165.245.138:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.165.245.138', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 15.164.120.176:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.164.120.176:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.164.120.176', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 13.124.111.232:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 13.124.111.232:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '13.124.111.232', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' } ], code: 'EACCES', query: undefined, parameters: undefined, args: [ '60000000-0000-4000-8000-000000000077' ], types: null }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/68]⎯
+
+ FAIL  src/modules/authorization/application/policy-loader.test.ts > Phase 5A PostgreSQL Policy Loader Integration
+Error: Failed query: delete from "document_policy_positions" where "document_policy_positions"."policy_id" = $1
+params: 60000000-0000-4000-8000-000000000077
+ ❯ PostgresJsPreparedQuery.queryWithCache ../VAB%20AI/node_modules/drizzle-orm/pg-core/session.js:41:15
+ ❯ src/modules/authorization/application/policy-loader.test.ts:113:5
+    111|   afterAll(async () => {
+    112|     const db = getDb();
+    113|     await db
+       |     ^
+    114|       .delete(documentPolicyPositions)
+    115|       .where(eq(documentPolicyPositions.policyId, testPolicyId));
+
+{
+  stack: 'AggregateError: \n' +
+    '    at internalConnectMultiple (node:net:1193:18)\n' +
+    '    at afterConnectMultiple (node:net:1783:7)',
+  errors: [
+    {
+      stack: 'Error: connect EACCES 15.165.245.138:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.165.245.138:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.165.245.138',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 15.164.120.176:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.164.120.176:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.164.120.176',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 13.124.111.232:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 13.124.111.232:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '13.124.111.232',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    }
+  ],
+  code: 'EACCES',
+  query: undefined,
+  parameters: undefined,
+  args: [ '60000000-0000-4000-8000-000000000077' ],
+  types: null,
+  constructor: 'Function<AggregateError>',
+  name: 'Caused by: AggregateError',
+  message: '',
+  toString: 'Function<toString>',
+  stacks: []
+}
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { errors: [ { stack: 'Error: connect EACCES 15.165.245.138:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.165.245.138:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.165.245.138', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 15.164.120.176:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.164.120.176:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.164.120.176', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 13.124.111.232:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 13.124.111.232:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '13.124.111.232', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' } ], code: 'EACCES', query: undefined, parameters: undefined, args: [ '60000000-0000-4000-8000-000000000077' ], types: null }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/68]⎯
+
+ FAIL  src/modules/documents/integration/phase2-database.test.ts > Phase 2 PostgreSQL verification
+Error: connect EACCES 13.124.111.232:5432
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/68]⎯
+
+ FAIL  src/modules/documents/integration/phase2-database.test.ts > Phase 2 PostgreSQL verification
+Error: connect EACCES 15.164.120.176:5432
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/68]⎯
+
+ FAIL  src/modules/documents/integration/phase2-database.test.ts > Phase 2 PostgreSQL verification
+Error: connect EACCES 15.165.245.138:5432
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/68]⎯
+
+ FAIL  .artifact-runtime/node_modules/xml/test/xml.test.js [ .artifact-runtime/node_modules/xml/test/xml.test.js ]
+Error: Cannot find module '/@fs/C:/Users/admin/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/xml/test/xml.test.js'
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/68]⎯
+
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 59 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  evaluation/evaluation.test.ts > Evaluation Harness Unit Tests > Official Ragas Safety & Opt-In Guard > exits safely with code 0 and reports disabled when EVAL_LIVE_JUDGE is not set
+Error: spawn EPERM
+ ❯ evaluation/evaluation.test.ts:293:32
+    291|     it("exits safely with code 0 and reports disabled when EVAL_LIVE_J…
+    292|       const adapterScript = path.resolve(process.cwd(), "evaluation/ra…
+    293|       const { stdout } = await execFileAsync("python", [adapterScript]…
+       |                                ^
+    294|         env: { ...process.env, EVAL_LIVE_JUDGE: "false" }
+    295|       });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/68]⎯
+
+ FAIL  evaluation/evaluation.test.ts > Evaluation Harness Unit Tests > Official Ragas Safety & Opt-In Guard > exits safely with code 0 and setup instructions when EVAL_LIVE_JUDGE=true but ragas not installed
+Error: spawn EPERM
+ ❯ evaluation/evaluation.test.ts:304:32
+    302|     it("exits safely with code 0 and setup instructions when EVAL_LIVE…
+    303|       const adapterScript = path.resolve(process.cwd(), "evaluation/ra…
+    304|       const { stdout } = await execFileAsync("python", [adapterScript]…
+       |                                ^
+    305|         env: { ...process.env, EVAL_LIVE_JUDGE: "true" }
+    306|       });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/68]⎯
+
+ FAIL  src/modules/conversations/adaptive-conversation-database.test.ts > adaptive conversation orchestration > answers a greeting naturally without retrieval or an LLM call
+ FAIL  src/modules/conversations/adaptive-conversation-database.test.ts > adaptive conversation orchestration > answers product help from the manifest without retrieval or hidden configuration
+ FAIL  src/modules/conversations/adaptive-conversation-database.test.ts > adaptive conversation orchestration > handles general workplace assistance without retrieval: Viết lại email này giúp tôi: cuộc họp chuyển sang 3 giờ
+ FAIL  src/modules/conversations/adaptive-conversation-database.test.ts > adaptive conversation orchestration > handles general workplace assistance without retrieval: Dịch sang tiếng Anh: Xin chào
+ FAIL  src/modules/conversations/adaptive-conversation-database.test.ts > adaptive conversation orchestration > preserves meaning, context, audience and formality for rewrite requests
+ FAIL  src/modules/conversations/adaptive-conversation-database.test.ts > adaptive conversation orchestration > summarizes a scanned user attachment without treating it as approved knowledge
+ FAIL  src/modules/conversations/adaptive-conversation-database.test.ts > adaptive conversation orchestration > keeps internal SOP questions on strict RAG with citations
+ FAIL  src/modules/conversations/adaptive-conversation-database.test.ts > adaptive conversation orchestration > abstains when approved internal evidence is missing
+ FAIL  src/modules/conversations/adaptive-conversation-database.test.ts > adaptive conversation orchestration > uses the prior answer for an edit follow-up without rerunning retrieval
+ FAIL  src/modules/conversations/adaptive-conversation-database.test.ts > adaptive conversation orchestration > labels a general banking explanation as non-policy
+ FAIL  src/modules/conversations/adaptive-conversation-database.test.ts > adaptive conversation orchestration > preserves department authorization for internal retrieval
+Error: Failed query: insert into "conversations" ("id", "user_id", "title", "status", "created_at", "updated_at") values (default, $1, $2, default, default, default) returning "id", "user_id", "title", "status", "created_at", "updated_at"
+params: 00000000-0000-4000-8000-000000000001,Synthetic adaptive conversation
+ ❯ PostgresJsPreparedQuery.queryWithCache ../VAB%20AI/node_modules/drizzle-orm/pg-core/session.js:41:15
+ ❯ ../VAB%20AI/node_modules/drizzle-orm/postgres-js/session.js:37:20
+ ❯ createConversation src/modules/conversations/application/service.ts:156:17
+    154| }
+    155| export async function createConversation(user: AuthenticatedUser, titl…
+    156|   const [row] = await getDb()
+       |                 ^
+    157|     .insert(conversations)
+    158|     .values({ userId: user.id, title: (await piiRedactor.redact(title)…
+ ❯ src/modules/conversations/adaptive-conversation-database.test.ts:36:23
+
+{
+  stack: 'AggregateError: \n' +
+    '    at internalConnectMultiple (node:net:1193:18)\n' +
+    '    at afterConnectMultiple (node:net:1783:7)',
+  errors: [
+    {
+      stack: 'Error: connect EACCES 13.124.111.232:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 13.124.111.232:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '13.124.111.232',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 15.164.120.176:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.164.120.176:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.164.120.176',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 15.165.245.138:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.165.245.138:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.165.245.138',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    }
+  ],
+  code: 'EACCES',
+  query: undefined,
+  parameters: undefined,
+  args: [
+    '00000000-0000-4000-8000-000000000001',
+    'Synthetic adaptive conversation'
+  ],
+  types: null,
+  constructor: 'Function<AggregateError>',
+  name: 'Caused by: AggregateError',
+  message: '',
+  toString: 'Function<toString>',
+  stacks: []
+}
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { errors: [ { stack: 'Error: connect EACCES 13.124.111.232:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 13.124.111.232:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '13.124.111.232', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 15.164.120.176:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.164.120.176:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.164.120.176', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 15.165.245.138:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.165.245.138:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.165.245.138', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' } ], code: 'EACCES', query: undefined, parameters: undefined, args: [ '00000000-0000-4000-8000-000000000001', 'Synthetic adaptive conversation' ], types: null }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/68]⎯
+
+ FAIL  src/modules/admin/application/admin-service.test.ts > adminService > simulateAccess evaluates access accurately with 10-step audit trace
+Error: Failed query: select "id", "email", "password_hash", "first_name", "last_name", "active", "last_login_at", "created_at", "updated_at" from "users" where "users"."email" = $1 limit $2
+params: rm.khdn@demo.local,1
+ ❯ PostgresJsPreparedQuery.queryWithCache ../VAB%20AI/node_modules/drizzle-orm/pg-core/session.js:41:15
+ ❯ ../VAB%20AI/node_modules/drizzle-orm/postgres-js/session.js:37:20
+ ❯ src/modules/admin/application/admin-service.test.ts:66:22
+     64|
+     65|     // Find KHDN Relationship Manager user
+     66|     const [rmUser] = await db
+       |                      ^
+     67|       .select()
+     68|       .from(users)
+
+{
+  stack: 'AggregateError: \n' +
+    '    at internalConnectMultiple (node:net:1193:18)\n' +
+    '    at afterConnectMultiple (node:net:1783:7)',
+  errors: [
+    {
+      stack: 'Error: connect EACCES 15.165.245.138:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.165.245.138:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.165.245.138',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 15.164.120.176:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.164.120.176:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.164.120.176',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 13.124.111.232:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 13.124.111.232:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '13.124.111.232',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    }
+  ],
+  code: 'EACCES',
+  query: undefined,
+  parameters: undefined,
+  args: [ 'rm.khdn@demo.local', 1 ],
+  types: null,
+  constructor: 'Function<AggregateError>',
+  name: 'Caused by: AggregateError',
+  message: '',
+  toString: 'Function<toString>',
+  stacks: []
+}
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { errors: [ { stack: 'Error: connect EACCES 15.165.245.138:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.165.245.138:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.165.245.138', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 15.164.120.176:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.164.120.176:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.164.120.176', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 13.124.111.232:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 13.124.111.232:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '13.124.111.232', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' } ], code: 'EACCES', query: undefined, parameters: undefined, args: [ 'rm.khdn@demo.local', 1 ], types: null }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/68]⎯
+
+ FAIL  src/modules/admin/application/admin-service.test.ts > adminService > simulateAccess returns DENY when clearance is insufficient or group restricted
+Error: Failed query: select "id", "email", "password_hash", "first_name", "last_name", "active", "last_login_at", "created_at", "updated_at" from "users" where "users"."email" = $1 limit $2
+params: retail.staff@demo.local,1
+ ❯ PostgresJsPreparedQuery.queryWithCache ../VAB%20AI/node_modules/drizzle-orm/pg-core/session.js:41:15
+ ❯ ../VAB%20AI/node_modules/drizzle-orm/postgres-js/session.js:37:20
+ ❯ src/modules/admin/application/admin-service.test.ts:106:26
+    104|
+    105|     // Find retail staff without internal audit group
+    106|     const [retailUser] = await db
+       |                          ^
+    107|       .select()
+    108|       .from(users)
+
+{
+  stack: 'AggregateError: \n' +
+    '    at internalConnectMultiple (node:net:1193:18)\n' +
+    '    at afterConnectMultiple (node:net:1783:7)',
+  errors: [
+    {
+      stack: 'Error: connect EACCES 15.165.245.138:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.165.245.138:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.165.245.138',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 15.164.120.176:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.164.120.176:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.164.120.176',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 13.124.111.232:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 13.124.111.232:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '13.124.111.232',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    }
+  ],
+  code: 'EACCES',
+  query: undefined,
+  parameters: undefined,
+  args: [ 'retail.staff@demo.local', 1 ],
+  types: null,
+  constructor: 'Function<AggregateError>',
+  name: 'Caused by: AggregateError',
+  message: '',
+  toString: 'Function<toString>',
+  stacks: []
+}
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { errors: [ { stack: 'Error: connect EACCES 15.165.245.138:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.165.245.138:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.165.245.138', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 15.164.120.176:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.164.120.176:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.164.120.176', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 13.124.111.232:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 13.124.111.232:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '13.124.111.232', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' } ], code: 'EACCES', query: undefined, parameters: undefined, args: [ 'retail.staff@demo.local', 1 ], types: null }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/68]⎯
+
+ FAIL  src/modules/admin/application/admin-service.test.ts > adminService > updateUserAssignment updates assignment and logs audit record
+Error: Failed query: select "id", "email", "password_hash", "first_name", "last_name", "active", "last_login_at", "created_at", "updated_at" from "users" where "users"."email" = $1 limit $2
+params: sysadmin@demo.local,1
+ ❯ PostgresJsPreparedQuery.queryWithCache ../VAB%20AI/node_modules/drizzle-orm/pg-core/session.js:41:15
+ ❯ ../VAB%20AI/node_modules/drizzle-orm/postgres-js/session.js:37:20
+ ❯ src/modules/admin/application/admin-service.test.ts:137:25
+    135|   it("updateUserAssignment updates assignment and logs audit record", …
+    136|     const db = getDb();
+    137|     const [adminUser] = await db
+       |                         ^
+    138|       .select()
+    139|       .from(users)
+
+{
+  stack: 'AggregateError: \n' +
+    '    at internalConnectMultiple (node:net:1193:18)\n' +
+    '    at afterConnectMultiple (node:net:1783:7)',
+  errors: [
+    {
+      stack: 'Error: connect EACCES 15.165.245.138:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.165.245.138:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.165.245.138',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 15.164.120.176:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.164.120.176:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.164.120.176',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 13.124.111.232:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 13.124.111.232:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '13.124.111.232',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    }
+  ],
+  code: 'EACCES',
+  query: undefined,
+  parameters: undefined,
+  args: [ 'sysadmin@demo.local', 1 ],
+  types: null,
+  constructor: 'Function<AggregateError>',
+  name: 'Caused by: AggregateError',
+  message: '',
+  toString: 'Function<toString>',
+  stacks: []
+}
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { errors: [ { stack: 'Error: connect EACCES 15.165.245.138:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.165.245.138:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.165.245.138', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 15.164.120.176:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.164.120.176:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.164.120.176', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 13.124.111.232:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 13.124.111.232:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '13.124.111.232', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' } ], code: 'EACCES', query: undefined, parameters: undefined, args: [ 'sysadmin@demo.local', 1 ], types: null }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/68]⎯
+
+ FAIL  src/modules/admin/application/admin-service.test.ts > adminService > updateRestrictedGroupMembership adds and removes member with audit logging
+Error: Failed query: select "id", "email", "password_hash", "first_name", "last_name", "active", "last_login_at", "created_at", "updated_at" from "users" where "users"."email" = $1 limit $2
+params: sysadmin@demo.local,1
+ ❯ PostgresJsPreparedQuery.queryWithCache ../VAB%20AI/node_modules/drizzle-orm/pg-core/session.js:41:15
+ ❯ ../VAB%20AI/node_modules/drizzle-orm/postgres-js/session.js:37:20
+ ❯ src/modules/admin/application/admin-service.test.ts:194:25
+    192|   it("updateRestrictedGroupMembership adds and removes member with aud…
+    193|     const db = getDb();
+    194|     const [adminUser] = await db
+       |                         ^
+    195|       .select()
+    196|       .from(users)
+
+{
+  stack: 'AggregateError: \n' +
+    '    at internalConnectMultiple (node:net:1193:18)\n' +
+    '    at afterConnectMultiple (node:net:1783:7)',
+  errors: [
+    {
+      stack: 'Error: connect EACCES 15.165.245.138:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.165.245.138:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.165.245.138',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 15.164.120.176:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.164.120.176:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.164.120.176',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 13.124.111.232:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 13.124.111.232:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '13.124.111.232',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    }
+  ],
+  code: 'EACCES',
+  query: undefined,
+  parameters: undefined,
+  args: [ 'sysadmin@demo.local', 1 ],
+  types: null,
+  constructor: 'Function<AggregateError>',
+  name: 'Caused by: AggregateError',
+  message: '',
+  toString: 'Function<toString>',
+  stacks: []
+}
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { errors: [ { stack: 'Error: connect EACCES 15.165.245.138:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.165.245.138:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.165.245.138', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 15.164.120.176:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.164.120.176:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.164.120.176', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 13.124.111.232:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 13.124.111.232:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '13.124.111.232', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' } ], code: 'EACCES', query: undefined, parameters: undefined, args: [ 'sysadmin@demo.local', 1 ], types: null }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/68]⎯
+
+ FAIL  src/modules/admin/application/admin-service.test.ts > adminService > SYSTEM_ADMIN does not bypass RESTRICTED business authorization
+Error: Failed query: select "id", "email", "password_hash", "first_name", "last_name", "active", "last_login_at", "created_at", "updated_at" from "users" where "users"."email" = $1 limit $2
+params: sysadmin@demo.local,1
+ ❯ PostgresJsPreparedQuery.queryWithCache ../VAB%20AI/node_modules/drizzle-orm/pg-core/session.js:41:15
+ ❯ ../VAB%20AI/node_modules/drizzle-orm/postgres-js/session.js:37:20
+ ❯ src/modules/admin/application/admin-service.test.ts:245:28
+    243|   it("SYSTEM_ADMIN does not bypass RESTRICTED business authorization",…
+    244|     const db = getDb();
+    245|     const [sysadminUser] = await db
+       |                            ^
+    246|       .select()
+    247|       .from(users)
+
+{
+  stack: 'AggregateError: \n' +
+    '    at internalConnectMultiple (node:net:1193:18)\n' +
+    '    at afterConnectMultiple (node:net:1783:7)',
+  errors: [
+    {
+      stack: 'Error: connect EACCES 15.165.245.138:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.165.245.138:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.165.245.138',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 15.164.120.176:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.164.120.176:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.164.120.176',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 13.124.111.232:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 13.124.111.232:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '13.124.111.232',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    }
+  ],
+  code: 'EACCES',
+  query: undefined,
+  parameters: undefined,
+  args: [ 'sysadmin@demo.local', 1 ],
+  types: null,
+  constructor: 'Function<AggregateError>',
+  name: 'Caused by: AggregateError',
+  message: '',
+  toString: 'Function<toString>',
+  stacks: []
+}
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { errors: [ { stack: 'Error: connect EACCES 15.165.245.138:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.165.245.138:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.165.245.138', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 15.164.120.176:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.164.120.176:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.164.120.176', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 13.124.111.232:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 13.124.111.232:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '13.124.111.232', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' } ], code: 'EACCES', query: undefined, parameters: undefined, args: [ 'sysadmin@demo.local', 1 ], types: null }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/68]⎯
+
+ FAIL  src/modules/admin/application/admin-service.test.ts > adminService > invalid or unparseable V2 policy / missing records fails closed safely
+Error: Failed query: select "id", "email", "password_hash", "first_name", "last_name", "active", "last_login_at", "created_at", "updated_at" from "users" limit $1
+params: 1
+ ❯ PostgresJsPreparedQuery.queryWithCache ../VAB%20AI/node_modules/drizzle-orm/pg-core/session.js:41:15
+ ❯ ../VAB%20AI/node_modules/drizzle-orm/postgres-js/session.js:37:20
+ ❯ src/modules/admin/application/admin-service.test.ts:275:24
+    273|   it("invalid or unparseable V2 policy / missing records fails closed …
+    274|     const db = getDb();
+    275|     const [testUser] = await db.select().from(users).limit(1);
+       |                        ^
+    276|     const [testDoc] = await db.select().from(documents).limit(1);
+    277|
+
+{
+  stack: 'AggregateError: \n' +
+    '    at internalConnectMultiple (node:net:1193:18)\n' +
+    '    at afterConnectMultiple (node:net:1783:7)',
+  errors: [
+    {
+      stack: 'Error: connect EACCES 15.165.245.138:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.165.245.138:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.165.245.138',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 15.164.120.176:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.164.120.176:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.164.120.176',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 13.124.111.232:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 13.124.111.232:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '13.124.111.232',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    }
+  ],
+  code: 'EACCES',
+  query: undefined,
+  parameters: undefined,
+  args: [ 1 ],
+  types: null,
+  constructor: 'Function<AggregateError>',
+  name: 'Caused by: AggregateError',
+  message: '',
+  toString: 'Function<toString>',
+  stacks: []
+}
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { errors: [ { stack: 'Error: connect EACCES 15.165.245.138:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.165.245.138:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.165.245.138', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 15.164.120.176:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.164.120.176:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.164.120.176', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 13.124.111.232:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 13.124.111.232:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '13.124.111.232', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' } ], code: 'EACCES', query: undefined, parameters: undefined, args: [ 1 ], types: null }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/68]⎯
+
+ FAIL  src/modules/admin/application/admin-service.test.ts > adminService > explicit deny remains absolute even if user belongs to owner unit
+Error: Failed query: select "id", "email", "password_hash", "first_name", "last_name", "active", "last_login_at", "created_at", "updated_at" from "users" where "users"."email" = $1 limit $2
+params: sysadmin@demo.local,1
+ ❯ PostgresJsPreparedQuery.queryWithCache ../VAB%20AI/node_modules/drizzle-orm/pg-core/session.js:41:15
+ ❯ ../VAB%20AI/node_modules/drizzle-orm/postgres-js/session.js:37:20
+ ❯ src/modules/admin/application/admin-service.test.ts:295:25
+    293|   it("explicit deny remains absolute even if user belongs to owner uni…
+    294|     const db = getDb();
+    295|     const [adminUser] = await db
+       |                         ^
+    296|       .select()
+    297|       .from(users)
+
+{
+  stack: 'AggregateError: \n' +
+    '    at internalConnectMultiple (node:net:1193:18)\n' +
+    '    at afterConnectMultiple (node:net:1783:7)',
+  errors: [
+    {
+      stack: 'Error: connect EACCES 15.165.245.138:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.165.245.138:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.165.245.138',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 15.164.120.176:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.164.120.176:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.164.120.176',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 13.124.111.232:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 13.124.111.232:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '13.124.111.232',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    }
+  ],
+  code: 'EACCES',
+  query: undefined,
+  parameters: undefined,
+  args: [ 'sysadmin@demo.local', 1 ],
+  types: null,
+  constructor: 'Function<AggregateError>',
+  name: 'Caused by: AggregateError',
+  message: '',
+  toString: 'Function<toString>',
+  stacks: []
+}
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { errors: [ { stack: 'Error: connect EACCES 15.165.245.138:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.165.245.138:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.165.245.138', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 15.164.120.176:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.164.120.176:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.164.120.176', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 13.124.111.232:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 13.124.111.232:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '13.124.111.232', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' } ], code: 'EACCES', query: undefined, parameters: undefined, args: [ 'sysadmin@demo.local', 1 ], types: null }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/68]⎯
+
+ FAIL  src/modules/admin/application/admin-service.test.ts > adminService > V1 simulator routing correctly evaluates documents without V2 policy
+Error: Failed query: select "document_id" from "document_access_policies"
+params: 
+ ❯ PostgresJsPreparedQuery.queryWithCache ../VAB%20AI/node_modules/drizzle-orm/pg-core/session.js:41:15
+ ❯ ../VAB%20AI/node_modules/drizzle-orm/postgres-js/session.js:37:20
+ ❯ src/modules/admin/application/admin-service.test.ts:387:25
+    385|
+    386|     // Find any document that does NOT have a V2 policy
+    387|     const allPolicies = await db
+       |                         ^
+    388|       .select({ docId: documentAccessPolicies.documentId })
+    389|       .from(documentAccessPolicies);
+
+{
+  stack: 'AggregateError: \n' +
+    '    at internalConnectMultiple (node:net:1193:18)\n' +
+    '    at afterConnectMultiple (node:net:1783:7)',
+  errors: [
+    {
+      stack: 'Error: connect EACCES 15.165.245.138:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.165.245.138:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.165.245.138',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 15.164.120.176:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.164.120.176:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.164.120.176',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 13.124.111.232:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 13.124.111.232:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '13.124.111.232',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    }
+  ],
+  code: 'EACCES',
+  query: undefined,
+  parameters: undefined,
+  args: [],
+  types: null,
+  constructor: 'Function<AggregateError>',
+  name: 'Caused by: AggregateError',
+  message: '',
+  toString: 'Function<toString>',
+  stacks: []
+}
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { errors: [ { stack: 'Error: connect EACCES 15.165.245.138:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.165.245.138:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.165.245.138', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 15.164.120.176:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.164.120.176:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.164.120.176', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 13.124.111.232:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 13.124.111.232:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '13.124.111.232', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' } ], code: 'EACCES', query: undefined, parameters: undefined, args: [], types: null }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/68]⎯
+
+ FAIL  src/modules/admin/application/admin-service.test.ts > adminService > equivalence proof: simulator decision matches production resolveAndEvaluate directly
+Error: Failed query: select "id", "email", "password_hash", "first_name", "last_name", "active", "last_login_at", "created_at", "updated_at" from "users" where "users"."email" = $1 limit $2
+params: rm.khdn@demo.local,1
+ ❯ PostgresJsPreparedQuery.queryWithCache ../VAB%20AI/node_modules/drizzle-orm/pg-core/session.js:41:15
+ ❯ ../VAB%20AI/node_modules/drizzle-orm/postgres-js/session.js:37:20
+ ❯ src/modules/admin/application/admin-service.test.ts:411:22
+    409|   it("equivalence proof: simulator decision matches production resolve…
+    410|     const db = getDb();
+    411|     const [rmUser] = await db
+       |                      ^
+    412|       .select()
+    413|       .from(users)
+
+{
+  stack: 'AggregateError: \n' +
+    '    at internalConnectMultiple (node:net:1193:18)\n' +
+    '    at afterConnectMultiple (node:net:1783:7)',
+  errors: [
+    {
+      stack: 'Error: connect EACCES 15.165.245.138:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.165.245.138:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.165.245.138',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 15.164.120.176:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.164.120.176:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.164.120.176',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 13.124.111.232:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 13.124.111.232:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '13.124.111.232',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    }
+  ],
+  code: 'EACCES',
+  query: undefined,
+  parameters: undefined,
+  args: [ 'rm.khdn@demo.local', 1 ],
+  types: null,
+  constructor: 'Function<AggregateError>',
+  name: 'Caused by: AggregateError',
+  message: '',
+  toString: 'Function<toString>',
+  stacks: []
+}
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { errors: [ { stack: 'Error: connect EACCES 15.165.245.138:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.165.245.138:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.165.245.138', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 15.164.120.176:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.164.120.176:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.164.120.176', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 13.124.111.232:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 13.124.111.232:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '13.124.111.232', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' } ], code: 'EACCES', query: undefined, parameters: undefined, args: [ 'rm.khdn@demo.local', 1 ], types: null }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/68]⎯
+
+ FAIL  src/modules/admin/application/admin-service.test.ts > adminService > senior position and explicit grant cannot bypass restricted group requirement
+Error: Failed query: select "id", "email", "password_hash", "first_name", "last_name", "active", "last_login_at", "created_at", "updated_at" from "users" where "users"."email" = $1 limit $2
+params: head.khdn.sme@demo.local,1
+ ❯ PostgresJsPreparedQuery.queryWithCache ../VAB%20AI/node_modules/drizzle-orm/pg-core/session.js:41:15
+ ❯ ../VAB%20AI/node_modules/drizzle-orm/postgres-js/session.js:37:20
+ ❯ src/modules/admin/application/admin-service.test.ts:448:24
+    446|   it("senior position and explicit grant cannot bypass restricted grou…
+    447|     const db = getDb();
+    448|     const [deptHead] = await db
+       |                        ^
+    449|       .select()
+    450|       .from(users)
+
+{
+  stack: 'AggregateError: \n' +
+    '    at internalConnectMultiple (node:net:1193:18)\n' +
+    '    at afterConnectMultiple (node:net:1783:7)',
+  errors: [
+    {
+      stack: 'Error: connect EACCES 15.165.245.138:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.165.245.138:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.165.245.138',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 15.164.120.176:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.164.120.176:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.164.120.176',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 13.124.111.232:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 13.124.111.232:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '13.124.111.232',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    }
+  ],
+  code: 'EACCES',
+  query: undefined,
+  parameters: undefined,
+  args: [ 'head.khdn.sme@demo.local', 1 ],
+  types: null,
+  constructor: 'Function<AggregateError>',
+  name: 'Caused by: AggregateError',
+  message: '',
+  toString: 'Function<toString>',
+  stacks: []
+}
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { errors: [ { stack: 'Error: connect EACCES 15.165.245.138:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.165.245.138:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.165.245.138', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 15.164.120.176:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.164.120.176:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.164.120.176', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 13.124.111.232:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 13.124.111.232:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '13.124.111.232', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' } ], code: 'EACCES', query: undefined, parameters: undefined, args: [ 'head.khdn.sme@demo.local', 1 ], types: null }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/68]⎯
+
+ FAIL  src/modules/admin/application/admin-service.test.ts > adminService > insufficient clearance cannot be bypassed by explicit grant
+Error: Failed query: select "id", "email", "password_hash", "first_name", "last_name", "active", "last_login_at", "created_at", "updated_at" from "users" where "users"."email" = $1 limit $2
+params: sysadmin@demo.local,1
+ ❯ PostgresJsPreparedQuery.queryWithCache ../VAB%20AI/node_modules/drizzle-orm/pg-core/session.js:41:15
+ ❯ ../VAB%20AI/node_modules/drizzle-orm/postgres-js/session.js:37:20
+ ❯ src/modules/admin/application/admin-service.test.ts:473:25
+    471|   it("insufficient clearance cannot be bypassed by explicit grant", as…
+    472|     const db = getDb();
+    473|     const [adminUser] = await db
+       |                         ^
+    474|       .select()
+    475|       .from(users)
+
+{
+  stack: 'AggregateError: \n' +
+    '    at internalConnectMultiple (node:net:1193:18)\n' +
+    '    at afterConnectMultiple (node:net:1783:7)',
+  errors: [
+    {
+      stack: 'Error: connect EACCES 15.165.245.138:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.165.245.138:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.165.245.138',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 15.164.120.176:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.164.120.176:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.164.120.176',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 13.124.111.232:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 13.124.111.232:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '13.124.111.232',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    }
+  ],
+  code: 'EACCES',
+  query: undefined,
+  parameters: undefined,
+  args: [ 'sysadmin@demo.local', 1 ],
+  types: null,
+  constructor: 'Function<AggregateError>',
+  name: 'Caused by: AggregateError',
+  message: '',
+  toString: 'Function<toString>',
+  stacks: []
+}
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { errors: [ { stack: 'Error: connect EACCES 15.165.245.138:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.165.245.138:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.165.245.138', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 15.164.120.176:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.164.120.176:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.164.120.176', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 13.124.111.232:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 13.124.111.232:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '13.124.111.232', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' } ], code: 'EACCES', query: undefined, parameters: undefined, args: [ 'sysadmin@demo.local', 1 ], types: null }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/68]⎯
+
+ FAIL  src/modules/authorization/application/delegation-service.test.ts > Phase 5D — Temporary Delegation & Enterprise Operations Workflows > 1. Active valid delegation within delegator authority grants ALLOW
+ FAIL  src/modules/authorization/application/delegation-service.test.ts > Phase 5D — Temporary Delegation & Enterprise Operations Workflows > 2. Delegation before validFrom grants ZERO access (not yet active)
+ FAIL  src/modules/authorization/application/delegation-service.test.ts > Phase 5D — Temporary Delegation & Enterprise Operations Workflows > 3. Delegation after validUntil grants ZERO access (expired)
+ FAIL  src/modules/authorization/application/delegation-service.test.ts > Phase 5D — Temporary Delegation & Enterprise Operations Workflows > 4. Revoked delegation grants ZERO access immediately
+ FAIL  src/modules/authorization/application/delegation-service.test.ts > Phase 5D — Temporary Delegation & Enterprise Operations Workflows > 5. Rejected delegation grants ZERO access
+ FAIL  src/modules/authorization/application/delegation-service.test.ts > Phase 5D — Temporary Delegation & Enterprise Operations Workflows > 6. Delegator authority validation: cannot delegate authority they do not possess
+ FAIL  src/modules/authorization/application/delegation-service.test.ts > Phase 5D — Temporary Delegation & Enterprise Operations Workflows > 7. Dynamic authority bounding: if delegator loses authority, delegatee access drops
+ FAIL  src/modules/authorization/application/delegation-service.test.ts > Phase 5D — Temporary Delegation & Enterprise Operations Workflows > 8. Explicit user deny remains absolute: cannot be bypassed by active delegation
+ FAIL  src/modules/authorization/application/delegation-service.test.ts > Phase 5D — Temporary Delegation & Enterprise Operations Workflows > 9. Restricted group requirements CANNOT be bypassed via delegation
+ FAIL  src/modules/authorization/application/delegation-service.test.ts > Phase 5D — Temporary Delegation & Enterprise Operations Workflows > 10. Insufficient clearance cannot be elevated beyond delegator authority
+ FAIL  src/modules/authorization/application/delegation-service.test.ts > Phase 5D — Temporary Delegation & Enterprise Operations Workflows > 11. RESTRICTED clearance delegation requires approval to grant access
+ FAIL  src/modules/authorization/application/delegation-service.test.ts > Phase 5D — Temporary Delegation & Enterprise Operations Workflows > 12. SYSTEM_ADMIN cannot delegate business content access they do not possess
+ FAIL  src/modules/authorization/application/delegation-service.test.ts > Phase 5D — Temporary Delegation & Enterprise Operations Workflows > 13. Delegation must NEVER mutate permanent assignments
+ FAIL  src/modules/authorization/application/delegation-service.test.ts > Phase 5D — Temporary Delegation & Enterprise Operations Workflows > 14. All delegation lifecycle operations emit audit events
+ FAIL  src/modules/authorization/application/delegation-service.test.ts > Phase 5D — Temporary Delegation & Enterprise Operations Workflows > 15. Retrieval runtime integration: unauthorized delegated chunks are stripped before BGE reranker
+ FAIL  src/modules/authorization/application/delegation-service.test.ts > Phase 5D — Temporary Delegation & Enterprise Operations Workflows > 16. Delegation does not open unrelated organizational content outside its document scope
+ FAIL  src/modules/authorization/application/delegation-service.test.ts > Phase 5D — Temporary Delegation & Enterprise Operations Workflows > 17. Overlapping delegations produce a stable decision and deterministic dependency set
+ FAIL  src/modules/authorization/application/delegation-service.test.ts > Phase 5D — Temporary Delegation & Enterprise Operations Workflows > 18. Malformed delegation scope fails closed
+Error: Failed query: delete from "document_policy_user_overrides" where ("document_policy_user_overrides"."policy_id" = $1 and "document_policy_user_overrides"."user_id" = $2)
+params: 90000000-0000-4000-9000-000000000002,60000000-0000-4000-9000-000000000005
+ ❯ PostgresJsPreparedQuery.queryWithCache ../VAB%20AI/node_modules/drizzle-orm/pg-core/session.js:41:15
+ ❯ src/modules/authorization/application/delegation-service.test.ts:60:7
+     58|       // Remove only the known synthetic override that this suite owns…
+     59|       // truncate delegation fixtures from the shared local database.
+     60|       await db
+       |       ^
+     61|         .delete(documentPolicyUserOverrides)
+     62|         .where(
+
+{
+  stack: 'AggregateError: \n' +
+    '    at internalConnectMultiple (node:net:1193:18)\n' +
+    '    at afterConnectMultiple (node:net:1783:7)',
+  errors: [
+    {
+      stack: 'Error: connect EACCES 13.124.111.232:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 13.124.111.232:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '13.124.111.232',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 15.164.120.176:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.164.120.176:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.164.120.176',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 15.165.245.138:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.165.245.138:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.165.245.138',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    }
+  ],
+  code: 'EACCES',
+  query: undefined,
+  parameters: undefined,
+  args: [
+    '90000000-0000-4000-9000-000000000002',
+    '60000000-0000-4000-9000-000000000005'
+  ],
+  types: null,
+  constructor: 'Function<AggregateError>',
+  name: 'Caused by: AggregateError',
+  message: '',
+  toString: 'Function<toString>',
+  stacks: []
+}
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { errors: [ { stack: 'Error: connect EACCES 13.124.111.232:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 13.124.111.232:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '13.124.111.232', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 15.164.120.176:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.164.120.176:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.164.120.176', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 15.165.245.138:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.165.245.138:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.165.245.138', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' } ], code: 'EACCES', query: undefined, parameters: undefined, args: [ '90000000-0000-4000-9000-000000000002', '60000000-0000-4000-9000-000000000005' ], types: null }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/68]⎯
+
+ FAIL  src/modules/conversations/application/observability-boundary.test.ts > Observability & Telemetry Boundary Security Proofs (Phase 4.8F) > MANDATORY SECURITY PROOF: proves telemetry does NOT leak raw PII, document text, or API keys
+ FAIL  src/modules/conversations/application/observability-boundary.test.ts > Observability & Telemetry Boundary Security Proofs (Phase 4.8F) > FAILURE ISOLATION: proves observability adapter failure does NEVER break AI chat response
+ FAIL  src/modules/conversations/application/observability-boundary.test.ts > Observability & Telemetry Boundary Security Proofs (Phase 4.8F) > FAILURE ISOLATION: proves span recording errors inside trace context do not break response
+ FAIL  src/modules/conversations/application/observability-boundary.test.ts > Observability & Telemetry Boundary Security Proofs (Phase 4.8F) > TRACE HIERARCHY: captures complete lifecycle with expected spans and generations
+Error: Failed query: insert into "conversations" ("id", "user_id", "title", "status", "created_at", "updated_at") values (default, $1, $2, default, default, default) returning "id", "user_id", "title", "status", "created_at", "updated_at"
+params: 00000000-0000-4000-8000-000000000001,Observability boundary test conversation
+ ❯ PostgresJsPreparedQuery.queryWithCache ../VAB%20AI/node_modules/drizzle-orm/pg-core/session.js:41:15
+ ❯ ../VAB%20AI/node_modules/drizzle-orm/postgres-js/session.js:37:20
+ ❯ createConversation src/modules/conversations/application/service.ts:156:17
+    154| }
+    155| export async function createConversation(user: AuthenticatedUser, titl…
+    156|   const [row] = await getDb()
+       |                 ^
+    157|     .insert(conversations)
+    158|     .values({ userId: user.id, title: (await piiRedactor.redact(title)…
+ ❯ src/modules/conversations/application/observability-boundary.test.ts:34:7
+
+{
+  stack: 'AggregateError: \n' +
+    '    at internalConnectMultiple (node:net:1193:18)\n' +
+    '    at afterConnectMultiple (node:net:1783:7)',
+  errors: [
+    {
+      stack: 'Error: connect EACCES 13.124.111.232:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 13.124.111.232:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '13.124.111.232',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 15.164.120.176:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.164.120.176:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.164.120.176',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    },
+    {
+      stack: 'Error: connect EACCES 15.165.245.138:5432\n' +
+        '    at createConnectionError (node:net:1746:14)\n' +
+        '    at afterConnectMultiple (node:net:1776:16)',
+      message: 'connect EACCES 15.165.245.138:5432',
+      errno: -4092,
+      code: 'EACCES',
+      syscall: 'connect',
+      address: '15.165.245.138',
+      port: 5432,
+      constructor: 'Function<Error>',
+      name: 'Error',
+      toString: 'Function<toString>'
+    }
+  ],
+  code: 'EACCES',
+  query: undefined,
+  parameters: undefined,
+  args: [
+    '00000000-0000-4000-8000-000000000001',
+    'Observability boundary test conversation'
+  ],
+  types: null,
+  constructor: 'Function<AggregateError>',
+  name: 'Caused by: AggregateError',
+  message: '',
+  toString: 'Function<toString>',
+  stacks: []
+}
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { errors: [ { stack: 'Error: connect EACCES 13.124.111.232:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 13.124.111.232:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '13.124.111.232', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 15.164.120.176:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.164.120.176:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.164.120.176', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' }, { stack: 'Error: connect EACCES 15.165.245.138:5432
+    at createConnectionError (node:net:1746:14)
+    at afterConnectMultiple (node:net:1776:16)', message: 'connect EACCES 15.165.245.138:5432', errno: -4092, code: 'EACCES', syscall: 'connect', address: '15.165.245.138', port: 5432, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>' } ], code: 'EACCES', query: undefined, parameters: undefined, args: [ '00000000-0000-4000-8000-000000000001', 'Observability boundary test conversation' ], types: null }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[25/68]⎯
+
+ FAIL  src/modules/security/application/provider-boundary.test.ts > Outbound Provider Security Boundary Proof (Phase 4.8D) > proves raw PII exists before guard -> guard masks it -> provider receives masked text only (Query + Context)
+PiiGuardError: PII Guard batch execution failed: Presidio process exited with code 101: Unable to create process using '"D:\VAB AI\.venv-presidio\Scripts\python.exe" "D:\VAB AI\scripts\presidio\guard. Outbound transmission blocked.
+ ❯ PresidioPiiGuardAdapter.maskBatch src/modules/security/infrastructure/presidio-guard.ts:371:13
+    369|       }
+    370|       const failureReason = err instanceof Error ? err.message : Strin…
+    371|       throw new PiiGuardError(
+       |             ^
+    372|         `PII Guard batch execution failed: ${failureReason.slice(0, 15…
+    373|         "PREVENTED_PII_LEAK_ON_GUARD_FAILURE",
+ ❯ maskOutboundPayload src/modules/security/application/pii-guard.ts:125:26
+ ❯ src/modules/security/application/provider-boundary.test.ts:86:27
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[26/68]⎯
+
+ FAIL  src/modules/security/infrastructure/presidio-guard.test.ts > Presidio PII Guard Adapter > Presidio Availability & Factory > detects real Presidio environment as available
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/modules/security/infrastructure/presidio-guard.test.ts:49:32
+     47|     it("detects real Presidio environment as available", async () => {
+     48|       const status = await isPresidioAvailable();
+     49|       expect(status.available).toBe(true);
+       |                                ^
+     50|       expect(status.analyzerVersion).toBeDefined();
+     51|       expect(status.anonymizerVersion).toBeDefined();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[27/68]⎯
+
+ FAIL  src/modules/security/infrastructure/presidio-guard.test.ts > Presidio PII Guard Adapter > Presidio Execution & Masking > masks email addresses with <PII_EMAIL>
+PiiGuardError: PII Guard execution failed: Presidio process exited with code 101: Unable to create process using '"D:\VAB AI\.venv-presidio\Scripts\python.exe" "D:\VAB AI\scripts\presidio\guard. Outbound transmission blocked.
+ ❯ PresidioPiiGuardAdapter.mask src/modules/security/infrastructure/presidio-guard.ts:323:13
+    321|       }
+    322|       const failureReason = err instanceof Error ? err.message : Strin…
+    323|       throw new PiiGuardError(
+       |             ^
+    324|         `PII Guard execution failed: ${failureReason.slice(0, 150)}. O…
+    325|         "PREVENTED_PII_LEAK_ON_GUARD_FAILURE",
+ ❯ src/modules/security/infrastructure/presidio-guard.test.ts:66:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[28/68]⎯
+
+ FAIL  src/modules/security/infrastructure/presidio-guard.test.ts > Presidio PII Guard Adapter > Presidio Execution & Masking > masks Vietnamese phone numbers with <PII_PHONE>
+PiiGuardError: PII Guard execution failed: Presidio process exited with code 101: Unable to create process using '"D:\VAB AI\.venv-presidio\Scripts\python.exe" "D:\VAB AI\scripts\presidio\guard. Outbound transmission blocked.
+ ❯ PresidioPiiGuardAdapter.mask src/modules/security/infrastructure/presidio-guard.ts:323:13
+    321|       }
+    322|       const failureReason = err instanceof Error ? err.message : Strin…
+    323|       throw new PiiGuardError(
+       |             ^
+    324|         `PII Guard execution failed: ${failureReason.slice(0, 150)}. O…
+    325|         "PREVENTED_PII_LEAK_ON_GUARD_FAILURE",
+ ❯ src/modules/security/infrastructure/presidio-guard.test.ts:76:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[29/68]⎯
+
+ FAIL  src/modules/security/infrastructure/presidio-guard.test.ts > Presidio PII Guard Adapter > Presidio Execution & Masking > masks Vietnamese 12-digit CCCD with <PII_CCCD>
+PiiGuardError: PII Guard execution failed: Presidio process exited with code 101: Unable to create process using '"D:\VAB AI\.venv-presidio\Scripts\python.exe" "D:\VAB AI\scripts\presidio\guard. Outbound transmission blocked.
+ ❯ PresidioPiiGuardAdapter.mask src/modules/security/infrastructure/presidio-guard.ts:323:13
+    321|       }
+    322|       const failureReason = err instanceof Error ? err.message : Strin…
+    323|       throw new PiiGuardError(
+       |             ^
+    324|         `PII Guard execution failed: ${failureReason.slice(0, 150)}. O…
+    325|         "PREVENTED_PII_LEAK_ON_GUARD_FAILURE",
+ ❯ src/modules/security/infrastructure/presidio-guard.test.ts:84:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[30/68]⎯
+
+ FAIL  src/modules/security/infrastructure/presidio-guard.test.ts > Presidio PII Guard Adapter > Presidio Execution & Masking > masks Vietnamese 9-digit CMND with context
+PiiGuardError: PII Guard execution failed: Presidio process exited with code 101: Unable to create process using '"D:\VAB AI\.venv-presidio\Scripts\python.exe" "D:\VAB AI\scripts\presidio\guard. Outbound transmission blocked.
+ ❯ PresidioPiiGuardAdapter.mask src/modules/security/infrastructure/presidio-guard.ts:323:13
+    321|       }
+    322|       const failureReason = err instanceof Error ? err.message : Strin…
+    323|       throw new PiiGuardError(
+       |             ^
+    324|         `PII Guard execution failed: ${failureReason.slice(0, 150)}. O…
+    325|         "PREVENTED_PII_LEAK_ON_GUARD_FAILURE",
+ ❯ src/modules/security/infrastructure/presidio-guard.test.ts:92:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[31/68]⎯
+
+ FAIL  src/modules/security/infrastructure/presidio-guard.test.ts > Presidio PII Guard Adapter > Presidio Execution & Masking > masks Vietnamese bank accounts with <PII_ACCOUNT>
+PiiGuardError: PII Guard execution failed: Presidio process exited with code 101: Unable to create process using '"D:\VAB AI\.venv-presidio\Scripts\python.exe" "D:\VAB AI\scripts\presidio\guard. Outbound transmission blocked.
+ ❯ PresidioPiiGuardAdapter.mask src/modules/security/infrastructure/presidio-guard.ts:323:13
+    321|       }
+    322|       const failureReason = err instanceof Error ? err.message : Strin…
+    323|       throw new PiiGuardError(
+       |             ^
+    324|         `PII Guard execution failed: ${failureReason.slice(0, 150)}. O…
+    325|         "PREVENTED_PII_LEAK_ON_GUARD_FAILURE",
+ ❯ src/modules/security/infrastructure/presidio-guard.test.ts:100:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[32/68]⎯
+
+ FAIL  src/modules/security/infrastructure/presidio-guard.test.ts > Presidio PII Guard Adapter > Presidio Execution & Masking > masks payment cards with <PII_CARD>
+PiiGuardError: PII Guard execution failed: Presidio process exited with code 101: Unable to create process using '"D:\VAB AI\.venv-presidio\Scripts\python.exe" "D:\VAB AI\scripts\presidio\guard. Outbound transmission blocked.
+ ❯ PresidioPiiGuardAdapter.mask src/modules/security/infrastructure/presidio-guard.ts:323:13
+    321|       }
+    322|       const failureReason = err instanceof Error ? err.message : Strin…
+    323|       throw new PiiGuardError(
+       |             ^
+    324|         `PII Guard execution failed: ${failureReason.slice(0, 150)}. O…
+    325|         "PREVENTED_PII_LEAK_ON_GUARD_FAILURE",
+ ❯ src/modules/security/infrastructure/presidio-guard.test.ts:108:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[33/68]⎯
+
+ FAIL  src/modules/security/infrastructure/presidio-guard.test.ts > Presidio PII Guard Adapter > Presidio Execution & Masking > masks Vietnamese Tax IDs with <PII_TAX_ID>
+PiiGuardError: PII Guard execution failed: Presidio process exited with code 101: Unable to create process using '"D:\VAB AI\.venv-presidio\Scripts\python.exe" "D:\VAB AI\scripts\presidio\guard. Outbound transmission blocked.
+ ❯ PresidioPiiGuardAdapter.mask src/modules/security/infrastructure/presidio-guard.ts:323:13
+    321|       }
+    322|       const failureReason = err instanceof Error ? err.message : Strin…
+    323|       throw new PiiGuardError(
+       |             ^
+    324|         `PII Guard execution failed: ${failureReason.slice(0, 150)}. O…
+    325|         "PREVENTED_PII_LEAK_ON_GUARD_FAILURE",
+ ❯ src/modules/security/infrastructure/presidio-guard.test.ts:116:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[34/68]⎯
+
+ FAIL  src/modules/security/infrastructure/presidio-guard.test.ts > Presidio PII Guard Adapter > Presidio Execution & Masking > masks IP addresses with <PII_IP>
+PiiGuardError: PII Guard execution failed: Presidio process exited with code 101: Unable to create process using '"D:\VAB AI\.venv-presidio\Scripts\python.exe" "D:\VAB AI\scripts\presidio\guard. Outbound transmission blocked.
+ ❯ PresidioPiiGuardAdapter.mask src/modules/security/infrastructure/presidio-guard.ts:323:13
+    321|       }
+    322|       const failureReason = err instanceof Error ? err.message : Strin…
+    323|       throw new PiiGuardError(
+       |             ^
+    324|         `PII Guard execution failed: ${failureReason.slice(0, 150)}. O…
+    325|         "PREVENTED_PII_LEAK_ON_GUARD_FAILURE",
+ ❯ src/modules/security/infrastructure/presidio-guard.test.ts:124:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[35/68]⎯
+
+ FAIL  src/modules/security/infrastructure/presidio-guard.test.ts > Presidio PII Guard Adapter > Presidio Execution & Masking > masks multiple entity types in a single string
+PiiGuardError: PII Guard execution failed: Presidio process exited with code 101: Unable to create process using '"D:\VAB AI\.venv-presidio\Scripts\python.exe" "D:\VAB AI\scripts\presidio\guard. Outbound transmission blocked.
+ ❯ PresidioPiiGuardAdapter.mask src/modules/security/infrastructure/presidio-guard.ts:323:13
+    321|       }
+    322|       const failureReason = err instanceof Error ? err.message : Strin…
+    323|       throw new PiiGuardError(
+       |             ^
+    324|         `PII Guard execution failed: ${failureReason.slice(0, 150)}. O…
+    325|         "PREVENTED_PII_LEAK_ON_GUARD_FAILURE",
+ ❯ src/modules/security/infrastructure/presidio-guard.test.ts:133:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[36/68]⎯
+
+ FAIL  src/modules/security/infrastructure/presidio-guard.test.ts > Presidio PII Guard Adapter > Presidio Execution & Masking > does not false-positive on currency amounts, dates, and policy codes
+PiiGuardError: PII Guard execution failed: Presidio process exited with code 101: Unable to create process using '"D:\VAB AI\.venv-presidio\Scripts\python.exe" "D:\VAB AI\scripts\presidio\guard. Outbound transmission blocked.
+ ❯ PresidioPiiGuardAdapter.mask src/modules/security/infrastructure/presidio-guard.ts:323:13
+    321|       }
+    322|       const failureReason = err instanceof Error ? err.message : Strin…
+    323|       throw new PiiGuardError(
+       |             ^
+    324|         `PII Guard execution failed: ${failureReason.slice(0, 150)}. O…
+    325|         "PREVENTED_PII_LEAK_ON_GUARD_FAILURE",
+ ❯ src/modules/security/infrastructure/presidio-guard.test.ts:143:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[37/68]⎯
+
+ FAIL  src/modules/security/infrastructure/presidio-guard.test.ts > Presidio PII Guard Adapter > Presidio Execution & Masking > sanitizes diagnostics and NEVER includes raw PII values
+PiiGuardError: PII Guard execution failed: Presidio process exited with code 101: Unable to create process using '"D:\VAB AI\.venv-presidio\Scripts\python.exe" "D:\VAB AI\scripts\presidio\guard. Outbound transmission blocked.
+ ❯ PresidioPiiGuardAdapter.mask src/modules/security/infrastructure/presidio-guard.ts:323:13
+    321|       }
+    322|       const failureReason = err instanceof Error ? err.message : Strin…
+    323|       throw new PiiGuardError(
+       |             ^
+    324|         `PII Guard execution failed: ${failureReason.slice(0, 150)}. O…
+    325|         "PREVENTED_PII_LEAK_ON_GUARD_FAILURE",
+ ❯ src/modules/security/infrastructure/presidio-guard.test.ts:160:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[38/68]⎯
+
+
+ Test Files  13 failed | 36 passed (49)
+      Tests  59 failed | 306 passed | 34 skipped (399)
+   Start at  17:32:42
+   Duration  124.01s (environment 34%, tests 33%, import 22%, setup 8%, transform 2%)
+
+Environment  jsdom was created 49 times · 40.28s total, 34% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+EXIT_CODE=1

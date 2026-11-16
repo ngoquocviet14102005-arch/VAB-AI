@@ -1,0 +1,16 @@
+{
+  "checks": [
+    "Review toolbar logs into sample admin; navigation, heading focus and four summary metrics work",
+    "Organization branches collapse/expand and selection shows matching assigned people",
+    "User text/org filters, empty state, slide drawer, saving, cancel and focus restoration work",
+    "Delegations support review/approve/reject/revoke, status filters, new request and invalid person/time validation",
+    "Policy accent-insensitive search, sensitivity filter and editing update the visible table",
+    "Restricted-group membership editing updates member counts",
+    "Illustrative simulator shows allow/deny reasons, clears stale results and reflects edited policy/member data",
+    "Admin tabs support arrow keys, Home/End and roving focus",
+    "All seven admin views render in dark theme",
+    "All views fit 768/390/320px without page overflow; edit drawer and save action remain reachable",
+    "Logout clears sample admin edits; returning to assistant restores the compact chat layout",
+    "No browser errors, network calls or actual permission changes"
+  ]
+}

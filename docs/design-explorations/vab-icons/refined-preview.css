@@ -1,0 +1,111 @@
+/* VietABank refinement: keep the approved identity, improve reading and grouping. */
+:root {
+  --type-caption: 12px;
+  --type-label: 13px;
+  --type-body: 14px;
+  --reading-width: 760px;
+}
+
+/* Login stays compact while help, validation and supporting copy become legible. */
+.login-card .intro { font-size: 13px; line-height: 1.6; }
+.login-card .field label { font-size: var(--type-label); }
+.login-card .text-button, .login-card .field-error,
+.login-card .caps, .login-card .feedback { font-size: var(--type-caption); }
+.login-card .secure-note, .login-card .card-bottom { font-size: var(--type-caption); line-height: 1.6; }
+.login-card .submit { font-size: var(--type-body); min-height: 48px; }
+#submit-arrow { display: none; }
+.footer { font-size: var(--type-caption); }
+.ambient-kicker { display: none; }
+.ambient-tile { animation-iteration-count: 1; }
+@keyframes drift-left { 50% { transform: translateY(-4px) rotate(-6deg); } }
+@keyframes drift-right { 50% { transform: translateY(4px) rotate(5deg); } }
+
+/* A single aligned reading column links the start screen to the input. */
+.chat-welcome, .chat-thread, .chat-composer { max-width: var(--reading-width); }
+.chat-scroll { padding-inline: 32px; }
+.chat-composer-area { padding-inline: 32px; }
+.chat-main:has(#chat-welcome:not([hidden])) .chat-scroll {
+  flex: 0 1 auto;
+  margin-top: auto;
+  padding-top: 36px;
+  padding-bottom: 0;
+}
+.chat-main:has(#chat-welcome:not([hidden])) .chat-welcome { margin: 0 auto; padding: 0; }
+.chat-main:has(#chat-welcome:not([hidden])) .chat-composer-area {
+  margin-bottom: auto;
+  padding-top: 22px;
+  padding-bottom: 36px;
+}
+.chat-signature { width: 32px; height: 34px; margin-bottom: 14px; }
+.chat-welcome h1 { font-size: clamp(25px, 2.3vw, 32px); letter-spacing: -.03em; text-wrap: balance; }
+.chat-welcome > p { font-size: var(--type-body); max-width: 62ch; line-height: 1.7; }
+.chat-welcome .chat-hint { font-size: var(--type-caption); margin-top: 16px; }
+.chat-tasks { gap: 10px; margin-top: 22px; }
+.chat-task { min-height: 80px; padding: 16px; border-radius: 10px; }
+.chat-task strong { font-size: var(--type-body); }
+.chat-task small { font-size: var(--type-caption); line-height: 1.55; }
+.chat-task svg { width: 28px; height: 30px; }
+.chat-composer { border-radius: 14px; padding: 10px 14px; box-shadow: 0 4px 18px #102d5c06; }
+.chat-composer textarea { font-size: 15px; min-height: 36px; line-height: 1.5; }
+.chat-composer-tools small { font-size: var(--type-caption); line-height: 1.5; }
+.chat-composer-tools { justify-content: flex-end; margin-top: 4px; }
+.chat-send { width: 40px; height: 40px; }
+.chat-bubble { font-size: 15px; line-height: 1.8; }
+
+/* Navigation and supporting workspaces follow the same text hierarchy. */
+.chat-nav-item { font-size: var(--type-label); }
+.chat-brand small, .chat-profile small, .chat-collapse,
+.chat-recent button, .account-menu-summary small { font-size: var(--type-caption); }
+.chat-recent > p { font-size: var(--type-caption); text-transform: none; letter-spacing: 0; }
+.chat-profile strong { font-size: var(--type-label); }
+.chat-profile { white-space: normal; }
+.chat-profile .sidebar-label { min-width: 0; }
+.chat-profile small { line-height: 1.5; }
+.workspace-heading p, .workspace-search, .workspace-row strong { font-size: var(--type-body); }
+.workspace-row small, .case-card p, .case-status,
+.workspace-drawer-header small, dialog .settings-account p,
+.settings-label, .motion-setting small, dialog .source-document p,
+.source-location, dialog .source-context, .sample-source-label { font-size: var(--type-caption); }
+.source-chip, dialog .settings-section p, .motion-setting strong,
+dialog .source-tabs button { font-size: var(--type-label); }
+.source-chip:hover { transform: none; }
+.workspace-arrow { display: none; }
+.chat-topbar { background: var(--bg); }
+
+@media (max-width: 1000px) {
+  .chat-scroll, .chat-composer-area { padding-inline: 26px; }
+  .chat-brand { gap: 8px; }
+  .chat-brand .bank-logo { width: 54px; height: 38px; }
+  .chat-brand strong { font-size: 12px; }
+}
+@media (max-width: 680px) {
+  .chat-scroll, .chat-composer-area { padding-inline: 20px; }
+  .chat-main:has(#chat-welcome:not([hidden])) .chat-scroll { padding-top: 24px; }
+  .chat-main:has(#chat-welcome:not([hidden])) .chat-composer-area { padding-top: 18px; padding-bottom: 24px; }
+  .chat-welcome h1 { font-size: 26px; }
+  .chat-welcome > p { font-size: var(--type-label); }
+  .chat-task { min-height: 72px; padding: 14px; }
+  .chat-task strong { font-size: var(--type-label); }
+  .chat-task small, .chat-welcome .chat-hint { font-size: var(--type-caption); }
+  .chat-composer textarea { font-size: 16px; }
+  .chat-composer-tools small { max-width: 24ch; }
+  .workspace-row strong { font-size: var(--type-label); }
+  .workspace-row small { font-size: var(--type-caption); }
+}
+@media (max-width: 500px) {
+  .review-title > span:last-child { display: none; }
+  .review-bar { padding: 8px 16px; gap: 6px; }
+  .chat-main:has(#chat-welcome:not([hidden])) .chat-scroll { padding-top: 20px; }
+  .chat-main:has(#chat-welcome:not([hidden])) .chat-composer-area { padding-bottom: 20px; }
+}
+@media (max-width: 420px) {
+  .chat-scroll, .chat-composer-area { padding-inline: 16px; }
+  .chat-tasks { margin-top: 18px; }
+  .chat-task { min-height: 66px; padding: 12px 14px; }
+  .chat-task small { font-size: var(--type-caption); }
+  .chat-welcome h1 { font-size: 25px; }
+}
+@media (max-height: 700px) {
+  .chat-main:has(#chat-welcome:not([hidden])) .chat-scroll { margin-top: 0; padding-top: 20px; }
+  .chat-main:has(#chat-welcome:not([hidden])) .chat-composer-area { margin-bottom: 0; padding-top: 16px; padding-bottom: 16px; }
+}

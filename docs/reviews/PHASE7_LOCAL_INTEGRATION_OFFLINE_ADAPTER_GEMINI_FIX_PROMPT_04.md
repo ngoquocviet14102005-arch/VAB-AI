@@ -1,0 +1,21 @@
+# Prompt Gemini — Offline Adapter / Fix04, bảy residual cases
+
+Tiếp tục tại `D:\VAB AI`, giữ checkout/dirty tree. Đọc AGENTS.md, [Verdict04](PHASE7_LOCAL_INTEGRATION_OFFLINE_ADAPTER_CODEX_VERDICT_04.md), reviewer04 residual-probes.json/script và recheck-review03.json. **OA-04 CLOSED; OA-01/02/03/05 còn PARTIAL.** Các27case Verdict03 đã đạt, không làm lại thiết kế hoặc viết lại các module rộng.
+
+Tạo revision mới `work/phase7/local-integration-offline-adapter05/` và `docs/reviews/PHASE7_LOCAL_INTEGRATION_OFFLINE_ADAPTER_GEMINI_REPORT_05.md` (nếu tồn tại dùng revision tiếp theo). Copy giữ behavior đúng, sửa incremental. Không sửa adapter/raw/reviewer evidence cũ, không promote scripts/e2e hoặc source/config/package/canonical state.
+
+1. **OA-01 — hai wiring cases.** Structured Playwright plan/composition adapter phải nối executable+args+cwd+shell:false+explicit allowlist env, --reporter=list,json, PLAYWRIGHT_JSON_OUTPUT_NAME đúng jsonReportFile và run-owned output/log/meta contract. Đừng chỉ trả metadata rồi gọi đã routing. Step11 phải chọn auth.spec.ts:15 + documents.spec.ts:78; Step09 chat:2; Step10 draft admin vẫn proposed. Dùng accepted mapping hoặc reject missing/wrong specTarget; không fallback Step10/11 sang chat. Tests kiểm actual returned options/env/args và selected identities với literal expected contract, không chạy plans. Giữ exact DSN/URL/bootstrap/context brand/realpath behavior đã sửa.
+
+2. **OA-02 — startup error.** Bind error handler cùng exit/deadline trước readiness; child error phải settle failure theo actual error, clear timers/listeners, không ready về sau. Fork throw đồng bộ theo API failure contract, không leak owned resources. Fake child/clock tests gồm error trước ready và readiness resolves sau error; callback/result/listener/timer assertions. Giữ shutdown/deadline/sync-kill fixes đã đạt.
+
+3. **OA-03 — một evaluation clock.** Resolve một timestamp hợp lệ cho cả counts và row, precedence explicit/injected/context được mô tả và kiểm. Context.now phải được dùng cho row khi caller không override; clock.now trảNaN/InvalidDate phải reject. Reproduce context2100/row expiry2099 integrated READY sai và expired2020+invalid injected clock. Giữ full predicates, finite integer counts, invocation/run/step/time checks và SQL addendum0params; không đụng seed/schema/source.
+
+4. **OA-05 — preconditions trước callbacks, validated phase.** Với required owned container mà thiếu containerExecutor thì dbCalls=containerCalls=0. Kiểm mọi dependency/resource scenario trước side effects. requireContainer=false không được bỏ một container đang có trong journal rồi báo removed. No-container chỉ khi phase/journal chứng minh chưa tạo resource và policy cho phép; không chỉ tin string/bool caller. Phân biệt not-applicable với actually-removed trong result. Tests có genuine context+owned container, thiếu dependency; genuine context+journal còn container nhưng caller omits ID; và legitimate pre-container scenario để không fix bằng reject mọi input. Chỉ fake DB/container, không Docker/SQL thật.
+
+Giữ OA-04 parser/suite và source-bound draft PROPOSED. Recheck27case trước và7residuals mới; controls positive phải đúng reason/context. Main suite clean exit0, module guard mutation trên copy tạo FAIL+actual exit1. Mỗi command lưu stdout/stderr/actual exit/JSON mới; không dùng fixed-exit script thay mutation proof.
+
+Regression ledger ngắn mapping residual→change→positive/negative evidence→remaining limitations. Report không nhận toàn bộ adapter ready từ số test; phân biệt implemented offline, proposed composition và runtime unverified. Không tạo thêm ma trận/journeys.
+
+Baseline SHA-256+path-set trước/sau bảo toàn252src và scripts/e2e/drizzle/config/canonical artifacts liên quan/dirty bytes; chỉ allow work/docs mới. Copy/adapt reviewer helpers phải redirect outputs, không chạy thẳng script ghi evidence cũ. Không env/secrets thật hoặc private content scan.
+
+Không DB5432/15432/cloud/connect, migrate/seed/backfill, Next/server/browser/Playwright/build/broad suite/live AI, Docker/WSL/system/dependency install/start/stop, subagent, ACL changes, branch/worktree/commit/push/reset/clean/stash/revert. Hoàn thành work-only Fix04 rồi bàn giao Codex review; chưa có quyền hạ tầng/integration execution.

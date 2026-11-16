@@ -1,0 +1,13 @@
+{
+  "checks": [
+    "Login exits left and chat enters from right with a continuous seam; theme and focus carry over",
+    "Arrived chat supports sample task selection, a sample exchange and a new conversation",
+    "Transition and composer fit at 1024px with no horizontal overflow or review-bar overlap",
+    "Transition and composer fit at 768px with no horizontal overflow or review-bar overlap",
+    "Transition and composer fit at 390px with no horizontal overflow or review-bar overlap",
+    "Transition and composer fit at 320px with no horizontal overflow or review-bar overlap",
+    "Reset during authentication cancels the pending transition",
+    "Reduced motion skips sliding and safely completes an in-progress transition",
+    "No browser exceptions or HTTP requests; actual application authentication remains untouched"
+  ]
+}

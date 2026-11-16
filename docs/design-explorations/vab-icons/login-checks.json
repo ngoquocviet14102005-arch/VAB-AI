@@ -1,0 +1,15 @@
+{
+  "checks": [
+    "Original bank logo is unchanged and embedded verbatim in the SVG display mask",
+    "Light, dark and system themes work, persist after reload and follow live OS changes",
+    "Ambient motion can be paused; reduced-motion preference stops animations",
+    "Field validation, password visibility, pending, invalid, network, success and help states work",
+    "Centered card, theme-aware source-backed logo and no overflow in both themes at 1440px",
+    "Centered card, theme-aware source-backed logo and no overflow in both themes at 1024px",
+    "Centered card, theme-aware source-backed logo and no overflow in both themes at 768px",
+    "Centered card, theme-aware source-backed logo and no overflow in both themes at 390px",
+    "Centered card, theme-aware source-backed logo and no overflow in both themes at 320px",
+    "Login controls remain reachable at short viewport heights",
+    "No browser exceptions or HTTP requests; no real login request is sent"
+  ]
+}
