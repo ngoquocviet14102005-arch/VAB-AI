@@ -179,15 +179,51 @@ backfill rerun skipped all seven already-current eligible chunks twice with zero
 - [x] Added targeted router, manifest, database-orchestration, authorization, attachment, follow-up,
       missing-evidence, and response-rendering tests
 
-## Phase 5 — Admin, audit, feedback, and analytics
+## Phase 5 — Enterprise authorization and administration
 
-- [ ] Full admin CRUD, audit explorer/export, quality dashboards, feedback triage, system settings
+Phase 5 is **completed and frozen at prototype scope** as of 2026-10-03 (commit `210e82b`).
+It established the multi-tier enterprise authorization model, synthetic organizational structure,
+administrative workspace MVP, and temporary delegation workflow.
+
+- [x] Implemented Enterprise Authorization Engine V2 (`engine-v2.ts`) with deterministic 10-step evaluation:
+      organizational hierarchy, clearance levels (`INTERNAL`, `CONFIDENTIAL`, `RESTRICTED`), absolute explicit deny,
+      restricted groups with dual-key access, and functional roles.
+- [x] Implemented compatibility adapter preserving backward compatibility with Phase 1–4 V1 ACL policies.
+- [x] Added synthetic enterprise organizational topology (`scripts/seed-phase5b.ts`): 26 `OFFICIAL_SKELETON` units,
+      6 `PILOT_DEMO` units, 13 positions, 9 functional roles, 4 restricted groups, 8 demo users, and 7 governance documents.
+- [x] Implemented Permission Administration MVP: organization tree hierarchy viewer, transactional user assignment
+      editor preserving unit boundaries, document policy editor, and restricted group membership management.
+- [x] Implemented Permission Simulator (`/app/admin/simulator`, `/api/admin/simulator`) sharing identical evaluation
+      contracts and adapter logic with runtime retrieval.
+- [x] Implemented Secure Temporary Delegation MVP (`/app/admin/delegations`, `delegation-service.ts`): delegation creation,
+      approval/rejection/revocation workflows, delegator authority verification, and strict time-bound expiry.
+- [x] Added comprehensive adversarial test suite (`engine-v2-scenarios.test.ts`, `batch02-adversarial-parity.test.ts`):
+      31 adversarial and parity tests verifying fail-closed invariants and zero unauthorized leaks.
+- [ ] Extended enterprise operations deferred to backlog per Section I.7 Canonical Timeline: full organization CRUD,
+      audit log explorer UI/export, automated recurring access review, and cost/token analytics dashboards.
 
 ## Phase 6 — Security hardening and evaluation
 
-- [ ] Entra ID/OIDC, central sessions, distributed rate limits, CSP, RLS decision, retention policies
-- [ ] RAG evaluation set, authorization adversarial tests, threat-model review, penetration testing
+Phase 6 is **completed and formally accepted at prototype scope with recorded limitations**
+on 2026-10-30 (see `docs/reviews/PHASE6_GATE.md` §12 and `docs/reviews/PHASE6_PROTOTYPE_ACCEPTANCE_2026-10-30.md`).
 
-## Phase 7 — Visual polish and demo readiness
+- [x] Established and audited fail-closed security matrix across 6 threat surfaces (upload, chat/RAG, source viewer, admin, delegation, telemetry).
+- [x] Implemented declarative Content Security Policy (CSP) headers in `next.config.ts` (`Report-Only` by default, toggle `CSP_ENFORCE=true`) and strict Origin validation via `verifyRequestOrigin` on all mutation route handlers.
+- [x] Added session versioning and revocation mechanism via migration `0008_session_version.sql` and `revokeUserSessions`.
+- [x] Verified AI Core 16 Hard Gates compliance (`PHASE6_GATE.md` Section 4) with zero unauthorized chunk leaks to BGE reranker or external LLM context.
+- [x] Hardened administrative error handling via `handleAdminApiError` preventing SQL and internal error disclosure.
+- [x] Verified offline test suite (569 passed, 80 skipped / 59 files) and isolated database test suite (80/80 passed / 9 files).
+- [x] Independent runner R08 verification accepted by Codex (34/34 tests, 8/8 shards); standalone production smoke verified (5 rounds × 15 checks).
+- [ ] Enterprise infrastructure integrations deferred to production roadmap: corporate Entra ID/OIDC SSO, centralized Redis sessions/rate-limiting, live ClamAV daemon socket, and live database RLS enforcement.
 
-- [ ] Production content states, responsive QA, performance budgets, cross-browser/accessibility audit
+## Phase 7 — Visual polish, demo readiness, and handoff
+
+Phase 7 is **in progress on branch `phase-7`** (HEAD `eff5ff8`, 2026-11-16):
+
+- [x] UI visual realignment and hardening across shell, sidebar, chat workspace, cases, knowledge, and admin views (commit `2741110`).
+- [x] Accessibility (a11y) and responsive refinements: dark-contrast tokens, focus traps on modal dialogs, exact ARIA labels, `aria-current="page"`, reduced-motion support, and mobile history workflow cleanup (commit `eff5ff8`).
+- [x] Local native database infrastructure: provisioned PostgreSQL 18.6 + pgvector v0.8.7 native cluster on port 15432 (no Docker); executed migrations 0000–0008, seed V1/V2, and fake vector backfill.
+- [x] End-to-end Playwright baseline verified on native database: 33/33 tests PASS across 7 spec files (`auth` 3/3, `documents` 4/4, `interaction-audit` 5/5, `phase4` 1/1, `chat` 3/3, `admin` 10/10, `visual` 7/7).
+- [x] Repository documentation and technical handoff package: updated `CURRENT_STATE.md`, `IMPLEMENTATION_PLAN.md`, `README.md`, authored `HANDOFF_TECHNICAL.md` and `PACKAGE_INDEX.md` (T270, T271, T272, T274).
+- [ ] Demo journey design and rehearsal scripts (T259, T264, T266, T269) — workstream in progress.
+- [ ] Project-wide ESLint debt cleanup (Finding R-06: 1 error, 7 warnings).

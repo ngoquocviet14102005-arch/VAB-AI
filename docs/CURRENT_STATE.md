@@ -203,3 +203,69 @@ Bảng đối chiếu hợp đồng bảo mật fail-closed theo kiến trúc hi
 | **Ủy Quyền Tạm Thời**         | Đang hiệu lực, đã duyệt                                                      | Quá hạn (`validUntil < now`), bị thu hồi, hoặc người ủy quyền mất vai trò | Mất hiệu lực ngay tại thời điểm đánh giá authorization; trả về 0 quyền                                                                                                                     | `src/modules/authorization/application/delegation-service.ts`                                                  |
 | **Chất Lượng RAG**            | Vector similarity $\ge minimumVectorSimilarity$ (0.12/0.7/0.35) & RRF (k=60) | Không tìm thấy chunk hợp lệ hoặc không đủ căn cứ trả lời                  | Trả thông báo từ chối tiêu chuẩn (abstain/refusal); không gọi LLM sinh câu trả lời                                                                                                         | `src/modules/rag/application/answer.ts`, `retrieval.ts:44`                                                     |
 | **Sự Cố Telemetry**           | Ghi nhận trace đầy đủ                                                        | Langfuse không phản hồi / timeout                                         | Cô lập lỗi, không làm gián đoạn giao dịch tra cứu tri thức của người dùng                                                                                                                  | `src/modules/observability/application/observability.ts`                                                       |
+
+---
+
+## 7. Cập nhật Hiện trạng Thực tế (16/11/2026 — Nhánh `phase-7`)
+
+Mục này ghi nhận bổ sung hiện trạng thực tế của dự án tại ngày 16/11/2026 trên cơ sở các bằng chứng kỹ thuật đã được kiểm chứng độc lập trong repo. Toàn bộ các phần ghi nhận lịch sử ngày 28/10 và 30/10 ở các Mục 1–6 phía trên được giữ nguyên vẹn để bảo toàn tính trung thực lịch sử.
+
+### 7.1. Xác nhận Trạng thái Kho mã & Nhánh Git
+
+- **Nhánh Git hiện tại**: `phase-7`.
+- **Git HEAD**: `eff5ff8` (`phase7: accessibility and responsive fixes, mobile history cleanup`).
+- **Chuỗi commit Phase 7**:
+  1. `2741110`: `phase7: UI realignment, hardening and e2e baseline` — Đồng bộ hóa giao diện người dùng, củng cố bảo mật và thiết lập baseline E2E mới.
+  2. `4427846`: `docs: Phase 6/7 reviews, project management records and execution report` — Bổ sung các bản ghi quản lý dự án, báo cáo rà soát và thực thi hạ tầng.
+  3. `eff5ff8`: `phase7: accessibility and responsive fixes, mobile history cleanup` — Sửa lỗi tiếp cận (a11y), responsive, dọn dẹp drawer lịch sử mobile thừa theo quyết định người dùng.
+- **Kế thừa các mốc đóng băng lịch sử**:
+  - `bfa884b`: Đóng băng Timeline canonical V2 (`docs/project-management/Timeline_v2_Canonical.md`).
+  - `210e82b`: Đóng băng kiểm toán Phase 5 Enterprise Authorization (`evaluation/reports/phase-5-final-audit.md`).
+
+### 7.2. Hiện trạng Hạ tầng Cơ sở Dữ liệu Cục bộ Native (Không dùng Docker)
+
+Căn cứ theo Báo cáo thực thi hạ tầng `docs/reviews/PHASE7_LOCAL_INTEGRATION_INFRA_EXECUTION_REPORT_01.md` (Addendum 1–7):
+
+- **Bản sao binaries PostgreSQL 18.6**: Đặt tại `D:\VAB AI-infra\pg18\` (chỉ chứa `bin`, `lib`, `share`; dung lượng ~150 MB), trích xuất từ bản cài đặt gốc `C:\Program Files\PostgreSQL\18`.
+- **Extension pgvector v0.8.7**: Biên dịch trực tiếp từ mã nguồn mã nguồn mở tag `v0.8.7` (commit `f37c13f68b57d2c3472b2214fbcff699d6d34876`) sử dụng trình biên dịch MSVC 19.44 (`nmake /F Makefile.win`). Thư viện `vector.dll` (285.696 bytes, SHA256: `A094E9D4A4BB18688520EBCC2B12C6B042D20484A66129BE36E84DA740F03DC8`) được cài vào `lib/`, file metadata và script SQL được cài vào `share/extension/`.
+- **Cụm dữ liệu PostgreSQL (Cluster)**: Đặt tại `D:\VAB AI-infra\pgdata_15432`, khởi tạo bằng lệnh `initdb -A scram-sha-256`, chỉ lắng nghe cục bộ tại `127.0.0.1:15432` (cổng cô lập, không xung đột với cổng PostgreSQL 5432 mặc định của hệ điều hành).
+- **Role và Cơ sở dữ liệu**:
+  - Role: `vab_test_runner` (quyền `SUPERUSER`).
+  - CSDL kiểm thử: `vab_integration_synthetic`.
+  - Extension `vector` phiên bản `0.8.7` đã kích hoạt thành công (truy vấn kiểm tra khoảng cách vector `[1,2,3]<->[1,2,4]` cho kết quả `1`).
+- **Database Migrations**: 9 file migrations tuần tự (0000–0008) trong thư mục `drizzle/` đã được áp dụng thành công qua `node scripts/migrate.mjs`, ghi nhận đầy đủ trong bảng `drizzle.__drizzle_migrations`, khởi tạo 37 bảng nghiệp vụ trong schema `public`.
+- **Dữ liệu giả lập (Seed Data)**:
+  - `scripts/seed.ts` exit 0: Nạp 12 người dùng và 19 tài liệu nền tảng V1.
+  - `scripts/seed-phase5b.ts` exit 0: Nạp 26 nút đơn vị tổ chức `OFFICIAL_SKELETON`, 6 nút `PILOT_DEMO`, 13 vị trí chức danh, 9 vai trò chức năng, 4 nhóm giới hạn, 8 người dùng demo và 7 tài liệu mẫu V2.
+- **Vector Embeddings**: `scripts/embed-backfill.ts --fake` exit 0: Hoàn tất nạp embedding giả lập 1536 chiều cho 18 chunks tài liệu hợp lệ (`{"ready":18,"skipped":0,"failed":0}`).
+
+### 7.3. Kết quả Đo lường Thực tế của Quality Gates (16/11/2026)
+
+Các số liệu dưới đây chỉ trích xuất từ bằng chứng thực tế được kiểm chứng độc lập trong repo và các báo cáo review hiện hành (`PHASE7_LOCAL_INTEGRATION_INFRA_EXECUTION_REPORT_01.md`, `PHASE7_A11Y_RESPONSIVE_CLAUDE_VERDICT_01.md`):
+
+| Quality Gate | Lệnh Kiểm Tra Thực Tế | Kết Quả Đo Lường Thực Tế | Đánh Giá & Ghi Chú Hiện Trạng |
+| :--- | :--- | :--- | :--- |
+| **TypeScript** | `npm run typecheck`<br>(`tsc --noEmit`) | **PASS (0 lỗi)** | Toàn bộ mã nguồn `src`, `e2e`, `scripts`, `evaluation` biên dịch sạch ở chế độ strict. |
+| **ESLint** | `npm run lint`<br>(`eslint . --max-warnings=0`) | **FAIL / ĐỎ<br>(1 error, 7 warnings)** | Toàn dự án còn 1 error và 7 warning: `src/components/admin/delegations-view.tsx` (1 error `any`, 2 warning unused vars), `src/components/admin/document-policies-view.tsx` (2 warnings), `src/components/app-sidebar.tsx` (1 warning), `src/components/login-scene.tsx` (2 warnings). Đây là nợ lint từ đợt UI Phase 7 commit `2741110` (Finding R-06). |
+| **Vitest Component** | `npx vitest run src/components` | **PASS (15 files / 109 tests)** | Toàn bộ 15 test files của component trong `src/components` đạt 100% (bao gồm `a11y-phase7.test.tsx` mới và logo test). |
+| **E2E Playwright** | `npx playwright test e2e/<file>`<br>_(Chạy trên PostgreSQL native 15432 + app 3000, AI giả, app khởi động lại giữa các file)_ | **33/33 tests PASS trên 7 file spec**:<br>• `e2e/auth.spec.ts`: **3/3 PASS**<br>• `e2e/documents.spec.ts`: **4/4 PASS**<br>• `e2e/interaction-audit.spec.ts`: **5/5 PASS**<br>• `e2e/phase4.spec.ts`: **1/1 PASS**<br>• `e2e/chat.spec.ts`: **3/3 PASS**<br>• `e2e/admin.spec.ts`: **10/10 PASS**<br>• `e2e/visual.spec.ts`: **7/7 PASS** | Đã hoàn thành baseline E2E trên hạ tầng native 15432. Lưu ý:<br>1. Giới hạn in-memory rate limit đăng nhập (8 lần/server) yêu cầu khởi động lại tiến trình app giữa các file spec.<br>2. `admin.spec.ts` cần chạy với `ENABLE_DEMO_AUTH=true` do tài khoản `sysadmin@demo.local` chưa có password hash trong DB Profile B.<br>3. `visual.spec.ts` đạt 7/7 sau khi cập nhật lại 6/7 ảnh snapshot chuẩn loại bỏ các phần tử thừa theo quyết định giao diện.<br>4. File `e2e/capture.spec.ts` **chủ ý không chạy** để tránh ghi đè ảnh tham chiếu chuẩn `docs/ui-reference/final`. |
+
+### 7.4. Trạng thái Các Gate Dự án (Project Gates Status)
+
+- **Gate Phase 5 (Enterprise Authorization)**: **ĐÃ ĐÓNG BĂNG (FROZEN)** tại commit `210e82b` (03/10/2026).
+- **Gate Phase 6 (Hardening & Evaluation)**: **ĐÃ ĐÓNG (CLOSED)** vào ngày 30/10/2026 theo quyết định người dùng tại `docs/reviews/PHASE6_GATE.md` §12 và `docs/reviews/PHASE6_PROTOTYPE_ACCEPTANCE_2026-10-30.md`, **chỉ ở phạm vi prototype với các giới hạn kỹ thuật đã được người dùng chấp nhận**.
+- **Gate Phase 7 (Visual Polish, Demo & Handoff)**: **ĐANG TRIỂN KHAI (IN PROGRESS)** trên nhánh `phase-7`. Các gói UI, a11y, hạ tầng CSDL native và baseline E2E đã hoàn tất; các gói tài liệu kho mã và bàn giao kỹ thuật (T270, T271, T272, T274) đang được thực hiện.
+- **Môi trường Staging / Production**: **`PENDING / NOT-LIVE-VALIDATED`** (chưa triển khai và chưa được chứng nhận vận hành trên hạ tầng thực tế của ngân hàng).
+
+### 7.5. Danh sách Phát hiện Sản phẩm Còn Mở (Open Product Findings)
+
+Ghi nhận trung thực các phát hiện kỹ thuật và giao diện đang còn mở tại ngày 16/11/2026; không tự ý khẳng định đã giải quyết khi chưa có mã nguồn hoặc chưa được kiểm chứng độc lập:
+
+1. **Form "Tạo ủy quyền" thiếu các trường phân quyền chi tiết**: Form UI hiện tại chỉ tạo ủy quyền mặc định mức bảo mật `INTERNAL`, phạm vi `ORG_UNIT`, không có ô chọn vai trò chức năng (`functionalRole`), mức độ mật tối đa (`maxClearance`) hay phạm vi tùy chỉnh. Các kịch bản ủy quyền vai trò hoặc mức bảo mật `RESTRICTED` phải tạo qua API trực tiếp trước khi duyệt/từ chối/thu hồi trên UI.
+2. **Simulator mất thông báo phụ thuộc vào ủy quyền**: Thành phần `simulation-delegation-dependency` và các chuỗi thông báo phụ thuộc ủy quyền không còn tồn tại trong mã nguồn `src`. Simulator hiện chỉ hiển thị verdict chung và các bước đánh giá.
+3. **Hộp thoại chính sách tài liệu mất thông báo "Explicit Deny là tuyệt đối"**: Logic trạng thái Deny vẫn tồn tại trong mã backend/domain nhưng trên giao diện hộp thoại chính sách không còn điều khiển hoặc nhãn tương ứng.
+4. **Mốc thời gian mặc định của form ủy quyền bị lệch múi giờ**: Form dùng `new Date().toISOString()` (chuẩn UTC) để gán giá trị mặc định cho ô nhập liệu `datetime-local` (chuẩn giờ địa phương). Tại múi giờ Việt Nam (UTC+7), mốc thời gian bắt đầu bị lùi 7 giờ so với thời điểm hiện tại.
+5. **Cấu trúc tương tác lồng nhau (Nested Interactive Item - R-05)**: Tại trang Lịch sử (`src/components/history-workspace.tsx`), mỗi dòng hội thoại mang `role="button"` lại chứa nút con "Thao tác" (mở menu). Mặc dù reviewer đã vá lỗi bàn phím nổi bọt (R-01: `if (e.target !== e.currentTarget) return;`), cấu trúc DOM lồng nhau này vẫn bị công cụ kiểm tra tiếp cận (axe) cảnh báo và cần được tách thành các phần tử ngang hàng (sibling) trong đợt tái cấu trúc tiếp theo.
+6. **ESLint toàn dự án đỏ (Finding R-06)**: Lệnh `npm run lint` (`eslint . --max-warnings=0`) thất bại với 1 lỗi (sử dụng `any`) và 7 cảnh báo tại 4 file thuộc `src/components/`.
+7. **Runner R08 chưa sẵn sàng (NOT_VERIFIED_NOT_READY)**: Bộ kiểm thử E2E hiện tại được thực thi thủ công trên cụm PostgreSQL native 18.6 (cổng 15432), có độ lệch so với đặc tả runner tự động Plan05/Docker; bộ runner tự động Packet09 chưa được cập nhật tương ứng.
+8. **Staging / Production Readiness**: Tiếp tục duy trì trạng thái **`PENDING / NOT-LIVE-VALIDATED`**; chưa có chứng nhận vận hành trên môi trường thực tế.

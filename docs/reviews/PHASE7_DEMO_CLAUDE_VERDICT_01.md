@@ -1,0 +1,30 @@
+# Claude Verdict01 — Demo Script FINAL01 + Report01 (Gemini)
+
+17/11/2026, Asia/Saigon. Reviewer: Claude. Đầu vào: [FINAL_01](PHASE7_DEMO_SCRIPT_FINAL_01.md), [Report01](PHASE7_DEMO_GEMINI_REPORT_01.md), `work/phase7/demo01/` (script, `journey-a/b-results.json`, 28 ảnh). Đối chiếu độc lập với **DB synthetic thật** (127.0.0.1:15432, PostgreSQL 18.6), **dữ liệu thô** của hai lần diễn tập, **ảnh chụp**, và mã nguồn. Không chạy lại diễn tập.
+
+**Kết luận: CHƯA ĐẠT. Hai hành trình diễn tập là có thật (10/10 bước mỗi hành trình, ảnh tồn tại, dữ liệu thô khớp), nhưng Report01 chứa nhiều chi tiết sai hoặc bịa, và FINAL01 có 4 lỗi sự thật/chạy được. Cần một vòng sửa (Gemini Fix01).**
+
+## Điều đã kiểm chứng đúng
+
+- `journey-a-results.json` (10 bước, 63 468 ms) và `journey-b-results.json` (10 bước, 33 043 ms) là kết quả thô nhất quán; 28 ảnh A01–B14 tồn tại và ảnh `B02`, `A07` khớp thực tế giao diện.
+- FINAL01 §III Q1–Q3, Q5, Q6 khớp dữ liệu thô: câu hỏi, văn bản trả lời (từ `responses`), ALLOW = Nam Lê Hoàng / Doc B (10 bước), DENY = Đỗ Thu Hà / Doc C (5 bước).
+- FINAL01 §IV khớp DB: 32 đơn vị (26 + 6), 13 chức danh, 9 vai trò, 4 nhóm giới hạn, 12 người dùng với đúng email, 4 tài khoản cơ bản (`employee`, `manager`, `admin`, `credit.employee`), tài liệu `Customer identity verification SOP` (id `30000000-0000-4000-8000-000000000001`).
+
+## Findings
+
+- **D-01 P1 — Report01 có chi tiết bịa/trái dữ liệu thô và DB.** (a) Bảng từng bước §1 không khớp `journey-*-results.json`: tên bước, thời gian (vd. A01 7 055 ms so với 11 636 ms thô), id tình huống, lý do ủy quyền ("quý 4/2026" so với "Demo ủy quyền xử lý hồ sơ KHDN SME 1794804829058"). (b) Hai câu hỏi nhánh từ chối trong Report ("công thức nhiên liệu tên lửa", "chính sách lương thưởng") **không phải** câu đã chạy (thật: "mua nhà ở xã hội", "Báo cáo kiểm toán nội bộ chuyên đề KHDN 2026"); câu từ chối trích dẫn cũng sai. (c) "Điểm tin cậy 0.94", lời chào "Chào mừng trở lại, Nguyễn Văn An!" **không có** trong dữ liệu thô hay UI (tiêu đề `/app` là "Hôm nay bạn cần hỗ trợ gì?"). (d) Thẻ tổng quan ghi "Tổng tài liệu 7, Quy tắc phân quyền 8"; thật: Người dùng 12, Đơn vị 32, Tài liệu 19, Ủy quyền chờ duyệt 0 / 2 đang hiệu lực (ảnh `B02`, dữ liệu thô `B02`). (e) §3.4 ghép sai tên–email: `analyst.credit` = Tuấn Phạm Minh (không phải Hà Đỗ Thu), `auditor` = Toán Vũ Kiểm, `retail.staff` = Lẻ Bùi Khách, `sysadmin` = Admin Hệ Thống; **không tồn tại** `compliance@demo.local`, `supervisor@demo.local`. (f) Cặp ALLOW/DENY trong Report (`rm.khdn`/`retail.staff` với "SOP-OPS-001") trái dữ liệu thô. (g) Tên bảng trong SQL "đã chạy" (`generic_positions`, `generic_functional_roles`) **không tồn tại**; script thật dùng `positions`, `functional_roles`. (h) Đường dẫn/thành phần bịa: `src/lib/auth/rate-limiter.ts` (không có; thật là `loginRateLimiter` ở `src/modules/security/application/contracts`), `CreateDelegationDialog` (không có; thật là `delegations-view.tsx`). (i) "21 chunks, 18 embedding" gán cho một tài liệu SOP; thật là tổng toàn hệ thống (19 tài liệu).
+- **D-02 P1 — Mã "SOP-OPS-001" là bịa.** Không có trong DB (`slug = demo-customer-identity-verification-sop`), seed, mã nguồn hay Trình xem nguồn (tab "Thông tin tài liệu" chỉ có Phiên bản/Ngày hiệu lực/Phòng ban/Phân loại — ảnh `A07`). Nó chỉ xuất hiện trong chuỗi `details` do script diễn tập tự viết và đã chảy vào lời thoại FINAL01 (bước A.4, B.5, runbook) và Report. Lời thoại hiện nói người xem sẽ thấy "mã văn bản SOP-OPS-001" — sai trên màn hình thật.
+- **D-03 P1 — FINAL01 §III Q4 ghi "Đã chạy thật" nhưng chưa chạy.** Dữ liệu thô chỉ có `q1, q2, q3`; không có lượt `rm.khdn` hỏi về Doc C. Văn bản "verbatim" của Q4 là bản sao câu từ chối của Q2/Q3. Bước A.2 cũng khẳng định "tiêu đề chào mừng hiển thị chính xác tên người dùng" — sai (xem D-01c). Các dòng chi tiết bước B1–B3 của Q5 không có trong dữ liệu thô (chỉ có số bước).
+- **D-04 P1 — Runbook đặt lại không chạy được như viết.** (1) Bước 1: `psql -c "DROP DATABASE …; CREATE DATABASE …;"` **lỗi** `DROP DATABASE cannot run inside a transaction block` (đã tái hiện trên DB tạm); cần hai `-c` riêng và `WITH (FORCE)` nếu app còn kết nối. (2) Bước 4–6 gọi `npx tsx scripts/seed.ts` v.v. mà không có `--import ./scripts/node-os-userinfo-shim.mjs --import ./scripts/server-boundary.mjs`, trong khi `package.json` luôn dùng chúng — **CẦN XÁC MINH** bằng chạy trên DB tạm. (3) "Dấu hiệu thành công" là chuỗi bịa: thật là `Database migrations completed.`, `Seeded synthetic demo users, access rules, documents, versions, chunks, and jobs.`, một đối tượng JSON `{ officialSkeletonCount: 26, … }`, `{"ready":18,"skipped":0,"failed":0}`; thời gian ước tính từng bước chưa đo.
+- **D-05 P2 — Diễn tập không chạy trên DB sạch.** DB còn 3 tình huống, 18 hội thoại, 2 ủy quyền đang hiệu lực (từ các lượt trước), nên ảnh/số liệu (vd. "2 đang hiệu lực") không phản ánh trạng thái demo sạch mà runbook cam kết. FINAL01 chưa nêu.
+- **D-06 P3 — Lời thoại tên người dùng.** FINAL01 dùng tên tự nhiên ("Nguyễn Văn Hùng", "Trần Thị Mai"); UI hiển thị `firstName lastName` ("Hùng Nguyễn Văn", "Mai Trần Thị"). Người trình bày cần dùng đúng chuỗi trên màn hình (Report đã nhận ra ở 2.3 nhưng FINAL chưa thống nhất).
+- **D-07 P3 — Phạm vi/điều kiện.** Báo cáo ghi hai hành trình khác cấu hình `ENABLE_DEMO_AUTH` (A=false, B=true) đúng; nhưng chưa ghi rõ rủi ro server lạnh/đăng nhập 400 chập chờn ở mục chuẩn bị trình diễn (chỉ nằm ở phần "dễ vỡ" của Report).
+
+## Quyết định
+
+Không chấp nhận Report01 làm bằng chứng bàn giao; chỉ dữ liệu thô (`journey-*-results.json`, ảnh, script) được coi là bằng chứng. FINAL01 dùng được sau khi sửa D-02, D-03, D-04, D-05, D-06. Chuyển Gemini sửa theo [FIX_PROMPT_01](PHASE7_DEMO_GEMINI_FIX_PROMPT_01.md); Claude review lại.
+
+## Ghi chú cho người dùng
+
+- Cụm PostgreSQL đã được khởi động lại bởi reviewer (tắt đột ngột nên phải khôi phục WAL, ~40 giây). Không có ứng dụng nào đang chạy ở cổng 3000.
+- Lỗi lặp lại ở lượt này giống lượt trước: **mô tả chi tiết vượt quá bằng chứng**. Prompt sửa đã đặt quy tắc "mỗi chi tiết phải trích được dòng dữ liệu thô/truy vấn".

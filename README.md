@@ -1,6 +1,10 @@
 # VAB Intelligence
 
-VAB Intelligence is a secure internal AI workspace. Phases 1–4 are implemented and verified against the configured PostgreSQL development database. Phase 3 provides grounded, permission-aware RAG and chat; Phase 4 adds reauthorized exact-source viewing, auditable case workflows and evidence files, and direct lexical/vector/hybrid knowledge search.
+VAB Intelligence is a secure internal AI workspace.
+- **Phases 1–4**: Implemented and verified against PostgreSQL. Phase 3 provides grounded, permission-aware RAG and chat; Phase 4 adds reauthorized exact-source viewing, auditable case workflows and evidence files, and direct lexical/vector/hybrid knowledge search.
+- **Phase 5 (Enterprise Authorization)**: Implemented and frozen as of 2026-10-03 (commit `210e82b`). Introduces 10-step Enterprise Authorization Engine V2, multi-tiered organizational hierarchy, KHDN pilot structure, administrative permission workspace MVP, and secure temporary delegation.
+- **Phase 6 (Security Hardening & Evaluation)**: Completed and formally accepted at prototype scope with recorded limitations on 2026-10-30 (see `docs/reviews/PHASE6_GATE.md` §12). Includes fail-closed audit, declarative CSP, session revocation, and independent runner R08 verification.
+- **Phase 7 (Visual Polish, Demo Readiness & Technical Handoff)**: Currently active on branch `phase-7` (HEAD `eff5ff8`, 2026-11-16). Delivers design system realignment, accessibility (a11y) and responsive refinements, native PostgreSQL 18.6 + pgvector local database infrastructure, full Playwright E2E baseline (33/33 tests PASS across 7 spec files), and comprehensive technical handoff documentation.
 
 Development defaults to deterministic fake AI/embedding providers. Phase 4.6 adds a gated OpenAI
 Responses API adapter and a 1536-dimensional `text-embedding-3-small` adapter while preserving the
@@ -20,27 +24,102 @@ Phase 2 deployment limitations.
 
 The visual language is VietABank-inspired; the colors in this repository are a project palette and are not claimed as official brand guidelines.
 
-## Local setup
+## Repository structure
 
-Requirements: Node.js 22 LTS (recommended), Docker Desktop, and npm.
-
-```bash
-docker compose up -d postgres
-copy .env.example .env.local
-# Set DATABASE_URL to the PostgreSQL role/database you actually provisioned.
-# Replace AUTH_SECRET and STORAGE_SIGNING_SECRET with random values of at least 32 characters.
-npm install
-npm run db:check
-npm run db:migrate
-npm run db:seed
-npm run db:seed
-npm run db:seed:phase5b
-npm run test:db
-npm run dev
+```
+VAB AI/
+├── src/                          # Application source code
+│   ├── app/                      # Next.js App Router (pages, layouts, route handlers)
+│   │   ├── (test)/               # Test-only route handlers
+│   │   ├── api/                  # Backend REST API endpoints (/api/auth, /api/chat, /api/admin, ...)
+│   │   ├── app/                  # Authenticated workspace routes (chat, knowledge, cases, admin, history)
+│   │   └── login/                # Authentication page
+│   ├── components/               # React UI components & client workspaces
+│   │   ├── admin/                # Administration views (org, users, policies, groups, simulator, delegations)
+│   │   ├── brand/                # Brand visual primitives & VAB logo
+│   │   └── ui/                   # Shared UI presentation primitives
+│   └── modules/                  # Domain-oriented modular monolith modules
+│       ├── admin/                # Administrative services & mutation handlers
+│       ├── ai/                   # AI configuration & provider adapters (Gemini, OpenAI, Compatible, Fake)
+│       ├── analytics/            # Usage tracking (tokens, latency, models)
+│       ├── audit/                # Audit logging persistence
+│       ├── auth/                 # Session tokens, cookies & authentication guards
+│       ├── authorization/        # V1/V2 Enterprise Authorization Engine & Delegation
+│       ├── cases/                # Case management & immutable event history
+│       ├── conversations/        # Chat orchestration, routing & attachments
+│       ├── database/             # Drizzle ORM schema, client & migrations
+│       ├── departments/          # Organizational units & hierarchy
+│       ├── documents/            # Ingestion, parsing, chunking, version lifecycle
+│       ├── feedback/             # User feedback submission
+│       ├── files/                # File validation & storage abstractions
+│       ├── knowledge/            # Knowledge search (lexical/vector/hybrid)
+│       ├── observability/        # Langfuse telemetry & data sanitization
+│       ├── rag/                  # Retrieval, BGE reranker & answer grounding
+│       ├── roles/                # Roles, positions & permissions
+│       ├── security/             # Presidio PII guard & ClamAV scanner
+│       └── users/                # User domain models & queries
+├── drizzle/                      # Drizzle SQL migrations (0000–0008)
+├── e2e/                          # Playwright end-to-end test suites (8 specs)
+├── evaluation/                   # RAG evaluation harnesses, datasets & benchmark reports
+├── scripts/                      # Utility scripts (seed, migrate, embed-backfill, presidio, docling, reranker)
+│   ├── docling/                  # Isolated Docling Python adapter
+│   ├── presidio/                 # Isolated Presidio Python PII adapter
+│   └── reranker/                 # Isolated BGE Reranker Python adapter
+├── docs/                         # Project documentation, specifications & review records
+│   ├── architecture/             # Deep technical architecture notes
+│   ├── project-management/       # Canonical timeline (v2), WBS, and management records
+│   └── reviews/                  # Gate reviews, verification reports & evidence
+├── package.json                  # Project manifest, dependencies & npm scripts
+└── playwright.config.ts          # Playwright test configuration
 ```
 
+## Local setup
+
+### System requirements
+- **Node.js**: `>= 22.0.0 LTS` (specified in `package.json` engines)
+- **Package Manager**: `npm >= 10`
+- **Python**: `3.11 – 3.13` (required if running isolated Presidio, Docling, or BGE reranker adapters)
+- **PostgreSQL**: PostgreSQL 18.6 with `pgvector v0.8.7` (Native Windows setup used in Phase 7) or PostgreSQL 17 with `pgvector` (via Docker Desktop)
+
+### Installation & Initialization
+
+1. **Clone repository and install dependencies**:
+   ```bash
+   git checkout phase-7
+   npm ci
+   ```
+
+2. **Configure environment variables**:
+   ```bash
+   copy .env.example .env.local
+   ```
+   Configure `DATABASE_URL`, `AUTH_SECRET`, and `STORAGE_SIGNING_SECRET` in `.env.local`. See [docs/HANDOFF_TECHNICAL.md](docs/HANDOFF_TECHNICAL.md) for detailed variable explanations.
+
+3. **Provision PostgreSQL with pgvector**:
+   - **Option A (Docker)**:
+     ```bash
+     docker compose up -d postgres
+     ```
+   - **Option B (Native Windows Userland — as executed in Phase 7)**:
+     Set up an isolated PostgreSQL 18.6 cluster on port 15432 with pgvector v0.8.7 compiled via MSVC `nmake /F Makefile.win`. Refer to `docs/reviews/PHASE7_LOCAL_INTEGRATION_INFRA_EXECUTION_REPORT_01.md` and [docs/HANDOFF_TECHNICAL.md](docs/HANDOFF_TECHNICAL.md) for step-by-step instructions.
+
+4. **Verify database, migrate, seed, and backfill embeddings**:
+   ```bash
+   npm run db:check
+   npm run db:migrate
+   npm run db:seed:all
+   npm run embed:backfill -- --fake
+   ```
+   *(Running `embed:backfill -- --fake` populates the 1536-dimensional vector embeddings for eligible synthetic chunks).*
+
+5. **Start application**:
+   ```bash
+   npm run dev
+   ```
+   Open `http://localhost:3000` (or `http://127.0.0.1:3000`).
+
 Database, seed, Vitest, and Playwright scripts load `.env` followed by `.env.local`; an existing
-process environment value still takes precedence. `db:migrate` and `db:seed` now fail closed when
+process environment value still takes precedence. `db:migrate` and `db:seed` fail closed when
 `DATABASE_URL` is absent instead of trying undocumented fallback credentials. Use a connection URL
 of the form `postgresql://<user>:<password>@<host>:<port>/<database>?sslmode=<required-mode>` with
 credentials supplied by your database administrator. The role must be allowed to create the
@@ -70,35 +149,65 @@ These credentials are intentionally synthetic. Never enable `ENABLE_DEMO_AUTH` i
 
 ## Quality commands
 
-```bash
-npm run format:check
-npm run lint
-npm run typecheck
-npm test
-npm run test:db
-npm run test:phase3
-npm run test:phase4
-npm run eval:rag
-npx playwright install chromium
-npm run test:e2e
-npm run build
-```
+The full script inventory defined in `package.json`:
 
-Useful database commands: `npm run db:check`, `npm run db:generate`, `npm run db:migrate`, and
-`npm run db:seed`. `db:check` reports only non-secret connectivity and schema capability booleans; it
-does not print the connection URL.
-`npm run db:generate` includes a narrow Windows/Node 24 `os.userInfo` fallback used only by the
-Drizzle CLI. Node 22 LTS remains the recommended runtime.
+```bash
+# Code standards & typing
+npm run typecheck                  # Strict TypeScript check (tsc --noEmit)
+npm run lint                       # Strict ESLint check (eslint . --max-warnings=0)
+npm run format:check               # Prettier check
+npm run format                     # Prettier write
+
+# Automated test suites
+npm test                           # Full Vitest suite (loads .env and .env.local; 30s timeout)
+npm run test:watch                 # Interactive Vitest runner
+npm run test:db                    # Focused database integration test (src/modules/documents)
+npm run test:phase3                # Vitest RAG, AI & conversations modules
+npm run test:phase4                # Vitest cases & knowledge modules
+
+# Database & embeddings
+npm run db:check                   # Non-secret database connectivity and schema capabilities
+npm run db:generate                # Drizzle kit schema migration generator
+npm run db:migrate                 # Apply pending Drizzle migrations (0000–0008)
+npm run db:seed                    # Seed foundational V1 data (12 users, 19 documents)
+npm run db:seed:phase5b            # Seed V2 enterprise topology (26 units, roles, positions, groups)
+npm run db:seed:all                # Sequential execution of db:seed and db:seed:phase5b
+npm run embed:backfill -- --fake   # Generate 1536-dimensional embeddings for eligible chunks
+
+# AI provider smoke & evaluations
+npm run ai:smoke                   # Non-paid provider connectivity and configuration smoke
+npm run test:live-ai               # Live AI smoke test (requires LIVE_AI_ENABLED=true and API keys)
+npm run eval:rag                   # Offline RAG evaluation runner against synthetic query sets
+npm run eval:rag:test              # Vitest runner for RAG evaluation assertions
+npm run eval:rag:docling           # RAG evaluation using Docling parser adapter
+npm run eval:rag:bge               # RAG evaluation using BGE reranker adapter
+npm run eval:reranker:benchmark    # Benchmark BGE reranker latency and recall
+npm run eval:pii                   # Presidio PII detection and masking benchmark
+npm run eval:clamav                # ClamAV scanner benchmark
+
+# End-to-end Playwright tests
+npm run test:e2e                   # Automated Playwright test runner with synthetic cleanup
+# Or run individual spec files against a running application server:
+npx playwright test e2e/auth.spec.ts
+npx playwright test e2e/documents.spec.ts
+npx playwright test e2e/interaction-audit.spec.ts
+npx playwright test e2e/phase4.spec.ts
+npx playwright test e2e/chat.spec.ts
+npx playwright test e2e/admin.spec.ts
+npx playwright test e2e/visual.spec.ts
+# Note: Do NOT execute e2e/capture.spec.ts as it overwrites reference screenshots.
+
+# Production build & start
+npm run build                      # Next.js production build
+npm run start                      # Next.js production server
+```
 
 ### Current database verification status
 
-Phase 2 was verified against PostgreSQL 17 on 2026-09-29. The idempotent migration confirmed the
-pgvector extension, the `vector(1536)` chunk column, and the partial unique index that permits only
-one Active version per logical document. The synthetic seed completed twice without duplication;
-all 6 database integration tests and all 7 Playwright tests executed and passed with no skips.
-Verification covered seed topology, server-side authorization and duplicate non-disclosure,
-retrieval-scope filtering, transactional version supersession, and the synthetic upload pipeline
-through scanning, parsing, chunking, `INDEX_READY`, processing-job completion, and audit logging.
+- **Phase 2 Baseline (PostgreSQL 17, 2026-09-29)**: The idempotent migration confirmed the pgvector extension, `vector(1536)` chunk column, and the partial unique index permitting only one Active version per document. All 6 database integration tests and all 7 Playwright tests passed with no skips.
+- **Phase 5 Enterprise Baseline (PostgreSQL 17, 2026-10-03)**: Added migrations 0007 (`phase_5a_enterprise_authorization`) and seeded 26 `OFFICIAL_SKELETON` units and 6 `PILOT_DEMO` units. Complete suite verified 18 canonical authorization scenarios.
+- **Phase 6 Security Hardening (PostgreSQL 18.6 Native, 2026-10-30)**: Added migration 0008 (`session_version`). Verified fail-closed security invariants, session revocation, independent runner R08 (34/34 tests, 8/8 shards), and standalone production smoke (5 rounds × 15 checks). Gate closed at prototype scope.
+- **Phase 7 Local Integration & A11y (PostgreSQL 18.6 Native on port 15432, 2026-11-16)**: Verified native PostgreSQL 18.6 cluster with MSVC-compiled pgvector v0.8.7 (`vector.dll` SHA256: `A094E9D4...`), 9 migrations (0000–0008), seed V1/V2, fake embedding backfill (18 chunks), and Playwright E2E suite across 7 specs (33/33 tests PASS).
 
 ## Security boundary
 
@@ -106,12 +215,17 @@ Frontend visibility is only a convenience. Every document API authenticates and 
 
 ## Documentation
 
+- [Current State & Gate Ledger](docs/CURRENT_STATE.md)
+- [Technical Handoff Package](docs/HANDOFF_TECHNICAL.md)
+- [Project Documentation Index](docs/PACKAGE_INDEX.md)
 - [Architecture](docs/ARCHITECTURE.md)
-- [Security](docs/SECURITY.md)
-- [Product specification](docs/PRODUCT_SPEC.md)
-- [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
-- [Design system](docs/DESIGN_SYSTEM.md)
-- [Future RAG architecture](docs/FUTURE_RAG_ARCHITECTURE.md)
+- [Security Foundation](docs/SECURITY.md)
+- [Product Specification](docs/PRODUCT_SPEC.md)
+- [Implementation Plan](docs/IMPLEMENTATION_PLAN.md)
+- [Execution Backlog](docs/EXECUTION_BACKLOG.md)
+- [Canonical Project Timeline](docs/project-management/Timeline_v2_Canonical.md)
+- [Design System](docs/DESIGN_SYSTEM.md)
+- [Future RAG Architecture](docs/FUTURE_RAG_ARCHITECTURE.md)
 
 ## Phase 3 setup and verification
 
@@ -300,8 +414,8 @@ GEMINI_API_KEY=<locally-provisioned-key>
 
 The tiered variables take precedence when present. Existing deployments that only define `AI_MODEL`,
 `AI_THINKING_LEVEL`, and `AI_FALLBACK_MODEL` keep the previous single-primary behavior. Run
-`npm run db:migrate`, `npm run db:seed`, then `npm run test:live-gemini`. The Phase 4.7.3 command is a
-bounded DEFAULT-tier verification: it checks structured generation with MEDIUM thinking, an exact
+`npm run db:migrate`, `npm run db:seed`, then `npm run test:live-ai` (with `AI_PROVIDER=gemini` and `LIVE_AI_ENABLED=true`). The Phase 4.7.3 verification is a
+bounded DEFAULT-tier check: it checks structured generation with MEDIUM thinking, an exact
 1536-dimensional embedding, idempotent synthetic backfill, a Vietnamese grounded question, a
 same-conversation follow-up, and an insufficient-evidence abstention. It never spends PREMIUM quota.
 
