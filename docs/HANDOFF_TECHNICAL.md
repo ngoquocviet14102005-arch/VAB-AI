@@ -430,3 +430,9 @@ npm run embed:backfill -- --fake
   npx playwright test e2e/auth.spec.ts
   npx playwright test e2e/visual.spec.ts
   ```
+
+### 5.6. Sự cố máy chủ dev trả HTTP 500 ở mọi trang ("memory allocation … failed")
+
+- **Triệu chứng**: `next dev` khởi động nhưng mọi trang trả `500`; log có `Node.js subprocess crashed while evaluating loaders [postcss]`, `memory allocation of … bytes failed`, mã thoát `0xc0000409`, import trace `src/app/globals.css`. `eslint .` cũng treo vài phút rồi sập.
+- **Nguyên nhân (đã tái hiện ngày 17/11/2026)**: Tailwind v4 tự quét từ gốc dự án khi dùng `@import "tailwindcss";`; thư mục `work/` và `docs/reviews/evidence/` rất lớn (hàng chục nghìn tệp, hàng trăm MB, không bị `.gitignore`) làm PostCSS hết bộ nhớ. ESLint cũng quét `work/` vì chưa nằm trong `globalIgnores`.
+- **Đã khắc phục**: `src/app/globals.css` dùng `@import "tailwindcss" source("../");` (chỉ quét `src/`); `eslint.config.mjs` thêm `work/**`, `scratch/**`, `.artifact-runtime/**`, `.vitest/**`, `Prompt/**` vào `globalIgnores` (`npm run lint` nay chạy ~14 giây). Nếu thêm lớp CSS Tailwind ở ngoài `src/`, phải thêm `@source "<đường dẫn>"` tương ứng.

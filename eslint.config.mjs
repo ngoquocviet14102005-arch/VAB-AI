@@ -13,6 +13,12 @@ export default defineConfig([
     "tmp/**",
     "docs/**",
     "project-management/**",
-    ".data/**"
+    ".data/**",
+    // Local run artifacts and scratch space (not part of the shipped source; `work/` is large).
+    "work/**",
+    "scratch/**",
+    ".artifact-runtime/**",
+    ".vitest/**",
+    "Prompt/**"
   ])
 ]);

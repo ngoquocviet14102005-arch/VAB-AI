@@ -198,6 +198,29 @@ export function PermissionSimulatorView({
                 </div>
               </header>
 
+              {allowed && simulationResult.decisionDependsOnDelegation && (
+                <div
+                  data-testid="simulation-delegation-dependency"
+                  className="rounded-lg p-3 text-xs bg-amber-50 text-amber-900 border border-amber-200 mt-3 space-y-1"
+                >
+                  <div className="font-semibold flex items-center gap-1.5">
+                    <span aria-hidden="true">ℹ</span>
+                    <span>Quyết định này phụ thuộc vào ủy quyền đang hiệu lực.</span>
+                  </div>
+                  {simulationResult.activeDelegations && simulationResult.activeDelegations.length > 0 && (
+                    <div className="text-[11px] text-amber-800 pt-1 border-t border-amber-200/60 mt-1">
+                      <span>Ủy quyền áp dụng ({simulationResult.activeDelegations.length}):</span>
+                      {simulationResult.activeDelegations.map((del) => (
+                        <div key={del.id} className="mt-0.5">
+                          {del.reason ? `"${del.reason}"` : "Ủy quyền tạm thời"} (Hết hạn:{" "}
+                          {new Date(del.validUntil).toLocaleDateString("vi-VN")})
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <ol className="admin-steps">
                 {steps.map((step, idx) => {
                   const isPass = step.outcome === "PASS" || step.outcome === "ALLOW";

@@ -4,8 +4,6 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  PanelLeftClose,
-  PanelLeftOpen,
   MessageSquare,
   X,
   Plus

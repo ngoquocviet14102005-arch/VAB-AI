@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { VabLogo } from "@/components/brand/vab-logo";
-import { AssistantIcon } from "@/components/icons/v-line-icons";
 import { useMotionPreference } from "@/lib/use-reduced-motion";
 import { useTheme, type Theme } from "@/components/theme-provider";
 import { LoginGreeting } from "./login-greeting";

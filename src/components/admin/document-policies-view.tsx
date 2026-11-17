@@ -421,6 +421,28 @@ export function DocumentPoliciesView({
 
               <fieldset>
                 <legend className="text-xs font-semibold text-[var(--ink)] mb-2">
+                  Chức danh được phép
+                </legend>
+                <div className="admin-check-list max-h-36 overflow-y-auto">
+                  {allPositions.map((pos) => (
+                    <label key={pos.id} className="admin-check">
+                      <input
+                        type="checkbox"
+                        checked={allowedPositionIds.includes(pos.id)}
+                        onChange={() =>
+                          toggleArrayItem(allowedPositionIds, setAllowedPositionIds, pos.id)
+                        }
+                      />
+                      <span>
+                        {pos.name} ({pos.code})
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+
+              <fieldset>
+                <legend className="text-xs font-semibold text-[var(--ink)] mb-2">
                   Vai trò được phép
                 </legend>
                 <div className="admin-check-list max-h-40 overflow-y-auto">
@@ -467,9 +489,86 @@ export function DocumentPoliciesView({
                 </div>
               </fieldset>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <fieldset className="border border-emerald-200 rounded-lg p-3 bg-emerald-50/30">
+                  <legend className="text-xs font-semibold text-emerald-800 px-1">
+                    Cấp quyền đích danh (Explicit Grants)
+                  </legend>
+                  <p className="text-[11px] text-emerald-700 mb-2">
+                    Cấp quyền trực tiếp cho người dùng cụ thể.
+                  </p>
+                  <div className="max-h-36 overflow-y-auto space-y-1">
+                    {allUsers.map((u) => {
+                      const checked = explicitGrantIds.includes(u.id);
+                      return (
+                        <label
+                          key={u.id}
+                          className={cn(
+                            "flex items-center gap-2 text-xs p-1 rounded cursor-pointer transition-colors",
+                            checked
+                              ? "bg-emerald-100/70 font-semibold text-emerald-900"
+                              : "hover:bg-white text-[var(--ink)]"
+                          )}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              toggleArrayItem(explicitGrantIds, setExplicitGrantIds, u.id)
+                            }
+                            className="rounded text-emerald-600"
+                          />
+                          <span className="truncate">
+                            {u.name} ({u.email})
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+
+                <fieldset className="border border-red-200 rounded-lg p-3 bg-red-50/30">
+                  <legend className="text-xs font-semibold text-red-800 px-1">
+                    Từ chối đích danh (Explicit Deny - Tuyệt đối)
+                  </legend>
+                  <p className="text-[11px] text-red-700 mb-2 font-medium">
+                    Deny luôn thắng mọi quy tắc cho phép.
+                  </p>
+                  <div className="max-h-36 overflow-y-auto space-y-1">
+                    {allUsers.map((u) => {
+                      const checked = explicitDenyIds.includes(u.id);
+                      return (
+                        <label
+                          key={u.id}
+                          className={cn(
+                            "flex items-center gap-2 text-xs p-1 rounded cursor-pointer transition-colors",
+                            checked
+                              ? "bg-red-100/80 font-semibold text-red-950"
+                              : "hover:bg-white text-[var(--ink)]"
+                          )}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              toggleArrayItem(explicitDenyIds, setExplicitDenyIds, u.id)
+                            }
+                            className="rounded text-red-600"
+                          />
+                          <span className="truncate">
+                            {u.name} ({u.email})
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              </div>
+
               <p className="admin-note">
                 Nếu chọn nhiều nhóm giới hạn, người dùng phải thuộc tất cả các nhóm đã chọn. Quyền
-                quản trị kỹ thuật không thay thế điều kiện này.
+                quản trị kỹ thuật không thay thế điều kiện này. Quy tắc từ chối đích danh (Explicit
+                Deny) luôn có quyền ưu tiên cao nhất và thắng mọi quy tắc cho phép.
               </p>
 
               <div className="admin-actions">

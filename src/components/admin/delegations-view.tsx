@@ -5,9 +5,15 @@ import type { DelegationListItem } from "@/modules/authorization/application/del
 import type {
   AccessScope,
   ClearanceLevel,
+  DelegationScope,
   OrgUnitType
 } from "@/modules/authorization/domain/types";
 import { cn } from "@/lib/utils";
+
+export function formatDateTimeLocal(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 
 interface DelegationsViewProps {
   initialDelegations: DelegationListItem[];
@@ -157,8 +163,8 @@ export function DelegationsView({
       functionalRoleCodes: [] as string[],
       maximumClearance: "INTERNAL" as ClearanceLevel,
       accessScope: "ORG_UNIT" as AccessScope,
-      validFrom: start.toISOString().slice(0, 16),
-      validUntil: end.toISOString().slice(0, 16),
+      validFrom: formatDateTimeLocal(start),
+      validUntil: formatDateTimeLocal(end),
       reason: ""
     };
   });
@@ -208,9 +214,9 @@ export function DelegationsView({
         body: JSON.stringify(payload)
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.error || "Không thể tạo ủy quyền.");
+        throw new Error(data.message || data.error || "Không thể tạo ủy quyền.");
       }
 
       setFeedback({
@@ -378,7 +384,7 @@ export function DelegationsView({
               </tr>
             ) : (
               filteredDelegations.map((item) => {
-                const scope = item.permissionScope || ({} as any);
+                const scope: Partial<DelegationScope> = item.permissionScope || {};
                 const unit = orgUnits.find((u) => u.id === scope.orgUnitId);
                 const validFromStr = item.validFrom
                   ? new Date(item.validFrom).toLocaleDateString("vi-VN")
@@ -645,6 +651,98 @@ export function DelegationsView({
                   ))}
                 </select>
               </label>
+
+              <label htmlFor="delegation-create-position" className="admin-field">
+                <span>Chức danh ủy quyền</span>
+                <select
+                  id="delegation-create-position"
+                  value={formData.positionCode}
+                  onChange={(e) => setFormData((p) => ({ ...p, positionCode: e.target.value }))}
+                >
+                  <option value="">-- Mặc định / Không giới hạn chức danh --</option>
+                  {positions.map((pos) => (
+                    <option key={pos.id} value={pos.code}>
+                      {pos.name} ({pos.code})
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="admin-form-grid">
+                <label htmlFor="delegation-create-clearance" className="admin-field">
+                  <span>Mức độ mật tối đa</span>
+                  <select
+                    id="delegation-create-clearance"
+                    value={formData.maximumClearance}
+                    onChange={(e) =>
+                      setFormData((p) => ({
+                        ...p,
+                        maximumClearance: e.target.value as ClearanceLevel
+                      }))
+                    }
+                  >
+                    <option value="PUBLIC">Công khai (PUBLIC)</option>
+                    <option value="INTERNAL">Nội bộ (INTERNAL)</option>
+                    <option value="CONFIDENTIAL">Mật (CONFIDENTIAL)</option>
+                    <option value="RESTRICTED">Tuyệt mật (RESTRICTED - Cần phê duyệt)</option>
+                  </select>
+                </label>
+                <label htmlFor="delegation-create-access-scope" className="admin-field">
+                  <span>Phạm vi truy cập</span>
+                  <select
+                    id="delegation-create-access-scope"
+                    value={formData.accessScope}
+                    onChange={(e) =>
+                      setFormData((p) => ({ ...p, accessScope: e.target.value as AccessScope }))
+                    }
+                  >
+                    <option value="SELF">Cá nhân (SELF)</option>
+                    <option value="ORG_UNIT">Đơn vị công tác (ORG_UNIT)</option>
+                    <option value="SELF_AND_DESCENDANTS">Đơn vị và cấp con (SELF_AND_DESCENDANTS)</option>
+                    <option value="EXPLICIT">Chỉ định danh (EXPLICIT)</option>
+                    <option value="BANK_WIDE">Toàn hàng (BANK_WIDE)</option>
+                  </select>
+                </label>
+              </div>
+
+              <fieldset className="border border-[var(--input-line)] rounded-lg p-3 bg-[var(--surface)]">
+                <legend className="text-xs font-semibold text-[var(--ink)] px-1">
+                  Vai trò chức năng ủy quyền
+                </legend>
+                <div className="max-h-36 overflow-y-auto space-y-1.5 mt-1">
+                  {functionalRoles.map((role) => {
+                    const checked = formData.functionalRoleCodes.includes(role.code);
+                    return (
+                      <label
+                        key={role.id}
+                        className={cn(
+                          "flex items-center gap-2 text-xs p-1.5 rounded cursor-pointer transition-colors",
+                          checked
+                            ? "bg-[var(--art-fill)] font-medium text-[var(--blue)]"
+                            : "hover:bg-[var(--surface-soft)] text-[var(--ink)]"
+                        )}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => {
+                            setFormData((p) => ({
+                              ...p,
+                              functionalRoleCodes: checked
+                                ? p.functionalRoleCodes.filter((c) => c !== role.code)
+                                : [...p.functionalRoleCodes, role.code]
+                            }));
+                          }}
+                          className="rounded text-[var(--blue)]"
+                        />
+                        <span>
+                          {role.name} ({role.code})
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
 
               <div className="admin-form-grid">
                 <label htmlFor="delegation-create-valid-from" className="admin-field">

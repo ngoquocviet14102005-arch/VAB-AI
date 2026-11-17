@@ -1,4 +1,7 @@
-@import "tailwindcss";
+/* Scan only `src/` for utility classes. Without `source()`, Tailwind v4 auto-detects from the project
+   root and walks large non-ignored folders (`work/`, `docs/reviews/evidence/`), which exhausts memory
+   and crashes the PostCSS subprocess ("memory allocation ... failed", HTTP 500 on every page). */
+@import "tailwindcss" source("../");
 
 /* Be Vietnam Pro — Self-hosted official webfonts (SIL Open Font License 1.1) */
 @font-face {

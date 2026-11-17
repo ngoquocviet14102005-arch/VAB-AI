@@ -6,10 +6,8 @@ import { expect, test, type Page } from "@playwright/test";
  * Notes on the Phase 7 UI:
  * - Admin pages share the H1 "Quản trị hệ thống"; each page has its own H2.
  * - Edit/create/detail flows are modal dialogs (role="dialog"), not inline panels.
- * - The delegation create form only exposes users, org unit, validity window and reason.
- *   Functional roles, maximum clearance and access scope are not editable there, so scenarios
- *   that need them (restricted approval, role-backed delegation) create the delegation through
- *   the admin API and then drive approve/reject/revoke through the UI.
+ * - The delegation create form exposes users, org unit, position, clearance, access scope,
+ *   functional roles, validity window and reason.
  * - sysadmin@demo.local has no password hash in the DB-backed profile; these tests need
  *   ENABLE_DEMO_AUTH=true (as the legacy demo accounts do).
  */
@@ -19,7 +17,18 @@ async function login(page: Page, email: string) {
   await page.getByLabel("Email nội bộ").fill(email);
   await page.getByLabel("Mật khẩu", { exact: true }).fill("DemoOnly!2026");
   await page.getByRole("button", { name: "Đăng nhập an toàn" }).click();
-  await expect(page).toHaveURL(/\/app/);
+  await expect(page).toHaveURL(/\/app/, { timeout: 15000 });
+}
+
+let sysadminCookies: Awaited<ReturnType<import("@playwright/test").BrowserContext["cookies"]>> | null = null;
+
+async function loginAsSysadmin(page: Page) {
+  if (sysadminCookies) {
+    await page.context().addCookies(sysadminCookies);
+    return;
+  }
+  await login(page, "sysadmin@demo.local");
+  sysadminCookies = await page.context().cookies();
 }
 
 test.describe("Phase 5C: Enterprise Permission Administration UI", () => {
@@ -47,7 +56,7 @@ test.describe("Phase 5C: Enterprise Permission Administration UI", () => {
   });
 
   test("admin overview: sysadmin can access and inspect system metrics", async ({ page }) => {
-    await login(page, "sysadmin@demo.local");
+    await loginAsSysadmin(page);
 
     await page.goto("/app/admin");
     await expect(page.getByRole("heading", { name: "Quản trị hệ thống", level: 1 })).toBeVisible();
@@ -72,7 +81,7 @@ test.describe("Phase 5C: Enterprise Permission Administration UI", () => {
   });
 
   test("organization tree: distinguishes official skeleton from pilot demo", async ({ page }) => {
-    await login(page, "sysadmin@demo.local");
+    await loginAsSysadmin(page);
 
     await page.goto("/app/admin/organization");
     await expect(page.getByRole("heading", { name: "Cơ cấu tổ chức", level: 2 })).toBeVisible();
@@ -86,14 +95,14 @@ test.describe("Phase 5C: Enterprise Permission Administration UI", () => {
     await expect(page.getByTestId("badge-official-VIETABANK")).toBeVisible();
 
     // Expanding the whole tree reveals the pilot nodes with their own badge
-    await page.getByRole("button", { name: "Mở rộng", exact: true }).click();
+    await page.getByRole("button", { name: "Mở rộng tất cả đơn vị" }).click();
     await expect(page.locator('[data-testid^="badge-pilot-"]').first()).toBeVisible();
   });
 
   test("users and assignments: inspects users, positions, clearance and scopes", async ({
     page
   }) => {
-    await login(page, "sysadmin@demo.local");
+    await loginAsSysadmin(page);
 
     await page.goto("/app/admin/users");
     await expect(
@@ -130,35 +139,76 @@ test.describe("Phase 5C: Enterprise Permission Administration UI", () => {
     ).toBeVisible();
   });
 
-  test("document policies: lists V2 policies and keeps technical admin from bypassing groups", async ({
+  test("document policies: lists V2 policies, enforces explicit deny via UI and cleans up", async ({
     page
   }) => {
-    await login(page, "sysadmin@demo.local");
+    test.setTimeout(90_000);
+    await loginAsSysadmin(page);
 
     await page.goto("/app/admin/policies");
     await expect(
       page.getByRole("heading", { name: "Chính sách tài liệu", level: 2 })
     ).toBeVisible();
 
-    // Open the policy dialog for a seeded document
+    // Open the policy dialog for Customer identity verification SOP
     await page
       .getByRole("button", { name: "Chỉnh chính sách Customer identity verification SOP" })
       .click();
-    const dialog = page.getByRole("dialog", { name: "Chính sách truy cập" });
+    let dialog = page.getByRole("dialog", { name: "Chính sách truy cập" });
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText("Customer identity verification SOP");
     await expect(dialog.locator("#admin-policy-edit-clearance")).toBeVisible();
     await expect(dialog).toContainText("Quyền quản trị kỹ thuật không thay thế điều kiện này.");
-
-    // Cancel without saving
+    await expect(dialog).toContainText("Deny luôn thắng mọi quy tắc cho phép.");
     await dialog.getByRole("button", { name: "Hủy" }).click();
     await expect(dialog).toBeHidden();
+
+    // Explicit Deny via UI on Doc B (Sổ tay nghiệp vụ Quan hệ Khách hàng Doanh nghiệp SME) for Nam Lê Hoàng
+    const docBTitle = "Sổ tay nghiệp vụ Quan hệ Khách hàng Doanh nghiệp SME";
+    await page.getByRole("button", { name: `Chỉnh chính sách ${docBTitle}` }).click();
+    dialog = page.getByRole("dialog", { name: "Chính sách truy cập" });
+    await expect(dialog).toBeVisible();
+
+    const denyFieldset = dialog.locator("fieldset", { hasText: "Từ chối đích danh" });
+    const rmCheckbox = denyFieldset.getByLabel(/Nam Lê Hoàng \(rm\.khdn@demo\.local\)/);
+    await rmCheckbox.check();
+    await expect(rmCheckbox).toBeChecked();
+
+    await dialog.getByRole("button", { name: "Lưu chính sách" }).click();
+    await expect(dialog).toBeHidden({ timeout: 10_000 });
+
+    // Verify in Simulator that Nam Lê Hoàng is now DENIED on Doc B
+    await page.goto("/app/admin/simulator");
+    await page
+      .locator("#admin-simulator-user-select")
+      .selectOption("60000000-0000-4000-9000-000000000003");
+    await page
+      .locator("#admin-simulator-doc-select")
+      .selectOption("80000000-0000-4000-9000-000000000002");
+    await page.getByRole("button", { name: "Kiểm tra truy cập" }).click();
+    await expect(page.getByTestId("simulation-decision-hero")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("simulation-decision-hero")).toContainText(
+      "Chưa được phép truy cập"
+    );
+
+    // Cleanup: remove Explicit Deny so DB returns to clean baseline
+    await page.goto("/app/admin/policies");
+    await page.getByRole("button", { name: `Chỉnh chính sách ${docBTitle}` }).click();
+    dialog = page.getByRole("dialog", { name: "Chính sách truy cập" });
+    await expect(dialog).toBeVisible();
+    const rmCheckboxCleanup = dialog
+      .locator("fieldset", { hasText: "Từ chối đích danh" })
+      .getByLabel(/Nam Lê Hoàng \(rm\.khdn@demo\.local\)/);
+    await rmCheckboxCleanup.uncheck();
+    await expect(rmCheckboxCleanup).not.toBeChecked();
+    await dialog.getByRole("button", { name: "Lưu chính sách" }).click();
+    await expect(dialog).toBeHidden({ timeout: 10_000 });
   });
 
   test("restricted groups: renders all 4 groups with anti-bypass security warnings", async ({
     page
   }) => {
-    await login(page, "sysadmin@demo.local");
+    await loginAsSysadmin(page);
 
     await page.goto("/app/admin/restricted-groups");
     await expect(page.getByRole("heading", { name: "Nhóm giới hạn", level: 2 })).toBeVisible();
@@ -189,7 +239,7 @@ test.describe("Phase 5C: Enterprise Permission Administration UI", () => {
     page
   }) => {
     test.setTimeout(60000);
-    await login(page, "sysadmin@demo.local");
+    await loginAsSysadmin(page);
 
     await page.goto("/app/admin/simulator");
     await expect(page.getByRole("heading", { name: "Mô phỏng truy cập", level: 2 })).toBeVisible();
@@ -285,11 +335,11 @@ test.describe("Phase 5D: Temporary delegation administration", () => {
 
   test("create, simulator dependency, revoke, and employee route protection", async ({ page }) => {
     test.setTimeout(90_000);
-    await login(page, "sysadmin@demo.local");
+    await loginAsSysadmin(page);
     await page.goto("/app/admin/delegations");
     await expect(page.getByRole("heading", { name: "Ủy quyền tạm thời", level: 2 })).toBeVisible();
 
-    // Create through the UI form
+    // Create role-backed delegation COMPLETELY through the UI form
     const reason = `E2E Phase 5D active delegation ${Date.now()}`;
     await page.getByRole("button", { name: "Tạo ủy quyền", exact: true }).click();
     const form = page.getByRole("dialog", { name: "Tạo ủy quyền" });
@@ -297,6 +347,9 @@ test.describe("Phase 5D: Temporary delegation administration", () => {
     await form.locator("#delegation-create-from-user").selectOption(ids.rm);
     await form.locator("#delegation-create-to-user").selectOption(ids.employee);
     await form.locator("#delegation-create-org-unit").selectOption(ids.rmOrg);
+    await form.locator("#delegation-create-clearance").selectOption("INTERNAL");
+    await form.locator("#delegation-create-access-scope").selectOption("ORG_UNIT");
+    await form.getByLabel(/\(RELATIONSHIP_MANAGER\)/).check();
     await form.locator("#delegation-create-reason").fill(reason);
     await form.getByRole("button", { name: "Tạo ủy quyền", exact: true }).click();
     await expect(page.getByText("Tạo ủy quyền thành công")).toBeVisible();
@@ -308,22 +361,17 @@ test.describe("Phase 5D: Temporary delegation administration", () => {
     await detail.getByRole("button", { name: "Đóng chi tiết ủy quyền" }).click();
     await expect(detail).toBeHidden();
 
-    // A role-backed delegation (created via API) is honoured by the simulator
-    await createDelegationViaApi(page, {
-      fromUserId: ids.rm,
-      toUserId: ids.employee,
-      orgUnitId: ids.rmOrg,
-      roles: ["RELATIONSHIP_MANAGER"],
-      clearance: "INTERNAL",
-      accessScope: "ORG_UNIT",
-      reason: `E2E Phase 5D role-backed ${Date.now()}`
-    });
+    // The UI-created role-backed delegation is honoured by the simulator with dependency notice
     await page.goto("/app/admin/simulator");
     await page.locator("#admin-simulator-user-select").selectOption(ids.employee);
     await page.locator("#admin-simulator-doc-select").selectOption(ids.docB);
     await page.getByRole("button", { name: "Kiểm tra truy cập" }).click();
     await expect(page.getByTestId("simulation-decision-hero")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("simulation-decision-hero")).toContainText("Được phép truy cập");
+    await expect(page.getByTestId("simulation-delegation-dependency")).toBeVisible();
+    await expect(page.getByTestId("simulation-delegation-dependency")).toContainText(
+      "phụ thuộc vào ủy quyền"
+    );
     expect(await page.locator("ol.admin-steps > li").count()).toBeGreaterThanOrEqual(5);
 
     // Revoke every active delegation created above through the UI
@@ -351,19 +399,25 @@ test.describe("Phase 5D: Temporary delegation administration", () => {
 
   test("restricted delegation requires approval and supports rejection", async ({ page }) => {
     test.setTimeout(90_000);
-    await login(page, "sysadmin@demo.local");
-
-    // Restricted delegations are created pending approval
-    await createDelegationViaApi(page, {
-      fromUserId: ids.auditor,
-      toUserId: ids.employee,
-      orgUnitId: ids.auditOrg,
-      roles: ["AUDITOR"],
-      clearance: "RESTRICTED",
-      accessScope: "EXPLICIT",
-      reason: `E2E Phase 5D restricted approval ${Date.now()}`
-    });
+    await loginAsSysadmin(page);
     await page.goto("/app/admin/delegations");
+
+    // Create RESTRICTED delegation completely via UI -> goes to pending approval
+    const approvedReason = `E2E Phase 5D restricted approval ${Date.now()}`;
+    await page.getByRole("button", { name: "Tạo ủy quyền", exact: true }).click();
+    const form = page.getByRole("dialog", { name: "Tạo ủy quyền" });
+    await expect(form).toBeVisible();
+    await form.locator("#delegation-create-from-user").selectOption(ids.auditor);
+    await form.locator("#delegation-create-to-user").selectOption(ids.employee);
+    await form.locator("#delegation-create-org-unit").selectOption(ids.auditOrg);
+    await form.locator("#delegation-create-clearance").selectOption("RESTRICTED");
+    await form.locator("#delegation-create-access-scope").selectOption("EXPLICIT");
+    await form.getByLabel(/\(AUDITOR\)/).check();
+    await form.locator("#delegation-create-reason").fill(approvedReason);
+    await form.getByRole("button", { name: "Tạo ủy quyền", exact: true }).click();
+    await expect(page.getByText("Tạo ủy quyền thành công")).toBeVisible();
+    await expect(form).toBeHidden({ timeout: 10_000 });
+
     await page.getByRole("button", { name: "Chờ duyệt", exact: true }).click();
     let detail = await openDelegationDetail(page, [names.auditor, `Nhận: ${names.employee}`]);
     await expect(detail).toContainText("PENDING_APPROVAL");
@@ -410,7 +464,7 @@ test.describe("Phase 5D: Temporary delegation administration", () => {
   });
 
   test("expired delegation is detected and rendered read-only", async ({ page }) => {
-    await login(page, "sysadmin@demo.local");
+    await loginAsSysadmin(page);
     await createDelegationViaApi(page, {
       fromUserId: ids.rm,
       toUserId: ids.employee,
