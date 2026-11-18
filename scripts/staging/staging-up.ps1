@@ -1,7 +1,7 @@
 # Staging on this machine: production build + own database + random passwords + Cloudflare quick tunnel.
 # Prereqs: native PostgreSQL on 15432 running, .next/standalone built (npm run build), cloudflared installed,
 # AI_API_KEY / GEMINI_API_KEY filled in .env.local (read only for those two names).
-param([switch]$SkipDbSetup, [int]$Port = 3000)
+param([switch]$SkipDbSetup, [switch]$Stali, [int]$Port = 3000)
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 Set-Location $repo
@@ -9,9 +9,9 @@ $state = Join-Path $repo '.staging'; New-Item -ItemType Directory -Force $state 
 $dbUrl = 'postgresql://vab_test_runner:SyntheticDevOnly!2026@127.0.0.1:15432/vab_staging'
 
 # secrets for AI come from .env.local, only these names
-$allowed = 'GEMINI_API_KEY'
+$allowed = if ($Stali) { 'GEMINI_API_KEY', 'AI_API_KEY' } else { 'GEMINI_API_KEY' }
 $secrets = @{}
-foreach ($l in Get-Content "$repo\.env.local") { if ($l -match '^(GEMINI_API_KEY)=(.+)$') { $secrets[$Matches[1]] = $Matches[2].Trim() } }
+foreach ($l in Get-Content "$repo\.env.local") { if ($l -match '^(GEMINI_API_KEY|AI_API_KEY)=(.+)$') { $secrets[$Matches[1]] = $Matches[2].Trim() } }
 foreach ($k in $allowed) { if (-not $secrets[$k]) { throw "$k is empty in .env.local (staging runs real AI)" } }
 
 if (-not $SkipDbSetup) {
@@ -40,7 +40,7 @@ $env:AUTH_SECRET = [Convert]::ToBase64String((1..32 | ForEach-Object { Get-Rando
 $env:STORAGE_SIGNING_SECRET = [Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 } | ForEach-Object { [byte]$_ }))
 $env:APP_URL = $url; $env:NEXT_PUBLIC_APP_URL = $url; $env:CSP_ENFORCE = 'true'; $env:ENABLE_DEMO_AUTH = 'false'
 $env:AUTH_COOKIE_NAME = 'vab_session'; $env:AUTH_SESSION_HOURS = '8'; $env:NEXT_TELEMETRY_DISABLED = '1'
-$env:AI_PROVIDER = 'gemini'
+if ($Stali) { $env:AI_PROVIDER = 'compatible'; $env:AI_MODEL = 'gemini-3.8-flash'; $env:AI_BASE_URL = 'https://api.stali.vn/v1'; $env:AI_API_KEY = $secrets['AI_API_KEY'] } else { $env:AI_PROVIDER = 'gemini' }
 $env:EMBEDDING_PROVIDER = 'gemini'; $env:EMBEDDING_MODEL = 'gemini-embedding-2'; $env:EMBEDDING_DIMENSION = '1536'
 $env:LIVE_AI_ENABLED = 'true'; $env:GEMINI_API_KEY = $secrets['GEMINI_API_KEY']
 $srv = Start-Process node -ArgumentList 'server.js' -WorkingDirectory $sa -WindowStyle Hidden -PassThru -RedirectStandardOutput "$state\server.out.log" -RedirectStandardError "$state\server.err.log"

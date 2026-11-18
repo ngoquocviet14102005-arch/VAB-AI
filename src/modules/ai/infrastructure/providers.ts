@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import type { LlmProvider } from "../application/contracts";
+import type { LlmMessage, LlmProvider } from "../application/contracts";
 import type { EmbeddingProvider } from "@/modules/rag/application/contracts";
 import { aiConfig } from "../application/config";
 import {
@@ -325,14 +325,50 @@ export class FakeLlmProvider implements LlmProvider {
     return { text: JSON.stringify(answer), model: "deterministic-grounded-v1" };
   }
 }
+/**
+ * Some OpenAI-compatible gateways ignore `response_format: json_schema`. The schema is therefore also
+ * stated in the prompt, and the reply is extracted and validated here instead of trusting the gateway.
+ */
+export function compatibleJsonInstruction() {
+  return [
+    "Respond with ONE valid JSON object and nothing else: no markdown, no code fence, no text before or after.",
+    "Every item in recommendedHandling and in assessment must list at least one citationId copied from the provided sources; if a point cannot be cited, put it in missingInformation instead.",
+    "The object must satisfy this JSON Schema exactly (use the property names and types given, include every required property):",
+    JSON.stringify(z.toJSONSchema(answerSchema))
+  ].join("\n");
+}
+
+export function withJsonInstruction(messages: LlmMessage[]): LlmMessage[] {
+  const instruction = compatibleJsonInstruction();
+  const index = messages.findIndex((message) => message.role === "system");
+  if (index < 0) return [{ role: "system", content: instruction }, ...messages];
+  return messages.map((message, i) =>
+    i === index ? { ...message, content: `${message.content}\n\n${instruction}` } : message
+  );
+}
+
+/** Pulls the JSON object out of a reply that may be wrapped in a code fence or prose, then validates it. */
+export function extractAnswerJson(text: string) {
+  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const candidate = (fenced ? fenced[1] : text).trim();
+  const start = candidate.indexOf("{");
+  const end = candidate.lastIndexOf("}");
+  if (start < 0 || end <= start) throw new Error("PROVIDER_STRUCTURED_OUTPUT_INVALID");
+  return validatedAnswerText(candidate.slice(start, end + 1));
+}
+
 export class CompatibleLlmProvider implements LlmProvider {
   readonly name: string = "compatible";
   readonly external: boolean = true;
-  async complete(input: Parameters<LlmProvider["complete"]>[0]) {
+  private async request(
+    messages: LlmMessage[],
+    signal: AbortSignal | undefined,
+    onProgress: ((characters: number) => void) | undefined
+  ) {
     const config = aiConfig();
     const body = {
       model: config.model,
-      messages: input.messages,
+      messages,
       temperature: config.temperature,
       max_tokens: config.maxTokens,
       response_format: {
@@ -345,11 +381,11 @@ export class CompatibleLlmProvider implements LlmProvider {
         "AI",
         "/chat/completions",
         { ...body, stream: true, stream_options: { include_usage: true } },
-        input.signal
+        signal
       );
       if (!response.headers.get("content-type")?.includes("text/event-stream"))
         throw new Error("PROVIDER_STREAM_UNSUPPORTED");
-      return { ...(await readCompletionStream(response, input.onProgress)), model: config.model };
+      return { ...(await readCompletionStream(response, onProgress)), model: config.model };
     }
     const response = z
       .object({
@@ -358,33 +394,43 @@ export class CompatibleLlmProvider implements LlmProvider {
           .min(1),
         usage: z.object({ prompt_tokens: z.number(), completion_tokens: z.number() }).optional()
       })
-      .parse(
-        await post(
-          "AI",
-          "/chat/completions",
-          {
-            model: config.model,
-            messages: input.messages,
-            temperature: config.temperature,
-            max_tokens: config.maxTokens,
-            response_format: {
-              type: "json_schema",
-              json_schema: {
-                name: "grounded_answer",
-                strict: true,
-                schema: z.toJSONSchema(answerSchema)
-              }
-            }
-          },
-          input.signal
-        )
-      );
+      .parse(await post("AI", "/chat/completions", body, signal));
     if (!response.choices[0].message.content) throw new Error("PROVIDER_EMPTY_RESPONSE");
     return {
       text: response.choices[0].message.content,
       model: config.model,
       usage: response.usage
     };
+  }
+  async complete(input: Parameters<LlmProvider["complete"]>[0]) {
+    const messages = withJsonInstruction(input.messages);
+    const first = await this.request(messages, input.signal, input.onProgress);
+    try {
+      return { ...first, text: extractAnswerJson(first.text) };
+    } catch {
+      // One bounded retry: the model answered, but not in the required shape.
+      const retry = await this.request(
+        [
+          ...messages,
+          { role: "assistant", content: first.text.slice(0, 2000) },
+          {
+            role: "user",
+            content:
+              "Your previous reply was not a valid JSON object for the schema. Reply again with only the JSON object."
+          }
+        ],
+        input.signal,
+        undefined
+      );
+      const usage =
+        first.usage && retry.usage
+          ? {
+              prompt_tokens: first.usage.prompt_tokens + retry.usage.prompt_tokens,
+              completion_tokens: first.usage.completion_tokens + retry.usage.completion_tokens
+            }
+          : (retry.usage ?? first.usage);
+      return { ...retry, usage, text: extractAnswerJson(retry.text) };
+    }
   }
 }
 
