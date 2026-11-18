@@ -22,3 +22,13 @@ test("admin can open the admin area", async ({ page }) => {
   await page.goto("/app/admin");
   await expect(page.getByRole("heading", { name: "Quản trị hệ thống" })).toBeVisible();
 });
+test("pilot user rm.khdn can login and employee.khdn is blocked from admin", async ({ page }) => {
+  await login(page, "rm.khdn@demo.local");
+  await expect(page.getByText(/Nam Lê Hoàng/).first()).toBeVisible();
+
+  await page.context().clearCookies();
+  await login(page, "employee.khdn@demo.local");
+  await page.goto("/app/admin");
+  await expect(page).toHaveURL(/\/app\/forbidden/);
+  await expect(page.getByText("Bạn không có quyền truy cập")).toBeVisible();
+});

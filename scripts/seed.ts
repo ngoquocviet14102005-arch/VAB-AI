@@ -19,6 +19,10 @@ import {
 } from "../src/modules/database/schema.ts";
 
 async function main() {
+  // Synthetic demo accounts share a well-known password; never seed them into a production runtime.
+  if (process.env.NODE_ENV === "production" && process.env.ALLOW_DEV_SEED !== "true") {
+    throw new Error("Refusing to seed synthetic demo accounts when NODE_ENV=production.");
+  }
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");
   const client = postgres(process.env.DATABASE_URL, { max: 1 });
   const db = drizzle(client);

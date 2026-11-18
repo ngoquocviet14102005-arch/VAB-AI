@@ -223,7 +223,7 @@ Phase 7 is **in progress on branch `phase-7`** (HEAD `eff5ff8`, 2026-11-16):
 - [x] UI visual realignment and hardening across shell, sidebar, chat workspace, cases, knowledge, and admin views (commit `2741110`).
 - [x] Accessibility (a11y) and responsive refinements: dark-contrast tokens, focus traps on modal dialogs, exact ARIA labels, `aria-current="page"`, reduced-motion support, and mobile history workflow cleanup (commit `eff5ff8`).
 - [x] Local native database infrastructure: provisioned PostgreSQL 18.6 + pgvector v0.8.7 native cluster on port 15432 (no Docker); executed migrations 0000–0008, seed V1/V2, and fake vector backfill.
-- [x] End-to-end Playwright baseline verified on native database: 33/33 tests PASS across 7 spec files (`auth` 3/3, `documents` 4/4, `interaction-audit` 5/5, `phase4` 1/1, `chat` 3/3, `admin` 10/10, `visual` 7/7).
+- [x] End-to-end Playwright baseline verified on native database: 34/34 tests PASS across 7 spec files (`auth` 4/4, `documents` 4/4, `interaction-audit` 5/5, `phase4` 1/1, `chat` 3/3, `admin` 10/10, `visual` 7/7).
 - [x] Repository documentation and technical handoff package: updated `CURRENT_STATE.md`, `IMPLEMENTATION_PLAN.md`, `README.md`, authored `HANDOFF_TECHNICAL.md` and `PACKAGE_INDEX.md` (T270, T271, T272, T274).
 - [ ] Demo journey design and rehearsal scripts (T259, T264, T266, T269) — workstream in progress.
 - [ ] Project-wide ESLint debt cleanup (Finding R-06: 1 error, 7 warnings).

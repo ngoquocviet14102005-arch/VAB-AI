@@ -204,6 +204,8 @@ npm run db:seed:all
 1. `npm run db:seed`: Nạp dữ liệu nền tảng Phase 1–4 (**4 người dùng** cơ bản, **12 tài liệu**, phân quyền V1; reviewer đo trên DB trống: 4 users / 12 documents / 0 org_units). Sau khi chạy tiếp bước 2, tổng là 12 users / 19 documents / 32 org_units.
 2. `npm run db:seed:phase5b`: Nạp khung cơ cấu tổ chức doanh nghiệp Phase 5B (26 đơn vị `OFFICIAL_SKELETON`, 6 đơn vị thí điểm `PILOT_DEMO`, 13 vị trí chức danh, 9 vai trò chức năng, 4 nhóm giới hạn, 8 người dùng demo và 7 tài liệu quản trị V2).
 
+> **Chốt chặn an toàn:** cả `scripts/seed.ts` và `scripts/seed-phase5b.ts` từ chối chạy khi `NODE_ENV=production` (báo `Refusing to seed synthetic demo accounts when NODE_ENV=production.`) vì mọi tài khoản demo dùng chung mật khẩu `DemoOnly!2026`. Chỉ đặt `ALLOW_DEV_SEED=true` khi cố ý nạp dữ liệu tổng hợp vào một môi trường chạy kiểu production nội bộ.
+
 ### 2.6. Khởi tạo Vector Embeddings (Backfill)
 
 Tạo vector embedding giả lập (1536 chiều) cho toàn bộ các đoạn văn bản đủ điều kiện tra cứu:
@@ -224,11 +226,23 @@ npm run dev
 
 Mở trình duyệt truy cập `http://localhost:3000/login`.
 
-Danh sách tài khoản demo tổng hợp (mật khẩu dùng chung: `DemoOnly!2026`):
-- `employee@demo.local`: Nhân viên Phòng Vận hành (`Operations`).
-- `manager@demo.local`: Trưởng phòng Vận hành (`Operations`).
-- `admin@demo.local`: Quản trị viên CNTT (`IT`).
-- `credit.employee@demo.local`: Chuyên viên Khối Khách hàng Doanh nghiệp (`Credit`).
+Danh sách đầy đủ 12 tài khoản demo tổng hợp (mật khẩu dùng chung: `DemoOnly!2026`, đều có mật khẩu băm bcrypt trong DB synthetic để đăng nhập trực tiếp với `ENABLE_DEMO_AUTH=false`):
+
+**4 Tài khoản cơ bản (Phase 1–4, `scripts/seed.ts`):**
+- `employee@demo.local`: Nhân viên Phòng Vận hành (`An Nguyễn`, `Operations`, `EMPLOYEE`).
+- `manager@demo.local`: Trưởng phòng Vận hành (`Minh Trần`, `Operations`, `MANAGER`).
+- `admin@demo.local`: Quản trị viên CNTT (`Linh Phạm`, `IT`, `ADMIN`).
+- `credit.employee@demo.local`: Chuyên viên Khối Tín dụng (`Hà Lê`, `Credit`, `EMPLOYEE`).
+
+**8 Tài khoản Pilot KHDN (Phase 5B, `scripts/seed-phase5b.ts` — cập nhật Package B):**
+- `head.khdn.sme@demo.local`: Trưởng phòng KHDN SME (`Hùng Nguyễn Văn`, `CONFIDENTIAL`, `CREDIT_APPROVER`).
+- `deputy.khdn.sme@demo.local`: Phó phòng KHDN SME (`Mai Trần Thị`, `CONFIDENTIAL`, `CREDIT_REVIEWER`).
+- `rm.khdn@demo.local`: Chuyên viên QHKH SME (`Nam Lê Hoàng`, `INTERNAL`, `RELATIONSHIP_MANAGER`).
+- `analyst.credit@demo.local`: Chuyên viên Phân tích tín dụng SME (`Tuấn Phạm Minh`, `CONFIDENTIAL`, `CREDIT_ANALYST`).
+- `employee.khdn@demo.local`: Nhân viên KHDN (`Hà Đỗ Thu`, `INTERNAL`, không có vai trò chức năng).
+- `sysadmin@demo.local`: Quản trị hệ thống (`Admin Hệ Thống`, Khối CNNH, `INTERNAL`, `SYSTEM_ADMIN` — truy cập `/app/admin`).
+- `auditor@demo.local`: Kiểm toán viên nội bộ (`Toán Vũ Kiểm`, `RESTRICTED`, `AUDITOR`, nhóm giới hạn `INTERNAL_AUDIT`).
+- `retail.staff@demo.local`: Chuyên viên QHKH Khối KHCN (`Lẻ Bùi Khách`, `INTERNAL`, `RELATIONSHIP_MANAGER`).
 
 ---
 
@@ -282,7 +296,7 @@ node scripts/playwright-server.mjs
 Tại terminal thứ hai, thực thi từng file spec:
 
 ```powershell
-# 1. Kiểm thử xác thực & phân quyền đăng nhập (3/3 PASS)
+# 1. Kiểm thử xác thực & phân quyền đăng nhập, gồm đăng nhập tài khoản pilot (4/4 PASS)
 npx playwright test e2e/auth.spec.ts
 
 # 2. Kiểm thử quản lý tài liệu, upload & tải về (4/4 PASS)
