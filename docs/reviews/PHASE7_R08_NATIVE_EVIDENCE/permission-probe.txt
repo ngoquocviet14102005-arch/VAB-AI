@@ -1,0 +1,14 @@
+﻿rm.khdn          DocC expect=BLOCK actual=absent grounding=STRONG -> OK
+rm.khdn          DocD expect=BLOCK actual=absent grounding=STRONG -> OK
+analyst.credit   DocC expect=ALLOW actual=present grounding=STRONG -> OK
+analyst.credit   DocG expect=BLOCK actual=absent grounding=STRONG -> OK
+employee.khdn    DocC expect=BLOCK actual=absent grounding=STRONG -> OK
+employee.khdn    DocG expect=BLOCK actual=absent grounding=STRONG -> OK
+head.khdn.sme    DocD expect=ALLOW actual=present grounding=STRONG -> OK
+head.khdn.sme    DocE expect=BLOCK actual=absent grounding=null -> OK
+auditor          DocG expect=ALLOW actual=present grounding=STRONG -> OK
+auditor          DocF expect=BLOCK actual=absent grounding=STRONG -> OK
+sysadmin         DocC expect=BLOCK actual=absent grounding=INSUFFICIENT -> OK
+sysadmin         DocG expect=BLOCK actual=absent grounding=INSUFFICIENT -> OK
+TOTAL 12 mismatches/errors 0
+

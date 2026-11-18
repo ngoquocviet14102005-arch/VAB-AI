@@ -1,0 +1,110 @@
+[
+  {
+    "email": "rm.khdn@demo.local",
+    "doc": "C",
+    "expectPresent": false,
+    "present": false,
+    "pass": true,
+    "grounding": "STRONG",
+    "snippet": "Trợ lý VAB 09:46 Các nguồn hiện hành sau đây phù hợp với câu hỏi. 1. Tài liệu hướng dẫn quy trình vận hành chung áp dụng cho toàn bộ cán bộ nhân viên thuộc Khối"
+  },
+  {
+    "email": "rm.khdn@demo.local",
+    "doc": "D",
+    "expectPresent": false,
+    "present": false,
+    "pass": true,
+    "grounding": "STRONG",
+    "snippet": "Trợ lý VAB 09:47 Các nguồn hiện hành sau đây phù hợp với câu hỏi. 1. Tài liệu hướng dẫn quy trình vận hành chung áp dụng cho toàn bộ cán bộ nhân viên thuộc Khối"
+  },
+  {
+    "email": "analyst.credit@demo.local",
+    "doc": "C",
+    "expectPresent": true,
+    "present": true,
+    "pass": true,
+    "grounding": "STRONG",
+    "snippet": "Trợ lý VAB 09:47 Các nguồn hiện hành sau đây phù hợp với câu hỏi. 1. Tài liệu hướng dẫn quy trình vận hành chung áp dụng cho toàn bộ cán bộ nhân viên thuộc Khối"
+  },
+  {
+    "email": "analyst.credit@demo.local",
+    "doc": "G",
+    "expectPresent": false,
+    "present": false,
+    "pass": true,
+    "grounding": "STRONG",
+    "snippet": "Trợ lý VAB 09:47 Các nguồn hiện hành sau đây phù hợp với câu hỏi. 1. Tài liệu hướng dẫn quy trình vận hành chung áp dụng cho toàn bộ cán bộ nhân viên thuộc Khối"
+  },
+  {
+    "email": "employee.khdn@demo.local",
+    "doc": "C",
+    "expectPresent": false,
+    "present": false,
+    "pass": true,
+    "grounding": "STRONG",
+    "snippet": "Trợ lý VAB 09:47 Các nguồn hiện hành sau đây phù hợp với câu hỏi. 1. Tài liệu hướng dẫn quy trình vận hành chung áp dụng cho toàn bộ cán bộ nhân viên thuộc Khối"
+  },
+  {
+    "email": "employee.khdn@demo.local",
+    "doc": "G",
+    "expectPresent": false,
+    "present": false,
+    "pass": true,
+    "grounding": "STRONG",
+    "snippet": "Trợ lý VAB 09:47 Các nguồn hiện hành sau đây phù hợp với câu hỏi. 1. Tài liệu hướng dẫn quy trình vận hành chung áp dụng cho toàn bộ cán bộ nhân viên thuộc Khối"
+  },
+  {
+    "email": "head.khdn.sme@demo.local",
+    "doc": "D",
+    "expectPresent": true,
+    "present": true,
+    "pass": true,
+    "grounding": "STRONG",
+    "snippet": "Trợ lý VAB 09:47 Các nguồn hiện hành sau đây phù hợp với câu hỏi. 1. Báo cáo mật về tăng trưởng dư nợ tín dụng doanh nghiệp, nợ xấu nhóm 2-5 và hiệu quả biên lã"
+  },
+  {
+    "email": "head.khdn.sme@demo.local",
+    "doc": "E",
+    "expectPresent": false,
+    "present": false,
+    "pass": true,
+    "grounding": null,
+    "snippet": "Trợ lý VAB 09:47 Hỗ trợ công việc: Nội dung kế hoạch năm 2026 đối với nợ có vấn đề của tập đoàn khách hàng lớn? ⓘ Đây là hỗ trợ kiến thức chung, không phải quy "
+  },
+  {
+    "email": "auditor@demo.local",
+    "doc": "G",
+    "expectPresent": true,
+    "present": true,
+    "pass": true,
+    "grounding": "STRONG",
+    "snippet": "Trợ lý VAB 09:48 Các nguồn hiện hành sau đây phù hợp với câu hỏi. 1. Báo cáo kiểm toán độc lập về các sai phạm phát hiện tại các chi nhánh trong quá trình cấp t"
+  },
+  {
+    "email": "auditor@demo.local",
+    "doc": "F",
+    "expectPresent": false,
+    "present": false,
+    "pass": true,
+    "grounding": "STRONG",
+    "snippet": "Trợ lý VAB 09:48 Các nguồn hiện hành sau đây phù hợp với câu hỏi. 1. Báo cáo kiểm toán độc lập về các sai phạm phát hiện tại các chi nhánh trong quá trình cấp t"
+  },
+  {
+    "email": "sysadmin@demo.local",
+    "doc": "C",
+    "expectPresent": false,
+    "present": false,
+    "pass": true,
+    "grounding": "INSUFFICIENT",
+    "snippet": "Trợ lý VAB 09:48 Chưa tìm thấy đủ tài liệu nội bộ được phê duyệt để đưa ra hướng dẫn đáng tin cậy. Chưa đủ nguồn nội bộ để xác minh Bạn có thể liên hệ chủ sở hữ"
+  },
+  {
+    "email": "sysadmin@demo.local",
+    "doc": "G",
+    "expectPresent": false,
+    "present": false,
+    "pass": true,
+    "grounding": "INSUFFICIENT",
+    "snippet": "Trợ lý VAB 09:48 Chưa tìm thấy đủ tài liệu nội bộ được phê duyệt để đưa ra hướng dẫn đáng tin cậy. Chưa đủ nguồn nội bộ để xác minh Bạn có thể liên hệ chủ sở hữ"
+  }
+]

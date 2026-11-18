@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AuthenticatedUser } from "@/modules/auth/domain/types";
 import type { Source } from "@/modules/rag/application/answer";
 import { retrieve } from "@/modules/rag/application/retrieval";
@@ -163,6 +163,15 @@ const policyMap = new Map<string, DocumentAccessPolicyV2 | "INVALID">([
 // ─── Test Suites ──────────────────────────────────────────────────────────────
 
 describe("Phase 5A Runtime Retrieval Integration", () => {
+  // This suite uses in-memory fixtures (non-UUID ids). With a real DATABASE_URL the fail-closed V1 ACL
+  // loader would query the database for those ids, error, and (correctly) deny everything, so isolate it.
+  beforeAll(() => {
+    vi.stubEnv("DATABASE_URL", "");
+  });
+  afterAll(() => {
+    vi.unstubAllEnvs();
+  });
+
   // ─── A. Real Mixed V1/V2 Retrieval Path ─────────────────────────────────────
   it("A. filters mixed candidate discovery correctly (allowed V1 + allowed V2 pass; denied V1 + denied V2 are blocked)", async () => {
     const rawCandidates = [chunkV1Allowed, chunkV2Allowed, chunkV2Denied, chunkV1Denied];

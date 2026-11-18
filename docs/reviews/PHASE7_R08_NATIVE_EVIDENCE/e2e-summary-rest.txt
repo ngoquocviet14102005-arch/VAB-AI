@@ -1,0 +1,36 @@
+﻿=== visual
+  ok 1 [chromium] â€º e2e\visual.spec.ts:27:5 â€º visual Â· login (1.2s)
+  ok 2 [chromium] â€º e2e\visual.spec.ts:33:5 â€º visual Â· empty chat (2.2s)
+  ok 3 [chromium] â€º e2e\visual.spec.ts:46:5 â€º visual Â· conversational answer (1.9s)
+  ok 4 [chromium] â€º e2e\visual.spec.ts:59:5 â€º visual Â· grounded answer (2.6s)
+  ok 5 [chromium] â€º e2e\visual.spec.ts:73:5 â€º visual Â· knowledge (2.0s)
+  ok 6 [chromium] â€º e2e\visual.spec.ts:82:5 â€º visual Â· cases (2.2s)
+  ok 7 [chromium] â€º e2e\visual.spec.ts:100:5 â€º visual Â· mobile chat (1.6s)
+  7 passed (14.7s)
+=== chat
+  ok 1 [chromium] â€º e2e\chat.spec.ts:2:5 â€º login â†’ grounded answer â†’ citation â†’ feedback â†’ persisted history (7.1s)
+  ok 2 [chromium] â€º e2e\chat.spec.ts:32:5 â€º History scroll, restore selected conversation, and composer state (5.8s)
+  ok 3 [chromium] â€º e2e\chat.spec.ts:105:5 â€º Sidebar Recent scroll polish across 1440x900, 1440x700, and 1024x768 (2.7s)
+  3 passed (16.2s)
+=== interaction-audit
+  ok 1 [chromium] â€º e2e\interaction-audit.spec.ts:28:5 â€º login, shell navigation, disabled-feature cleanup and logout (7.4s)
+  ok 2 [chromium] â€º e2e\interaction-audit.spec.ts:87:5 â€º chat controls work end-to-end with disabled research control (9.6s)
+  ok 3 [chromium] â€º e2e\interaction-audit.spec.ts:196:5 â€º knowledge filters, reset and authorized source opening work (3.9s)
+  ok 4 [chromium] â€º e2e\interaction-audit.spec.ts:229:5 â€º admin, audit, document refresh and settings controls are functional (4.2s)
+  ok 5 [chromium] â€º e2e\interaction-audit.spec.ts:259:5 â€º mobile navigation, chat history and case detail drawers support touch and keyboard (5.6s)
+  5 passed (31.5s)
+=== auth
+  ok 1 [chromium] â€º e2e\auth.spec.ts:11:5 â€º basic login reaches the workspace (2.1s)
+  ok 2 [chromium] â€º e2e\auth.spec.ts:15:5 â€º employee cannot open the admin area (2.2s)
+  ok 3 [chromium] â€º e2e\auth.spec.ts:20:5 â€º admin can open the admin area (1.9s)
+  ok 4 [chromium] â€º e2e\auth.spec.ts:25:5 â€º pilot user rm.khdn can login and employee.khdn is blocked from admin (3.3s)
+  4 passed (10.2s)
+=== documents
+  ok 1 [chromium] â€º e2e\documents.spec.ts:14:5 â€º Admin can open the document governance workspace (2.8s)
+  ok 2 [chromium] â€º e2e\documents.spec.ts:24:7 â€º Phase 2 document administration â€º Admin uploads, creates a version, and activates it (9.0s)
+  ok 3 [chromium] â€º e2e\documents.spec.ts:78:7 â€º Phase 2 document administration â€º Employee cannot read or download the restricted security document (1.8s)
+  ok 4 [chromium] â€º e2e\documents.spec.ts:106:7 â€º Phase 2 document administration â€º Credit employee is isolated from Operations and restricted IT documents (1.7s)
+  4 passed (15.9s)
+=== phase4
+  ok 1 [chromium] â€º e2e\phase4.spec.ts:13:5 â€º Phase 4 source reauthorization, case workflow, files and knowledge search (15.8s)
+  1 passed (16.4s)

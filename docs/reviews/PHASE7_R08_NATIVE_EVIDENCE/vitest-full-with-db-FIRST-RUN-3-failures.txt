@@ -1,0 +1,5 @@
+ FAIL  src/modules/authorization/application/runtime-retrieval.test.ts > Phase 5A Runtime Retrieval Integration > A. 
+ FAIL  src/modules/authorization/application/runtime-retrieval.test.ts > Phase 5A Runtime Retrieval Integration > B. 
+ FAIL  src/modules/authorization/application/runtime-retrieval.test.ts > Phase 5A Runtime Retrieval Integration > D. 
+ Test Files  1 failed | 70 passed (71)
+      Tests  3 failed | 750 passed (753)

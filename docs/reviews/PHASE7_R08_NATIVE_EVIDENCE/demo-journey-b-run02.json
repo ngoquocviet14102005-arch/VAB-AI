@@ -1,0 +1,80 @@
+{
+  "journey": "B_ADMIN",
+  "runIndex": "02",
+  "totalDurationMs": 126942,
+  "overviewMetrics": "Người dùng | 12 | 8 đã gán quyền V2 | Đơn vị tổ chức | 32 | Trong cơ cấu tổ chức | Tài liệu | 19 | Chính sách và tài liệu hệ thống | Ủy quyền chờ duyệt | 0 | 0 đang hiệu lực",
+  "steps": [
+    {
+      "name": "B01_login_sysadmin",
+      "durationMs": 2077,
+      "details": "Đăng nhập sysadmin@demo.local thành công với ENABLE_DEMO_AUTH=true",
+      "timestamp": "2026-11-17T07:09:59.863Z"
+    },
+    {
+      "name": "B02_admin_overview",
+      "durationMs": 2175,
+      "details": "Chỉ số tổng quan DB sạch: [Người dùng | 12 | 8 đã gán quyền V2 | Đơn vị tổ chức | 32 | Trong cơ cấu tổ chức | Tài liệu | 19 | Chính sách và tài liệu hệ thống | Ủy quyền chờ duyệt | 0 | 0 đang hiệu lực]",
+      "timestamp": "2026-11-17T07:10:02.039Z"
+    },
+    {
+      "name": "B03_organization_tree",
+      "durationMs": 30209,
+      "details": "Cơ cấu tổ chức mở rộng thành công: 26 đơn vị Tham chiếu (OFFICIAL_SKELETON) + 6 đơn vị Thí điểm (PILOT_DEMO)",
+      "timestamp": "2026-11-17T07:10:32.248Z"
+    },
+    {
+      "name": "B04_users_and_assignments",
+      "durationMs": 20996,
+      "details": "Kiểm tra hộp thoại phân quyền Nam Lê Hoàng (rm.khdn@demo.local): Đơn vị, Mức độ mật, Phạm vi thẩm quyền",
+      "timestamp": "2026-11-17T07:10:53.244Z"
+    },
+    {
+      "name": "B05_document_policies",
+      "durationMs": 12706,
+      "details": "Kiểm tra chính sách Customer identity verification SOP: Mức bảo mật INTERNAL, cảnh báo quản trị kỹ thuật",
+      "timestamp": "2026-11-17T07:11:05.950Z"
+    },
+    {
+      "name": "B06_restricted_groups",
+      "durationMs": 8674,
+      "details": "Kiểm tra 4 nhóm giới hạn với chính sách chống bypass và hộp thoại quản lý thành viên",
+      "timestamp": "2026-11-17T07:11:14.624Z"
+    },
+    {
+      "name": "B07_simulator_allow_case",
+      "durationMs": 9073,
+      "details": "Quyết định: ALLOW (\"Được phép truy cập\"), Vết đánh giá: 10 bước. Bước 1: \"✓ - Đáp ứng: Authentication - Authenticated principal: 60000000-0000-4000-9000-000000000003\"",
+      "timestamp": "2026-11-17T07:11:23.699Z"
+    },
+    {
+      "name": "B08_simulator_deny_case",
+      "durationMs": 337,
+      "details": "Quyết định: DENY (\"Chưa được phép truy cập\"), Vết đánh giá dừng tại: 5 bước. Bước 5: \"× - Chưa đáp ứng: Clearance - User clearance INTERNAL is below required CONFIDENTIAL\"",
+      "timestamp": "2026-11-17T07:11:24.036Z"
+    },
+    {
+      "name": "B09_delegation_lifecycle",
+      "durationMs": 12548,
+      "details": "Tạo ủy quyền, xem chi tiết xác nhận lý do và thu hồi thành công: \"Demo ủy quyền xử lý hồ sơ KHDN SME - Rehearsal 02\"",
+      "timestamp": "2026-11-17T07:11:36.584Z"
+    },
+    {
+      "name": "B10_logout_sysadmin",
+      "durationMs": 27906,
+      "details": "Đăng xuất quản trị an toàn, chuyển hướng về /login",
+      "timestamp": "2026-11-17T07:12:04.490Z"
+    }
+  ],
+  "simulator": {
+    "allow": {
+      "user": "Nam Lê Hoàng",
+      "doc": "Doc B (Sổ tay nghiệp vụ QHKH SME)",
+      "steps": 10
+    },
+    "deny": {
+      "user": "Hà Đỗ Thu",
+      "doc": "Doc C (Hướng dẫn thẩm định PTTD SME)",
+      "steps": 5
+    }
+  }
+}

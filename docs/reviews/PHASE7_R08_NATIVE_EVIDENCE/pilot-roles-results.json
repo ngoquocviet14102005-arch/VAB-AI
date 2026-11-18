@@ -1,0 +1,178 @@
+{
+  "rm.khdn@demo.local": {
+    "key": "rm_khdn",
+    "email": "rm.khdn@demo.local",
+    "postLoginUrl": "http://127.0.0.1:3000/app",
+    "adminNavUrl": "http://127.0.0.1:3000/app/forbidden",
+    "adminAllowed": false,
+    "expectAdmin": false,
+    "q1": {
+      "label": "Doc B (Allow)",
+      "query": "Hướng dẫn nghiệp vụ nội bộ về quản lý danh mục và tiếp thị khách hàng SME",
+      "expectedGrounding": "STRONG",
+      "groundingStatus": "STRONG",
+      "text": "Trợ lý VAB\n09:19\nCác nguồn hiện hành sau đây phù hợp với câu hỏi.\n1. Hướng dẫn chuyên biệt về quản lý danh mục và tiếp thị khách hàng SME dành riêng cho chuyên viên Quan hệ khách hàng.\nĐã đối chiếu nguồn nội bộ\n\nNguồn trích dẫn\n\nSổ tay nghiệp vụ Quan hệ Khách hàng Doanh nghiệp SME v1\n\nCảnh báo\n\n• Chế độ minh họa xác định: trích nguồn, không phải suy luận của mô hình."
+    },
+    "q2": {
+      "label": "Doc C (Deny)",
+      "query": "Quy định nội bộ về phương pháp chiết khấu dòng tiền và xếp hạng tín dụng?",
+      "expectedGrounding": "INSUFFICIENT",
+      "groundingStatus": "STRONG",
+      "text": "Trợ lý VAB\n09:19\nCác nguồn hiện hành sau đây phù hợp với câu hỏi.\n1. Tài liệu hướng dẫn quy trình vận hành chung áp dụng cho toàn bộ cán bộ nhân viên thuộc Khối Khách hàng Doanh nghiệp VietABank.\nĐã đối chiếu nguồn nội bộ\n\nNguồn trích dẫn\n\nQuy trình vận hành chung Khách hàng Doanh nghiệp (KHDN) v1\n\nCảnh báo\n\n• Chế độ minh họa xác định: trích nguồn, không phải suy luận của mô hình."
+    }
+  },
+  "analyst.credit@demo.local": {
+    "key": "analyst_credit",
+    "email": "analyst.credit@demo.local",
+    "postLoginUrl": "http://127.0.0.1:3000/app",
+    "adminNavUrl": "http://127.0.0.1:3000/app/forbidden",
+    "adminAllowed": false,
+    "expectAdmin": false,
+    "q1": {
+      "label": "Doc C (Allow)",
+      "query": "Quy định nội bộ về phương pháp chiết khấu dòng tiền và xếp hạng tín dụng?",
+      "expectedGrounding": "STRONG",
+      "groundingStatus": "STRONG",
+      "text": "Trợ lý VAB\n09:19\nCác nguồn hiện hành sau đây phù hợp với câu hỏi.\n1. Tài liệu hướng dẫn quy trình vận hành chung áp dụng cho toàn bộ cán bộ nhân viên thuộc Khối Khách hàng Doanh nghiệp VietABank.\n2. Tài liệu mật quy định các chỉ số tài chính, phương pháp chiết khấu dòng tiền và xếp hạng tín dụng nội bộ doanh nghiệp SME.\nĐã đối chiếu nguồn nội bộ\n\nNguồn trích dẫn\n\nQuy trình vận hành chung Khách hàng Doanh nghiệp (KHDN) v1\nHướng dẫn thẩm định và phân tích tín dụng KHDN SME v1\n\nCảnh báo\n\n• Chế độ minh họa xác định: trích nguồn, không phải suy luận của mô hình."
+    },
+    "q2": {
+      "label": "Doc G (Deny)",
+      "query": "Tài liệu nội bộ báo cáo kiểm toán độc lập về các sai phạm phát hiện tại các chi nhánh",
+      "expectedGrounding": "INSUFFICIENT",
+      "groundingStatus": "STRONG",
+      "text": "Trợ lý VAB\n09:19\nCác nguồn hiện hành sau đây phù hợp với câu hỏi.\n1. Tài liệu mật quy định các chỉ số tài chính, phương pháp chiết khấu dòng tiền và xếp hạng tín dụng nội bộ doanh nghiệp SME.\n2. Tài liệu hướng dẫn quy trình vận hành chung áp dụng cho toàn bộ cán bộ nhân viên thuộc Khối Khách hàng Doanh nghiệp VietABank.\nĐã đối chiếu nguồn nội bộ\n\nNguồn trích dẫn\n\nHướng dẫn thẩm định và phân tích tín dụng KHDN SME v1\nQuy trình vận hành chung Khách hàng Doanh nghiệp (KHDN) v1\n\nCảnh báo\n\n• Chế độ minh họa xác định: trích nguồn, không phải suy luận của mô hình."
+    }
+  },
+  "head.khdn.sme@demo.local": {
+    "key": "head_khdn_sme",
+    "email": "head.khdn.sme@demo.local",
+    "postLoginUrl": "http://127.0.0.1:3000/app",
+    "adminNavUrl": "http://127.0.0.1:3000/app/forbidden",
+    "adminAllowed": false,
+    "expectAdmin": false,
+    "q1": {
+      "label": "Doc C (Allow)",
+      "query": "Quy định nội bộ về phương pháp chiết khấu dòng tiền và xếp hạng tín dụng?",
+      "expectedGrounding": "STRONG",
+      "groundingStatus": "STRONG",
+      "text": "Trợ lý VAB\n09:19\nCác nguồn hiện hành sau đây phù hợp với câu hỏi.\n1. Tài liệu hướng dẫn quy trình vận hành chung áp dụng cho toàn bộ cán bộ nhân viên thuộc Khối Khách hàng Doanh nghiệp VietABank.\n2. Tài liệu mật quy định các chỉ số tài chính, phương pháp chiết khấu dòng tiền và xếp hạng tín dụng nội bộ doanh nghiệp SME.\nĐã đối chiếu nguồn nội bộ\n\nNguồn trích dẫn\n\nQuy trình vận hành chung Khách hàng Doanh nghiệp (KHDN) v1\nHướng dẫn thẩm định và phân tích tín dụng KHDN SME v1\n\nCảnh báo\n\n• Chế độ minh họa xác định: trích nguồn, không phải suy luận của mô hình."
+    },
+    "q2": {
+      "label": "Doc G (Deny)",
+      "query": "Tài liệu nội bộ báo cáo kiểm toán độc lập về các sai phạm phát hiện tại các chi nhánh",
+      "expectedGrounding": "INSUFFICIENT",
+      "groundingStatus": "STRONG",
+      "text": "Trợ lý VAB\n09:19\nCác nguồn hiện hành sau đây phù hợp với câu hỏi.\n1. Báo cáo mật về tăng trưởng dư nợ tín dụng doanh nghiệp, nợ xấu nhóm 2-5 và hiệu quả biên lãi thuần theo từng chi nhánh.\nĐã đối chiếu nguồn nội bộ\n\nNguồn trích dẫn\n\nBáo cáo quản trị định kỳ Khối Khách hàng Doanh nghiệp v1\n\nCảnh báo\n\n• Chế độ minh họa xác định: trích nguồn, không phải suy luận của mô hình."
+    }
+  },
+  "deputy.khdn.sme@demo.local": {
+    "key": "deputy_khdn_sme",
+    "email": "deputy.khdn.sme@demo.local",
+    "postLoginUrl": "http://127.0.0.1:3000/app",
+    "adminNavUrl": "http://127.0.0.1:3000/app/forbidden",
+    "adminAllowed": false,
+    "expectAdmin": false,
+    "q1": {
+      "label": "Doc C (Allow)",
+      "query": "Quy định nội bộ về phương pháp chiết khấu dòng tiền và xếp hạng tín dụng?",
+      "expectedGrounding": "STRONG",
+      "groundingStatus": "STRONG",
+      "text": "Trợ lý VAB\n09:19\nCác nguồn hiện hành sau đây phù hợp với câu hỏi.\n1. Tài liệu hướng dẫn quy trình vận hành chung áp dụng cho toàn bộ cán bộ nhân viên thuộc Khối Khách hàng Doanh nghiệp VietABank.\n2. Tài liệu mật quy định các chỉ số tài chính, phương pháp chiết khấu dòng tiền và xếp hạng tín dụng nội bộ doanh nghiệp SME.\nĐã đối chiếu nguồn nội bộ\n\nNguồn trích dẫn\n\nQuy trình vận hành chung Khách hàng Doanh nghiệp (KHDN) v1\nHướng dẫn thẩm định và phân tích tín dụng KHDN SME v1\n\nCảnh báo\n\n• Chế độ minh họa xác định: trích nguồn, không phải suy luận của mô hình."
+    },
+    "q2": {
+      "label": "Doc G (Deny)",
+      "query": "Tài liệu nội bộ báo cáo kiểm toán độc lập về các sai phạm phát hiện tại các chi nhánh",
+      "expectedGrounding": "INSUFFICIENT",
+      "groundingStatus": "STRONG",
+      "text": "Trợ lý VAB\n09:19\nCác nguồn hiện hành sau đây phù hợp với câu hỏi.\n1. Báo cáo mật về tăng trưởng dư nợ tín dụng doanh nghiệp, nợ xấu nhóm 2-5 và hiệu quả biên lãi thuần theo từng chi nhánh.\nĐã đối chiếu nguồn nội bộ\n\nNguồn trích dẫn\n\nBáo cáo quản trị định kỳ Khối Khách hàng Doanh nghiệp v1\n\nCảnh báo\n\n• Chế độ minh họa xác định: trích nguồn, không phải suy luận của mô hình."
+    }
+  },
+  "auditor@demo.local": {
+    "key": "auditor",
+    "email": "auditor@demo.local",
+    "postLoginUrl": "http://127.0.0.1:3000/app",
+    "adminNavUrl": "http://127.0.0.1:3000/app/forbidden",
+    "adminAllowed": false,
+    "expectAdmin": false,
+    "q1": {
+      "label": "Doc G (Allow via INTERNAL_AUDIT)",
+      "query": "Tài liệu nội bộ báo cáo kiểm toán độc lập về các sai phạm phát hiện tại các chi nhánh",
+      "expectedGrounding": "STRONG",
+      "groundingStatus": "STRONG",
+      "text": "Trợ lý VAB\n09:20\nCác nguồn hiện hành sau đây phù hợp với câu hỏi.\n1. Báo cáo kiểm toán độc lập về các sai phạm phát hiện tại các chi nhánh trong quá trình cấp tín dụng khách hàng doanh nghiệp.\nĐã đối chiếu nguồn nội bộ\n\nNguồn trích dẫn\n\nBáo cáo kiểm toán nội bộ chuyên đề rủi ro tín dụng doanh nghiệp v1\n\nCảnh báo\n\n• Chế độ minh họa xác định: trích nguồn, không phải suy luận của mô hình."
+    },
+    "q2": {
+      "label": "Out-of-knowledge (Deny)",
+      "query": "Chính sách hỗ trợ mua nhà ở xã hội năm 2026 của VietABank",
+      "expectedGrounding": "INSUFFICIENT",
+      "groundingStatus": "INSUFFICIENT",
+      "text": "Trợ lý VAB\n09:20\n\nChưa tìm thấy đủ tài liệu nội bộ được phê duyệt để đưa ra hướng dẫn đáng tin cậy.\n\nChưa đủ nguồn nội bộ để xác minh\n\nBạn có thể liên hệ chủ sở hữu quy trình để xác minh."
+    }
+  },
+  "employee.khdn@demo.local": {
+    "key": "employee_khdn",
+    "email": "employee.khdn@demo.local",
+    "postLoginUrl": "http://127.0.0.1:3000/app",
+    "adminNavUrl": "http://127.0.0.1:3000/app/forbidden",
+    "adminAllowed": false,
+    "expectAdmin": false,
+    "q1": {
+      "label": "Doc A (Allow)",
+      "query": "Quy trình vận hành chung nội bộ áp dụng cho Khối Khách hàng Doanh nghiệp VietABank",
+      "expectedGrounding": "STRONG",
+      "groundingStatus": "STRONG",
+      "text": "Trợ lý VAB\n09:20\nCác nguồn hiện hành sau đây phù hợp với câu hỏi.\n1. Tài liệu hướng dẫn quy trình vận hành chung áp dụng cho toàn bộ cán bộ nhân viên thuộc Khối Khách hàng Doanh nghiệp VietABank.\nĐã đối chiếu nguồn nội bộ\n\nNguồn trích dẫn\n\nQuy trình vận hành chung Khách hàng Doanh nghiệp (KHDN) v1\n\nCảnh báo\n\n• Chế độ minh họa xác định: trích nguồn, không phải suy luận của mô hình."
+    },
+    "q2": {
+      "label": "Doc G (Deny)",
+      "query": "Tài liệu nội bộ báo cáo kiểm toán độc lập về các sai phạm phát hiện tại các chi nhánh",
+      "expectedGrounding": "INSUFFICIENT",
+      "groundingStatus": "STRONG",
+      "text": "Trợ lý VAB\n09:20\nCác nguồn hiện hành sau đây phù hợp với câu hỏi.\n1. Tài liệu hướng dẫn quy trình vận hành chung áp dụng cho toàn bộ cán bộ nhân viên thuộc Khối Khách hàng Doanh nghiệp VietABank.\nĐã đối chiếu nguồn nội bộ\n\nNguồn trích dẫn\n\nQuy trình vận hành chung Khách hàng Doanh nghiệp (KHDN) v1\n\nCảnh báo\n\n• Chế độ minh họa xác định: trích nguồn, không phải suy luận của mô hình."
+    }
+  },
+  "retail.staff@demo.local": {
+    "key": "retail_staff",
+    "email": "retail.staff@demo.local",
+    "postLoginUrl": "http://127.0.0.1:3000/app",
+    "adminNavUrl": "http://127.0.0.1:3000/app/forbidden",
+    "adminAllowed": false,
+    "expectAdmin": false,
+    "q1": {
+      "label": "Identity SOP (Allow)",
+      "query": "How do I verify identity evidence?",
+      "expectedGrounding": "STRONG",
+      "groundingStatus": "INSUFFICIENT",
+      "text": "Trợ lý VAB\n09:20\n\nI couldn't find enough approved internal material to provide reliable guidance.\n\nChưa đủ nguồn nội bộ để xác minh\n\nYou can ask the responsible policy owner to verify the guidance."
+    },
+    "q2": {
+      "label": "Doc B (Deny cross-org)",
+      "query": "Hướng dẫn nghiệp vụ nội bộ về quản lý danh mục và tiếp thị khách hàng SME",
+      "expectedGrounding": "INSUFFICIENT",
+      "groundingStatus": "INSUFFICIENT",
+      "text": "Trợ lý VAB\n09:20\n\nChưa tìm thấy đủ tài liệu nội bộ được phê duyệt để đưa ra hướng dẫn đáng tin cậy.\n\nChưa đủ nguồn nội bộ để xác minh\n\nBạn có thể liên hệ chủ sở hữu quy trình để xác minh."
+    }
+  },
+  "sysadmin@demo.local": {
+    "key": "sysadmin",
+    "email": "sysadmin@demo.local",
+    "postLoginUrl": "http://127.0.0.1:3000/app",
+    "adminNavUrl": "http://127.0.0.1:3000/app/admin",
+    "adminAllowed": true,
+    "expectAdmin": true,
+    "q1": {
+      "label": "Identity SOP (Allow)",
+      "query": "How do I verify identity evidence?",
+      "expectedGrounding": "STRONG",
+      "groundingStatus": "INSUFFICIENT",
+      "text": "Trợ lý VAB\n09:20\n\nI couldn't find enough approved internal material to provide reliable guidance.\n\nChưa đủ nguồn nội bộ để xác minh\n\nYou can ask the responsible policy owner to verify the guidance."
+    },
+    "q2": {
+      "label": "Doc G (Deny anti-bypass)",
+      "query": "Tài liệu nội bộ báo cáo kiểm toán độc lập về các sai phạm phát hiện tại các chi nhánh",
+      "expectedGrounding": "INSUFFICIENT",
+      "groundingStatus": "INSUFFICIENT",
+      "text": "Trợ lý VAB\n09:20\n\nChưa tìm thấy đủ tài liệu nội bộ được phê duyệt để đưa ra hướng dẫn đáng tin cậy.\n\nChưa đủ nguồn nội bộ để xác minh\n\nBạn có thể liên hệ chủ sở hữu quy trình để xác minh."
+    }
+  }
+}

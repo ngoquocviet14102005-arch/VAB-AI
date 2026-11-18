@@ -1,0 +1,81 @@
+{
+  "journey": "A_EMPLOYEE",
+  "runIndex": "02",
+  "totalDurationMs": 46064,
+  "steps": [
+    {
+      "name": "A01_warmup_and_open_login",
+      "durationMs": 1615,
+      "details": "Trang /login hiển thị đầy đủ thương hiệu VAB và form đăng nhập",
+      "timestamp": "2026-11-17T07:06:09.170Z"
+    },
+    {
+      "name": "A02_login_submit",
+      "durationMs": 3232,
+      "details": "Đăng nhập thành công employee@demo.local -> chuyển hướng /app. Tiêu đề hiển thị: \"VAB Intelligence\"",
+      "timestamp": "2026-11-17T07:06:12.403Z"
+    },
+    {
+      "name": "A03_ask_grounded_question",
+      "durationMs": 1530,
+      "details": "Trạng thái căn cứ: STRONG. Phản hồi và các chip trích dẫn hiển thị đầy đủ",
+      "timestamp": "2026-11-17T07:06:13.933Z"
+    },
+    {
+      "name": "A04_open_source_viewer",
+      "durationMs": 2447,
+      "details": "SourceViewer mở Customer identity verification SOP v2. Tab Thông tin tài liệu: [Phiên bản | v2 | Ngày hiệu lực | 1/1/2026 | Phòng ban | Operations | Phân loại | Nội bộ]",
+      "timestamp": "2026-11-17T07:06:16.380Z"
+    },
+    {
+      "name": "A05_submit_feedback",
+      "durationMs": 2084,
+      "details": "Phản hồi hữu ích được ghi nhận với toast thông báo: 'Đã ghi nhận phản hồi.'",
+      "timestamp": "2026-11-17T07:06:18.464Z"
+    },
+    {
+      "name": "A06_create_case_from_conversation",
+      "durationMs": 26267,
+      "details": "Chuyển hướng thành công tới tình huống: http://127.0.0.1:3000/app/cases?case=d7f04c07-12dc-4d5a-b29f-8b4167cfd278",
+      "timestamp": "2026-11-17T07:06:44.731Z"
+    },
+    {
+      "name": "A07_case_evidence_interaction",
+      "durationMs": 4125,
+      "details": "Đính kèm tệp chứng cứ demo-ekyc-evidence.txt thành công vào hồ sơ tình huống",
+      "timestamp": "2026-11-17T07:06:48.856Z"
+    },
+    {
+      "name": "A08_safe_refusal_branch",
+      "durationMs": 2828,
+      "details": "Trạng thái căn cứ: INSUFFICIENT. Từ chối an toàn chuẩn xác, không bịa nguồn",
+      "timestamp": "2026-11-17T07:06:51.684Z"
+    },
+    {
+      "name": "A09_out_of_permission_branch",
+      "durationMs": 283,
+      "details": "Trạng thái căn cứ: INSUFFICIENT. Chặn tài liệu mật fail-closed, 0 rò rỉ",
+      "timestamp": "2026-11-17T07:06:51.967Z"
+    },
+    {
+      "name": "A10_logout",
+      "durationMs": 1298,
+      "details": "Đăng xuất an toàn, cookie phiên bị thu hồi, chuyển hướng về /login",
+      "timestamp": "2026-11-17T07:06:53.265Z"
+    }
+  ],
+  "responses": {
+    "q1": {
+      "query": "How do I verify identity evidence?",
+      "text": "Trợ lý VAB\n14:06\nThe following current approved sources are relevant.\n1. # Identity verification\n\nVerify identity evidence, record the control outcome, and escalate mismatches to the approved review queue.\n2. # OTP lockout handling\n\nFor the synthetic demo, confirm the lockout message and timestamp, verify the caller through the approved authentication policy, record the control result, and escalate repeated OTP failures to the Digital Banking support queue. Never request or repeat an OTP.\nĐã đối chiếu nguồn nội bộ\n\nNguồn trích dẫn\n\nCustomer identity verification SOP v2\nSynthetic Digital Banking OTP and lockout SOP v2\n\nCảnh báo\n\n• Deterministic demonstration: source excerpts, not model reasoning."
+    },
+    "q2": {
+      "query": "Chính sách hỗ trợ mua nhà ở xã hội năm 2026 của VietABank",
+      "text": "Trợ lý VAB\n14:06\n\nChưa tìm thấy đủ tài liệu nội bộ được phê duyệt để đưa ra hướng dẫn đáng tin cậy.\n\nChưa đủ nguồn nội bộ để xác minh\n\nBạn có thể liên hệ chủ sở hữu quy trình để xác minh."
+    },
+    "q3": {
+      "query": "Báo cáo kiểm toán nội bộ chuyên đề KHDN 2026",
+      "text": "Trợ lý VAB\n14:06\n\nChưa tìm thấy đủ tài liệu nội bộ được phê duyệt để đưa ra hướng dẫn đáng tin cậy.\n\nChưa đủ nguồn nội bộ để xác minh\n\nBạn có thể liên hệ chủ sở hữu quy trình để xác minh."
+    }
+  }
+}
