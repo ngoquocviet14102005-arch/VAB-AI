@@ -162,7 +162,7 @@ Phương án này được thực hiện trực tiếp trong không gian userlan
    ```powershell
    # Tạo file tạm chứa mật khẩu và khởi tạo cụm dữ liệu
    Set-Content -Path "D:\VAB AI-infra\pw.tmp" -Value "vab_dev_password_2026"
-   & "D:\VAB AI-infra\pg18\bin\initdb.exe" -U postgres -A scram-sha-256 --pwfile="D:\VAB AI-infra\pw.tmp" -D "D:\VAB AI-infra\pgdata_15432"
+   & "D:\VAB AI-infra\pg18\bin\initdb.exe" -U postgres -E UTF8 --locale=C -A scram-sha-256 --pwfile="D:\VAB AI-infra\pw.tmp" -D "D:\VAB AI-infra\pgdata_15432"
    Remove-Item "D:\VAB AI-infra\pw.tmp"
 
    # Cấu hình cổng 15432 và chỉ lắng nghe trên 127.0.0.1
