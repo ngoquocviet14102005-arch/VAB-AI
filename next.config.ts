@@ -19,14 +19,37 @@ const cspDirectives = [
   "base-uri 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",
-  // Browsers ignore (and warn about) this directive in a Report-Only policy; only send it when enforcing.
-  ...(isCspEnforce ? ["upgrade-insecure-requests"] : [])
+  // Browsers ignore (and warn about) this directive in a Report-Only policy, and over plain http it breaks
+  // redirects; only send it when enforcing and the public URL is https (same rule as src/proxy.ts).
+  ...(isCspEnforce && /^https:\/\//i.test(process.env.APP_URL ?? "") ? ["upgrade-insecure-requests"] : [])
 ].join("; ");
 
 const nextConfig: NextConfig = {
   output: "standalone",
   allowedDevOrigins: ["127.0.0.1"],
   poweredByHeader: false,
+  // `path.resolve(process.cwd())` in the reranker/Presidio adapters makes the tracer pull the whole project into
+  // `.next/standalone` (docs, local storage in `.data`, run artifacts in `work`, sources, e2e). Keep those out.
+  // The Python adapter scripts under `scripts/` are still traced because they are needed at runtime.
+  outputFileTracingExcludes: {
+    "/*": [
+      "./work/**/*",
+      "./docs/**/*",
+      "./.data/**/*",
+      "./scratch/**/*",
+      "./tmp/**/*",
+      "./Prompt/**/*",
+      "./project-management/**/*",
+      "./e2e/**/*",
+      "./evaluation/**/*",
+      "./.claude/**/*",
+      "./.vitest/**/*",
+      "./.artifact-runtime/**/*",
+      "./test-results/**/*",
+      "./playwright-report/**/*",
+      "./.venv-*/**/*"
+    ]
+  },
   experimental: {
     cpus: 4,
     optimizePackageImports: ["lucide-react", "framer-motion"]

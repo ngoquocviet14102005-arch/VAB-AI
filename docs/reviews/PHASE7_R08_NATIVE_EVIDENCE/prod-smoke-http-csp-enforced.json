@@ -1,0 +1,187 @@
+[
+  {
+    "name": "A1 /login returns 200",
+    "ok": true,
+    "detail": "200"
+  },
+  {
+    "name": "A2 CSP is ENFORCED (header Content-Security-Policy, not Report-Only)",
+    "ok": true,
+    "detail": "enforce"
+  },
+  {
+    "name": "A3 CSP has per-request nonce and no unsafe-eval",
+    "ok": true,
+    "detail": "default-src 'self'; script-src 'self' 'nonce-YzJiZGVhYzEtMGFmNy00MjcwLTk2ZDYtYzIyNjEyNmRjNTYz' 'strict-dynamic'; style-src 'self' 'unsafe-in"
+  },
+  {
+    "name": "A4 upgrade-insecure-requests present only when APP_URL is https (expected: absent)",
+    "ok": true,
+    "detail": "absent"
+  },
+  {
+    "name": "A5 X-Frame-Options DENY and nosniff",
+    "ok": true,
+    "detail": "DENY / nosniff"
+  },
+  {
+    "name": "A6 no X-Powered-By header",
+    "ok": true,
+    "detail": "absent"
+  },
+  {
+    "name": "A7 /phase7-fixture test route is 404 in production",
+    "ok": true,
+    "detail": "404"
+  },
+  {
+    "name": "A8 /app without session redirects to /login",
+    "ok": true,
+    "detail": "307 /login?from=%2Fapp"
+  },
+  {
+    "name": "A9 cross-origin login POST is rejected (403)",
+    "ok": true,
+    "detail": "403"
+  },
+  {
+    "name": "A10 admin API without session is 401/403",
+    "ok": true,
+    "detail": "401"
+  },
+  {
+    "name": "A11 self-hosted font served",
+    "ok": true,
+    "detail": "200"
+  },
+  {
+    "name": "A12 compiled CSS asset served",
+    "ok": true,
+    "detail": "/_next/static/chunks/1ral_l8lorny0.css"
+  },
+  {
+    "name": "A13 JS chunk served",
+    "ok": true,
+    "detail": "/_next/static/chunks/3yfl9fgvivx3-.js"
+  },
+  {
+    "name": "B1 employee logs in with DB password (no demo auth)",
+    "ok": true,
+    "detail": "http://127.0.0.1:3000/app"
+  },
+  {
+    "name": "B2 session cookie is HttpOnly + SameSite + Secure",
+    "ok": true,
+    "detail": "{\"httpOnly\":true,\"sameSite\":\"Strict\",\"secure\":true}"
+  },
+  {
+    "name": "B3 /app renders",
+    "ok": true,
+    "detail": "Hôm nay bạn cần hỗ trợ gì?"
+  },
+  {
+    "name": "B3 /app/cases renders",
+    "ok": true,
+    "detail": "Tình huống nghiệp vụ"
+  },
+  {
+    "name": "B3 /app/knowledge renders",
+    "ok": true,
+    "detail": "Kho tri thức"
+  },
+  {
+    "name": "B3 /app/history renders",
+    "ok": true,
+    "detail": "Lịch sử"
+  },
+  {
+    "name": "B4 employee is forbidden from /app/admin",
+    "ok": true,
+    "detail": "http://127.0.0.1:3000/app/forbidden"
+  },
+  {
+    "name": "B5 chat with no live AI configured fails closed (app still responsive)",
+    "ok": true,
+    "detail": "How do I verify identity evidence? 10:35 ✓ Không thể xử lý yêu cầu. Nghiên cứu sâu"
+  },
+  {
+    "name": "B6 settings drawer opens",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "B7 logout returns to /login",
+    "ok": true,
+    "detail": "http://127.0.0.1:3000/login?transition=logout"
+  },
+  {
+    "name": "B8 session is revoked after logout",
+    "ok": true,
+    "detail": "http://127.0.0.1:3000/login?from=%2Fapp"
+  },
+  {
+    "name": "B9 no CSP violations during the employee journey",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "B10 no page errors in the employee journey",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "C1 sysadmin logs in with DB password",
+    "ok": true,
+    "detail": "http://127.0.0.1:3000/app"
+  },
+  {
+    "name": "C2 /app/admin renders",
+    "ok": true,
+    "detail": "Quản trị hệ thống"
+  },
+  {
+    "name": "C2 /app/admin/organization renders",
+    "ok": true,
+    "detail": "Cơ cấu tổ chức"
+  },
+  {
+    "name": "C2 /app/admin/users renders",
+    "ok": true,
+    "detail": "Người dùng & phân quyền"
+  },
+  {
+    "name": "C2 /app/admin/policies renders",
+    "ok": true,
+    "detail": "Chính sách tài liệu"
+  },
+  {
+    "name": "C2 /app/admin/restricted-groups renders",
+    "ok": true,
+    "detail": "Nhóm giới hạn"
+  },
+  {
+    "name": "C2 /app/admin/simulator renders",
+    "ok": true,
+    "detail": "Mô phỏng truy cập"
+  },
+  {
+    "name": "C2 /app/admin/delegations renders",
+    "ok": true,
+    "detail": "Ủy quyền tạm thời"
+  },
+  {
+    "name": "C3 simulator returns a verdict",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "C4 no CSP violations during the admin journey",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "C5 no page errors in the admin journey",
+    "ok": true,
+    "detail": ""
+  }
+]

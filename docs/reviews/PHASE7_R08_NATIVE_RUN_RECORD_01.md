@@ -79,7 +79,7 @@ R08 là runner kiểm thử E2E độc lập của Phase 6 (`work/phase6-live/ru
 
 ## 7. Giới hạn và sai lệch (không được diễn giải quá mức)
 
-- **Không phải runner độc lập 8 shard** và **không phải bản build production**: chạy ở chế độ dev (Turbopack). Các đặc tính production (CSP enforce, standalone, hiệu năng) chưa kiểm trong đợt này.
+- **Không phải runner độc lập 8 shard.** Bộ e2e (mục 5.1) chạy ở chế độ dev (Turbopack); bản build production được kiểm riêng bằng smoke ở mục 10 (chỉ đăng nhập/đọc/phân quyền/header, không có AI thật).
 - **AI và embedding là bản giả tất định**; chưa kiểm AI thật, ClamAV, Docling/OCR, upload tệp lớn.
 - **Người thực hiện không độc lập hoàn toàn:** Antigravity viết, Claude review và chạy lại; **không** có Codex (đã thôi tham gia). Bằng chứng gốc nằm ở `work/` (không trong git); chỉ bản sao chọn lọc ở thư mục bằng chứng.
 - Một máy, một cụm DB; chưa đo tải đồng thời, staging hoặc production (vẫn `PENDING / NOT-LIVE-VALIDATED`).
@@ -96,3 +96,16 @@ R08 là runner kiểm thử E2E độc lập của Phase 6 (`work/phase6-live/ru
 Câu hỏi đặt ra trong phiên làm việc: "Bạn có chấp nhận bản ghi này thay R08 cho phạm vi prototype không?" Chủ dự án trả lời: **"Chấp nhận"**.
 
 **Phạm vi của quyết định:** bản ghi này được chấp nhận làm bằng chứng thay thế cho runner R08 **chỉ ở phạm vi prototype Phase 7**, với đầy đủ các giới hạn ở mục 7 (chế độ dev, AI/embedding giả, chưa có build production hay staging, người thực hiện không độc lập hoàn toàn). Đây **không** phải nghiệm thu production/staging, không phải phê duyệt của VietABank, và không chuyển trạng thái `staging/production PENDING / NOT-LIVE-VALIDATED`. Runner R08 canonical vẫn ở trạng thái "không chạy lại"; việc chuyển Packet09 sang hạ tầng native không được yêu cầu. Chưa có quyết định về lượt chạy trên bản build production (mục 8.3) — vẫn mở.
+
+## 10. Smoke trên bản build production (18/11/2026, sau quyết định ở mục 9)
+
+Lệnh: `npm run build` (Next.js 16.3.6, Turbopack; exit 0) rồi chạy `node server.js` từ `.next/standalone` với `NODE_ENV=production`, `CSP_ENFORCE=true`, DB synthetic, `ENABLE_DEMO_AUTH` không đặt; sao chép `public/` và `.next/static/` cạnh `server.js` như Dockerfile. Không dùng AI giả (bị cấm ở production), cấu hình provider thật nhưng `LIVE_AI_ENABLED=false` nên chat phải **từ chối an toàn**.
+
+**Kết quả: 37/37 kiểm tra đạt** (`prod-smoke-http-csp-enforced.json`) trên HTTP với CSP enforce, và **13/13** kiểm tra header với `APP_URL` là HTTPS (`prod-smoke-https-headers-only.json`): CSP enforce có nonce theo từng request và không có `unsafe-eval`; `X-Frame-Options: DENY`, `nosniff`, không có `X-Powered-By`; route kiểm thử `/phase7-fixture` trả 404; `/app` không phiên chuyển về `/login`; POST đăng nhập khác origin bị 403; admin API không phiên trả 401; cookie phiên `HttpOnly`, `SameSite=Strict`, `Secure`; nhân viên đăng nhập bằng mật khẩu DB và các trang `/app`, `/cases`, `/knowledge`, `/history` hiển thị, bị chặn khỏi `/app/admin`; chat không có AI thật **từ chối an toàn** (ứng dụng vẫn phản hồi); đăng xuất thu hồi phiên; `sysadmin` đăng nhập bằng mật khẩu DB và cả 7 trang quản trị hiển thị, simulator trả kết quả; **không có vi phạm CSP và không có lỗi trang** trong cả hai hành trình.
+
+**Lỗi tìm thấy và đã sửa nhờ smoke production:**
+1. **Bản standalone phình ~1 GB:** cảnh báo trace `path.resolve(process.cwd())` (`bge-reranker.ts`, `presidio-guard.ts`) kéo cả dự án vào `.next/standalone` (`work/` 538 MB/42 898 tệp, `docs/` 370 MB, `.data/` là kho tệp tải lên cục bộ, mã nguồn, `e2e/`). Đã thêm `outputFileTracingExcludes` vào `next.config.ts`: standalone còn **~2 100 tệp / 41 MB** (các script Python adapter dưới `scripts/` vẫn được giữ vì cần lúc chạy). Cảnh báo trace vẫn còn (chấp nhận).
+2. **Đăng xuất treo khi bật CSP enforce trên HTTP thường:** chỉ thị `upgrade-insecure-requests` nâng cấp lệnh chuyển hướng 303 lên HTTPS (`ERR_SSL_PROTOCOL_ERROR`); đã tái hiện và xác nhận hết khi CSP không enforce. Đã sửa `src/proxy.ts` và `next.config.ts`: chỉ gửi chỉ thị này khi **enforce và `APP_URL` là HTTPS**. Triển khai thật phải đặt `APP_URL` là HTTPS.
+3. Test bằng chứng `batch04-hardening.test.ts` (đọc `.next/prerender-manifest.json`) trước đây đạt nhờ một bản build cũ; bản build mới đúng là chỉ prerender `/_global-error` vì CSP nonce bắt buộc render động. Đã cập nhật kỳ vọng (các trang ứng dụng KHÔNG được prerender). Lưu ý: test này cần một bản `next build` hiện có.
+
+**Còn chưa kiểm:** AI/embedding thật, ClamAV/Docling, upload, tải đồng thời, HTTPS thật (mới kiểm header với `APP_URL` HTTPS, chưa có TLS), build trong container Docker. Trạng thái staging/production vẫn `PENDING / NOT-LIVE-VALIDATED`.

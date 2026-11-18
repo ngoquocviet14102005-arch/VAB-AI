@@ -285,10 +285,13 @@ describe("Đợt 04 — Hardening Cục Bộ: CSP, Phiên/Mutation, Dependencies
       const prerender = JSON.parse(readFileSync(prerenderManifestPath, "utf8"));
       const prerenderRoutes = Object.keys(prerender.routes);
 
-      // Explicit evidence: Exactly the static prerender entry points are recorded
-      expect(prerenderRoutes).toContain("/");
+      // Explicit evidence: the only static prerender entry point is the framework error shell.
       expect(prerenderRoutes).toContain("/_global-error");
-      expect(prerenderRoutes).toContain("/_not-found");
+      // Nonce-based CSP (src/proxy.ts) needs per-request rendering: application pages must NOT be statically
+      // prerendered, otherwise their inline bootstrap scripts would carry no nonce and be blocked when enforcing.
+      for (const route of ["/", "/login", "/app", "/app/admin"]) {
+        expect(prerenderRoutes).not.toContain(route);
+      }
     });
   });
 

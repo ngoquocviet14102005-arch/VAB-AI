@@ -1,0 +1,67 @@
+[
+  {
+    "name": "A1 /login returns 200",
+    "ok": true,
+    "detail": "200"
+  },
+  {
+    "name": "A2 CSP is ENFORCED (header Content-Security-Policy, not Report-Only)",
+    "ok": true,
+    "detail": "enforce"
+  },
+  {
+    "name": "A3 CSP has per-request nonce and no unsafe-eval",
+    "ok": true,
+    "detail": "default-src 'self'; script-src 'self' 'nonce-Yzg2MmU5NjEtY2QwZC00ZmNjLTk0Y2ItNTJlZjQ5MzA4ZWZl' 'strict-dynamic'; style-src 'self' 'unsafe-in"
+  },
+  {
+    "name": "A4 upgrade-insecure-requests present only when APP_URL is https (expected: present)",
+    "ok": true,
+    "detail": "present"
+  },
+  {
+    "name": "A5 X-Frame-Options DENY and nosniff",
+    "ok": true,
+    "detail": "DENY / nosniff"
+  },
+  {
+    "name": "A6 no X-Powered-By header",
+    "ok": true,
+    "detail": "absent"
+  },
+  {
+    "name": "A7 /phase7-fixture test route is 404 in production",
+    "ok": true,
+    "detail": "404"
+  },
+  {
+    "name": "A8 /app without session redirects to /login",
+    "ok": true,
+    "detail": "307 https://vab.example.test/login?from=%2Fapp"
+  },
+  {
+    "name": "A9 cross-origin login POST is rejected (403)",
+    "ok": true,
+    "detail": "403"
+  },
+  {
+    "name": "A10 admin API without session is 401/403",
+    "ok": true,
+    "detail": "401"
+  },
+  {
+    "name": "A11 self-hosted font served",
+    "ok": true,
+    "detail": "200"
+  },
+  {
+    "name": "A12 compiled CSS asset served",
+    "ok": true,
+    "detail": "/_next/static/chunks/1ral_l8lorny0.css"
+  },
+  {
+    "name": "A13 JS chunk served",
+    "ok": true,
+    "detail": "/_next/static/chunks/3yfl9fgvivx3-.js"
+  }
+]

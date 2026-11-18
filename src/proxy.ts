@@ -6,6 +6,9 @@ export function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const isDev = process.env.NODE_ENV === "development";
   const isCspEnforce = process.env.CSP_ENFORCE === "true";
+  // `upgrade-insecure-requests` rewrites http redirects/subrequests to https. Send it only when enforcing
+  // AND the public URL is https; over plain http it breaks redirects (e.g. logout -> ERR_SSL_PROTOCOL_ERROR).
+  const upgradeInsecure = isCspEnforce && /^https:\/\//i.test(process.env.APP_URL ?? "");
   const cspHeaderKey = isCspEnforce
     ? "Content-Security-Policy"
     : "Content-Security-Policy-Report-Only";
@@ -21,7 +24,7 @@ export function proxy(request: NextRequest) {
     object-src 'none';
     base-uri 'self';
     form-action 'self';
-    frame-ancestors 'none';${isCspEnforce ? "\n    upgrade-insecure-requests;" : ""}
+    frame-ancestors 'none';${upgradeInsecure ? "\n    upgrade-insecure-requests;" : ""}
   `
     .replace(/\s{2,}/g, " ")
     .trim();

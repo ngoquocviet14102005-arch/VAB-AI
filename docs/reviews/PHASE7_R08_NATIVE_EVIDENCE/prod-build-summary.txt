@@ -1,0 +1,40 @@
+▲ Next.js 16.3.6 (Turbopack)
+- Environments: .env.local
+✓ Running next.config.ts took 32ms
+- Experiments (use with caution):
+  · cpus: 4
+  · optimizePackageImports
+  Creating an optimized production build ...
+✓ Compiled successfully in 9.4s
+  Running TypeScript ...
+  Finished TypeScript in 3.3s ...
+  Collecting page data using 4 workers ...
+  Generating static pages using 4 workers (0/30) ...
+  Generating static pages using 4 workers (7/30) 
+  Generating static pages using 4 workers (14/30) 
+  Generating static pages using 4 workers (22/30) 
+✓ Generating static pages using 4 workers (30/30) in 1860ms
+Turbopack build encountered 4 warnings:
+./src/modules/rag/infrastructure/bge-reranker.ts:206:16
+Warning: The file pattern '/ROOT/' matches 51789 files in [project]/
+Overly broad patterns can lead to build performance issues and over bundling.
+Import traces:
+  #1 [App Route]:
+    ./src/modules/rag/infrastructure/bge-reranker.ts
+    ./src/modules/security/infrastructure/presidio-guard.ts
+    ./src/modules/conversations/application/service.ts
+    ./src/app/api/conversations/route.ts
+  #2 [App Route]:
+    ./src/modules/rag/infrastructure/bge-reranker.ts
+    ./src/modules/rag/application/retrieval.ts
+    ./src/modules/conversations/application/service.ts
+    ./src/app/api/conversations/route.ts
+./src/modules/security/infrastructure/presidio-guard.ts:388:16
+Warning: The file pattern '/ROOT/' matches 51789 files in [project]/
+Overly broad patterns can lead to build performance issues and over bundling.
+Import traces:
+  #1 [App Route]:
+    ./src/modules/security/infrastructure/presidio-guard.ts
+    ./src/modules/conversations/application/service.ts
+    ./src/app/api/conversations/[id]/feedback/route.ts
+  #2 [App Route]:

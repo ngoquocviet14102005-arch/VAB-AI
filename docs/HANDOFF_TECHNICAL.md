@@ -373,6 +373,25 @@ Tại `src/modules/ai/application/config.ts`, hệ thống triển khai cơ ch�
 
 ---
 
+### 4.5. Chạy bản build production (standalone)
+
+```powershell
+npm run build
+# sao chép tài nguyên tĩnh cạnh server.js (giống Dockerfile)
+Copy-Item .nextstatic .nextstandalone.nextstatic -Recurse
+Copy-Item public .nextstandalonepublic -Recurse
+# biến môi trường tường minh (server standalone không nạp .env.local); ví dụ tối thiểu:
+# NODE_ENV=production PORT=3000 HOSTNAME=127.0.0.1 DATABASE_URL=... AUTH_SECRET=<>=32 ký tự> APP_URL=https://<host công khai>
+# CSP_ENFORCE=true AI_PROVIDER=<gemini|openai|compatible...> LIVE_AI_ENABLED=true + khóa nhà cung cấp
+node .nextstandaloneserver.js
+```
+
+- **Production cấm provider giả** (`FAKE_PROVIDER_DISABLED_IN_PRODUCTION`), cấm `ENABLE_DEMO_AUTH`, cấm `DevFileScanner`; thiếu `LIVE_AI_ENABLED=true` thì chat từ chối an toàn (đã kiểm).
+- **`APP_URL` phải là HTTPS khi bật `CSP_ENFORCE=true`:** chỉ thị `upgrade-insecure-requests` chỉ được gửi khi cả hai đúng. Bật enforce trên HTTP thường vẫn chạy được nhưng không có chỉ thị này.
+- `next.config.ts` có `outputFileTracingExcludes` để bản standalone không chứa `work/`, `docs/`, `.data/`…; nếu bạn thêm thư mục lớn mới ở gốc repo, kiểm kích thước `.next/standalone` sau khi build (hiện ~41 MB).
+- Test `batch04-hardening.test.ts` đọc `.next/prerender-manifest.json`: cần có một bản `next build` trước khi chạy bộ vitest đầy đủ.
+- Kết quả smoke production đã ghi ở `docs/reviews/PHASE7_R08_NATIVE_RUN_RECORD_01.md` mục 10.
+
 ## 5. Dọn dẹp, Rollback & Xử lý sự cố thường gặp
 
 ### 5.1. Dừng dịch vụ và dọn dẹp môi trường
