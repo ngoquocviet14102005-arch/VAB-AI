@@ -8,7 +8,7 @@
 |---|---|
 | **Runner R08 canonical** (runner độc lập 8 shard, Phase 6) | **KHÔNG CHẠY LẠI trong Phase 7** (`NOT_RUN`; hạ tầng và script nền đã đổi, xem mục 2). Trạng thái cũ `NOT_VERIFIED_NOT_READY` giữ nguyên cho runner. |
 | **Chạy tương đương thủ công trên PostgreSQL 18.6 native** | **PASS, kèm các sai lệch nêu ở mục 5.** Đề nghị ghi là `R08_MANUAL_NATIVE_EQUIVALENT_PASS_WITH_DEVIATIONS`. |
-| Chấp nhận thay thế R08 trong phạm vi prototype | **Chờ chủ dự án quyết định** (mục 7). Bản ghi này không tự đóng gate. |
+| Chấp nhận thay thế R08 trong phạm vi prototype | **ĐÃ ĐƯỢC CHỦ DỰ ÁN CHẤP NHẬN ngày 18/11/2026** (xem mục 9). Chỉ phạm vi prototype, kèm các giới hạn mục 7. |
 
 ## 2. R08 là gì và vì sao không chạy lại
 
@@ -85,8 +85,14 @@ R08 là runner kiểm thử E2E độc lập của Phase 6 (`work/phase6-live/ru
 - Một máy, một cụm DB; chưa đo tải đồng thời, staging hoặc production (vẫn `PENDING / NOT-LIVE-VALIDATED`).
 - Giới hạn đăng nhập 8 lần/server trong bộ nhớ buộc phải khởi động lại app giữa các file e2e.
 
-## 8. Quyết định cần chủ dự án
+## 8. Quyết định cần chủ dự án (lịch sử câu hỏi; kết quả ở mục 9)
 
 1. **Chấp nhận** bản ghi này làm bằng chứng thay thế R08 cho phạm vi prototype Phase 7 (khuyến nghị, kèm các giới hạn ở mục 7); hoặc
 2. Yêu cầu **chuyển Packet09/runner R08 sang hạ tầng native** trước khi đóng Phase 7 (tốn thêm một vòng viết/review dài).
 3. Có cần chạy thêm một lượt trên **bản build production** (`next build` + standalone) và, nếu muốn, một người thật chạy hành trình C? Chưa làm.
+
+## 9. Quyết định của chủ dự án (18/11/2026)
+
+Câu hỏi đặt ra trong phiên làm việc: "Bạn có chấp nhận bản ghi này thay R08 cho phạm vi prototype không?" Chủ dự án trả lời: **"Chấp nhận"**.
+
+**Phạm vi của quyết định:** bản ghi này được chấp nhận làm bằng chứng thay thế cho runner R08 **chỉ ở phạm vi prototype Phase 7**, với đầy đủ các giới hạn ở mục 7 (chế độ dev, AI/embedding giả, chưa có build production hay staging, người thực hiện không độc lập hoàn toàn). Đây **không** phải nghiệm thu production/staging, không phải phê duyệt của VietABank, và không chuyển trạng thái `staging/production PENDING / NOT-LIVE-VALIDATED`. Runner R08 canonical vẫn ở trạng thái "không chạy lại"; việc chuyển Packet09 sang hạ tầng native không được yêu cầu. Chưa có quyết định về lượt chạy trên bản build production (mục 8.3) — vẫn mở.
