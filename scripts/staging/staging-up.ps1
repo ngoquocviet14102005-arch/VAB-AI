@@ -1,0 +1,49 @@
+# Staging on this machine: production build + own database + random passwords + Cloudflare quick tunnel.
+# Prereqs: native PostgreSQL on 15432 running, .next/standalone built (npm run build), cloudflared installed,
+# AI_API_KEY / GEMINI_API_KEY filled in .env.local (read only for those two names).
+param([switch]$SkipDbSetup, [int]$Port = 3000)
+$ErrorActionPreference = 'Stop'
+$repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+Set-Location $repo
+$state = Join-Path $repo '.staging'; New-Item -ItemType Directory -Force $state | Out-Null
+$dbUrl = 'postgresql://vab_test_runner:SyntheticDevOnly!2026@127.0.0.1:15432/vab_staging'
+
+# secrets for AI come from .env.local, only these names
+$allowed = 'GEMINI_API_KEY'
+$secrets = @{}
+foreach ($l in Get-Content "$repo\.env.local") { if ($l -match '^(GEMINI_API_KEY)=(.+)$') { $secrets[$Matches[1]] = $Matches[2].Trim() } }
+foreach ($k in $allowed) { if (-not $secrets[$k]) { throw "$k is empty in .env.local (staging runs real AI)" } }
+
+if (-not $SkipDbSetup) {
+  node scripts/staging/db-init.mjs 'postgresql://vab_test_runner:SyntheticDevOnly!2026@127.0.0.1:15432'; if ($LASTEXITCODE) { throw 'db-init failed' }
+  $env:DATABASE_URL = $dbUrl
+  npm run db:migrate; if ($LASTEXITCODE) { throw 'step failed: npm run db:migrate' }
+  npm run db:seed:all; if ($LASTEXITCODE) { throw 'step failed: npm run db:seed:all' }
+  node scripts/staging/rotate-passwords.mjs "$state\credentials.txt"; if ($LASTEXITCODE) { throw 'step failed: node scripts/staging/rotate-passwords.mjs "$state\credentials.txt"' }
+  $env:EMBEDDING_PROVIDER = 'gemini'; $env:EMBEDDING_MODEL = 'gemini-embedding-2'; $env:EMBEDDING_DIMENSION = '1536'
+  $env:LIVE_AI_ENABLED = 'true'; $env:GEMINI_API_KEY = $secrets['GEMINI_API_KEY']
+  npm run embed:backfill; if ($LASTEXITCODE) { throw 'step failed: npm run embed:backfill' }
+}
+
+# tunnel first: the public https URL must be APP_URL (origin check)
+$tlog = "$state\tunnel.log"; Remove-Item $tlog -EA 0
+$tun = Start-Process 'C:\Program Files (x86)\cloudflared\cloudflared.exe' -ArgumentList 'tunnel', '--no-autoupdate', '--url', "http://127.0.0.1:$Port" -WindowStyle Hidden -PassThru -RedirectStandardError $tlog -RedirectStandardOutput "$state\tunnel.out"
+$url = $null
+for ($i = 0; $i -lt 30 -and -not $url; $i++) { Start-Sleep 2; if (Test-Path $tlog) { $m = Select-String -Path $tlog -Pattern 'https://[a-z0-9-]+\.trycloudflare\.com' | Select-Object -First 1; if ($m) { $url = $m.Matches[0].Value } } }
+if (-not $url) { taskkill /PID $tun.Id /T /F | Out-Null; throw 'tunnel URL not found' }
+
+$sa = "$repo\.next\standalone"
+Remove-Item "$sa\.next\static" -Recurse -Force -EA 0; Copy-Item "$repo\.next\static" "$sa\.next\static" -Recurse
+Remove-Item "$sa\public" -Recurse -Force -EA 0; Copy-Item "$repo\public" "$sa\public" -Recurse
+$env:NODE_ENV = 'production'; $env:PORT = "$Port"; $env:HOSTNAME = '127.0.0.1'; $env:DATABASE_URL = $dbUrl
+$env:AUTH_SECRET = [Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 } | ForEach-Object { [byte]$_ }))
+$env:STORAGE_SIGNING_SECRET = [Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 } | ForEach-Object { [byte]$_ }))
+$env:APP_URL = $url; $env:NEXT_PUBLIC_APP_URL = $url; $env:CSP_ENFORCE = 'true'; $env:ENABLE_DEMO_AUTH = 'false'
+$env:AUTH_COOKIE_NAME = 'vab_session'; $env:AUTH_SESSION_HOURS = '8'; $env:NEXT_TELEMETRY_DISABLED = '1'
+$env:AI_PROVIDER = 'gemini'
+$env:EMBEDDING_PROVIDER = 'gemini'; $env:EMBEDDING_MODEL = 'gemini-embedding-2'; $env:EMBEDDING_DIMENSION = '1536'
+$env:LIVE_AI_ENABLED = 'true'; $env:GEMINI_API_KEY = $secrets['GEMINI_API_KEY']
+$srv = Start-Process node -ArgumentList 'server.js' -WorkingDirectory $sa -WindowStyle Hidden -PassThru -RedirectStandardOutput "$state\server.out.log" -RedirectStandardError "$state\server.err.log"
+"$($tun.Id),$($srv.Id)" | Set-Content "$state\pids.txt"
+Write-Host "STAGING URL: $url"
+Write-Host "Credentials: $state\credentials.txt  (stop: scripts\staging\staging-down.ps1)"

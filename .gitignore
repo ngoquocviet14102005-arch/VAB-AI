@@ -43,3 +43,6 @@ pnpm-debug.log*
 # System files
 .DS_Store
 Thumbs.db
+
+# staging local state (credentials, logs)
+.staging
