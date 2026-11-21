@@ -94,8 +94,11 @@ Mỗi tài liệu trong kho lưu trữ được gắn nhãn định danh trạng
 
 | Tên tài liệu & Đường dẫn | Trạng thái | Mục đích & Phạm vi nội dung |
 | :--- | :---: | :--- |
-| **`PHASE7_DEMO_*`**<br>[docs/reviews/](reviews) | **`[BẢN THẢO / ĐANG XỬ LÝ]`** | Kịch bản trình diễn ngân hàng (Demo script), dữ liệu kịch bản và câu hỏi mẫu phục vụ nghiệm thu (đang thực hiện song song trong việc T259/T264). |
-| **`PHASE7_DOCS_HANDOFF_GEMINI_REPORT_01.md`**<br>[docs/reviews/PHASE7_DOCS_HANDOFF_GEMINI_REPORT_01.md](reviews/PHASE7_DOCS_HANDOFF_GEMINI_REPORT_01.md) | **`[BẢN THẢO / ĐANG XỬ LÝ]`** | Báo cáo bàn giao công việc cập nhật tài liệu và kỹ thuật của Gemini cho Claude review (T270–T274). |
+| **`PHASE7_DEMO_*`**<br>[docs/reviews/](reviews) | **`[CHUẨN HIỆN HÀNH]`** (kịch bản: `PHASE7_DEMO_SCRIPT_FINAL_01.md`) | Kịch bản trình diễn (hành trình A, B, C), dữ liệu kịch bản và câu hỏi mẫu. Kết quả ghi trong kịch bản là của AI giả tất định; kết quả AI thật trên staging xem `PHASE7_CLOSING_RECORD_01.md`. |
+| **`PHASE7_DOCS_HANDOFF_GEMINI_REPORT_01.md`**<br>[docs/reviews/PHASE7_DOCS_HANDOFF_GEMINI_REPORT_01.md](reviews/PHASE7_DOCS_HANDOFF_GEMINI_REPORT_01.md) | **`[LỊCH SỬ — ĐÃ REVIEW]`** | Báo cáo của Gemini về tài liệu bàn giao (T270–T274); bản đã review và sửa là `docs/HANDOFF_TECHNICAL.md`. |
+| **`PHASE7_CLEAN_INSTALL_AND_JOURNEYC_DRYRUN_01.md`**<br>[docs/reviews/PHASE7_CLEAN_INSTALL_AND_JOURNEYC_DRYRUN_01.md](reviews/PHASE7_CLEAN_INSTALL_AND_JOURNEYC_DRYRUN_01.md) | **`[CHUẨN HIỆN HÀNH]`** | Bản ghi chạy cài sạch theo `HANDOFF_TECHNICAL.md` và dry-run tự động Hành trình C (21/11/2026). |
+| **`PHASE7_JOURNEY_C_PRESENTER_RUNSHEET_01.md`**<br>[docs/reviews/PHASE7_JOURNEY_C_PRESENTER_RUNSHEET_01.md](reviews/PHASE7_JOURNEY_C_PRESENTER_RUNSHEET_01.md) | **`[CHUẨN HIỆN HÀNH]`** | Phiếu chạy cho người trình bày Hành trình C. |
+| **`PHASE7_CLOSING_RECORD_01.md`**<br>[docs/reviews/PHASE7_CLOSING_RECORD_01.md](reviews/PHASE7_CLOSING_RECORD_01.md) | **`[CHUẨN HIỆN HÀNH]`** | Biên bản chốt Phase 7: phạm vi, bằng chứng kiểm thử cuối, staging, đo AI, giới hạn. |
 
 ---
 

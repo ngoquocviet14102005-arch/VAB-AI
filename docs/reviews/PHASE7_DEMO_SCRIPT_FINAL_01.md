@@ -261,6 +261,7 @@ flowchart TD
 * **Đối tượng trình bày:** Ban Điều hành, Khối Khách hàng Doanh nghiệp (KHDN), Kiểm toán Nội bộ, Hội đồng Thẩm định Rủi ro.
 * **Mục tiêu:** Chứng minh trực tiếp qua giao diện chat thật (`/app`, xác thực DB `ENABLE_DEMO_AUTH=false`, mật khẩu `DemoOnly!2026`) rằng cùng một kho tri thức nhưng mỗi vai trò chỉ nhìn thấy đúng tài liệu thuộc thẩm quyền nghiệp vụ, mức độ mật (Clearance), đơn vị (Org Scope) và nhóm giới hạn (Restricted Group) của mình.
 * **Bằng chứng thô & Ảnh chụp:** [`work/phase7/pilot01/pilot-results.json`](file:///d:/VAB%20AI/work/phase7/pilot01/pilot-results.json), [`work/phase7/pilot01/`](file:///d:/VAB%20AI/work/phase7/pilot01/).
+* **Lưu ý khi chạy với AI thật (cập nhật 22/11/2026):** các "kết quả thật" ghi bên dưới là của AI giả tất định (trích đoạn cố định). Trên staging dùng Gemini, câu chữ trả lời **khác nhau mỗi lần** nhưng hành vi phân quyền giống hệt: tài liệu đúng quyền được trích dẫn, tài liệu không đủ quyền không xuất hiện, tài khoản không có nguồn nào được phép nhận câu từ chối. Khi người dùng được phép xem nhưng tài liệu chỉ có một dòng mô tả, AI nói rõ "nguồn chỉ nêu phạm vi" và liệt kê "thông tin còn thiếu". Kết quả chạy lại 10 kiểm tra trên staging và các câu trả lời thật: [`PHASE7_CLOSING_RECORD_01.md`](PHASE7_CLOSING_RECORD_01.md) §4. Phiếu cho người trình bày: [`PHASE7_JOURNEY_C_PRESENTER_RUNSHEET_01.md`](PHASE7_JOURNEY_C_PRESENTER_RUNSHEET_01.md).
 
 #### Bước C.1: Chuyên viên QHKH SME (`rm.khdn@demo.local` — `Nam Lê Hoàng`)
 * **Thẩm quyền:** Phòng KHDN SME (`INTERNAL`), vai trò `RELATIONSHIP_MANAGER`.

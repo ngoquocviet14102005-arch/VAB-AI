@@ -16,6 +16,7 @@ export default defineConfig([
     ".data/**",
     // Local run artifacts and scratch space (not part of the shipped source; `work/` is large).
     "work/**",
+    ".staging/**",
     "scratch/**",
     ".artifact-runtime/**",
     ".vitest/**",

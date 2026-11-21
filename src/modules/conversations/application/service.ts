@@ -34,6 +34,7 @@ import {
   detectConflict,
   insufficient,
   validateAnswer,
+  repairUncitedHandling,
   SYSTEM_PROMPT,
   PROMPT_VERSION,
   type Answer,
@@ -910,7 +911,7 @@ export async function ask(
           fallbackUsed: result.fallbackUsed
         });
         try {
-          answer = validateAnswer(JSON.parse(result.text), sources);
+          answer = validateAnswer(repairUncitedHandling(JSON.parse(result.text)), sources);
         } catch {
           await auditService.record({
             actorId: user.id,

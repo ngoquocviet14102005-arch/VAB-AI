@@ -28,6 +28,9 @@
    - 4.2. Ràng buộc kiểm soát fail-closed trong mã nguồn
    - 4.3. Cấu hình định tuyến Gemini đa tầng và bộ model cố định
    - 4.4. Quy định không gian vector 1536 chiều và backfill
+   - 4.5. Chạy bản build production (standalone)
+   - 4.6. Provider `compatible` và cổng không hỗ trợ structured output
+   - 4.7. Staging nhanh trên máy cá nhân (Tailscale Funnel)
 5. [Dọn dẹp, Rollback & Xử lý sự cố thường gặp](#5-dọn-dẹp-rollback--xử-lý-sự-cố-thường-gặp)
    - 5.1. Dừng dịch vụ và dọn dẹp môi trường
    - 5.2. Sự cố xung đột cổng mạng (Port Conflict)
@@ -281,7 +284,8 @@ Hệ thống E2E gồm 7 file spec chức năng chính và 1 file chuyên dụng
 > [!IMPORTANT]
 > **Quy tắc an toàn khi chạy Playwright**:
 > 1. **Giới hạn tốc độ đăng nhập in-memory**: Ứng dụng giới hạn tối đa 8 lần đăng nhập trên mỗi phiên bản tiến trình máy chủ. Do đó, khi chạy các file E2E tuần tự, **bắt buộc phải dừng và khởi động lại tiến trình máy chủ Next.js giữa mỗi file spec** để tránh tình trạng test sau bị từ chối đăng nhập và đá về `/login`.
-> 2. **Chế độ Demo Auth cho Quản trị**: File `admin.spec.ts` bắt buộc máy chủ phải chạy với cờ `ENABLE_DEMO_AUTH=true` vì tài khoản quản trị hệ thống (`sysadmin@demo.local`) không có bản băm mật khẩu trong CSDL Profile B.
+> 2. **Demo Auth không còn bắt buộc (cập nhật 22/11/2026)**: `seed-phase5b.ts` đã cấp mật khẩu cho `sysadmin@demo.local` và 7 tài khoản pilot, nên `admin.spec.ts` chạy được với `ENABLE_DEMO_AUTH=false` (34/34 đã đo ở chế độ này). Chỉ bật `true` nếu CSDL của bạn chưa chạy `npm run db:seed:all` bản mới.
+> 2b. **`visual.spec.ts` cần CSDL sạch**: ca `visual · cases` kỳ vọng danh sách Tình huống rỗng; các spec khác (`phase4`, `interaction-audit`) để lại tình huống. Hãy dựng lại CSDL (migrate + `db:seed:all` + `embed:backfill -- --fake`) trước khi chạy `visual`, hoặc chạy `visual` đầu tiên trên DB vừa dựng.
 > 3. **Tuyệt đối KHÔNG chạy `e2e/capture.spec.ts`**: File này chuyên dùng để ghi đè bộ ảnh chụp tham chiếu trong `docs/ui-reference/final`.
 
 Khởi động máy chủ kiểm thử tại một cửa sổ terminal riêng:
@@ -331,7 +335,7 @@ Hệ thống hỗ trợ 5 phương thức nhà cung cấp mô hình ngôn ngữ 
 | **`fake`** (Mặc định) | Cục bộ / Tất định | `false` | Không | Không | Trả về trích đoạn tổng hợp từ các chunk đã được cấp quyền; phục vụ dev/test mà không tốn chi phí. |
 | **`gemini`** | Đám mây ngoài | `true` | `GEMINI_API_KEY` | Có | Sử dụng Google Gemini API theo kiến trúc định tuyến đa tầng tự động. |
 | **`openai`** | Đám mây ngoài | `true` | `OPENAI_API_KEY` | Có | Sử dụng OpenAI Responses API (`gpt-6-sol`) kèm Structured Outputs. |
-| **`compatible`** | HTTP Endpoint ngoài | `true` | Tùy chọn | Không | Kết nối tới máy chủ chuẩn `/chat/completions` tương thích OpenAI. Được xử lý như dịch vụ ngoài (che PII trước khi gửi). |
+| **`compatible`** | HTTP Endpoint ngoài | `true` | Tùy chọn | Không | Kết nối tới máy chủ chuẩn `/chat/completions` tương thích OpenAI (cần `AI_BASE_URL`, `AI_API_KEY`). Được xử lý như dịch vụ ngoài (che PII trước khi gửi). Một số cổng (ví dụ `api.stali.vn`) bỏ qua `response_format: json_schema`, nên provider tự đưa schema vào prompt, trích và kiểm tra JSON, thử lại một lần rồi mới từ chối an toàn (xem §4.6). |
 | **`compatible-internal`** | Máy chủ nội bộ bảo mật | `true` | Tùy chọn | Có | Kết nối tới mô hình nội bộ lưu trữ tại On-Premise/VPC của ngân hàng. Bắt buộc có cờ phê duyệt. |
 
 ### 4.2. Ràng buộc kiểm soát fail-closed trong mã nguồn
@@ -378,12 +382,12 @@ Tại `src/modules/ai/application/config.ts`, hệ thống triển khai cơ ch�
 ```powershell
 npm run build
 # sao chép tài nguyên tĩnh cạnh server.js (giống Dockerfile)
-Copy-Item .nextstatic .nextstandalone.nextstatic -Recurse
-Copy-Item public .nextstandalonepublic -Recurse
+Copy-Item .next\static .next\standalone\.next\static -Recurse
+Copy-Item public .next\standalone\public -Recurse
 # biến môi trường tường minh (server standalone không nạp .env.local); ví dụ tối thiểu:
 # NODE_ENV=production PORT=3000 HOSTNAME=127.0.0.1 DATABASE_URL=... AUTH_SECRET=<>=32 ký tự> APP_URL=https://<host công khai>
 # CSP_ENFORCE=true AI_PROVIDER=<gemini|openai|compatible...> LIVE_AI_ENABLED=true + khóa nhà cung cấp
-node .nextstandaloneserver.js
+node .next\standalone\server.js
 ```
 
 - **Production cấm provider giả** (`FAKE_PROVIDER_DISABLED_IN_PRODUCTION`), cấm `ENABLE_DEMO_AUTH`, cấm `DevFileScanner`; thiếu `LIVE_AI_ENABLED=true` thì chat từ chối an toàn (đã kiểm).
@@ -391,6 +395,24 @@ node .nextstandaloneserver.js
 - `next.config.ts` có `outputFileTracingExcludes` để bản standalone không chứa `work/`, `docs/`, `.data/`…; nếu bạn thêm thư mục lớn mới ở gốc repo, kiểm kích thước `.next/standalone` sau khi build (hiện ~41 MB).
 - Test `batch04-hardening.test.ts` đọc `.next/prerender-manifest.json`: cần có một bản `next build` trước khi chạy bộ vitest đầy đủ.
 - Kết quả smoke production đã ghi ở `docs/reviews/PHASE7_R08_NATIVE_RUN_RECORD_01.md` mục 10.
+
+### 4.6. Provider `compatible` và cổng không hỗ trợ structured output
+
+Cổng như `api.stali.vn` chấp nhận tham số `response_format: json_schema` nhưng không thực thi, nên câu trả lời không khớp schema của ứng dụng và mọi câu hỏi bị từ chối an toàn. `CompatibleLlmProvider` (`src/modules/ai/infrastructure/providers.ts`) xử lý như sau: (1) thêm schema và yêu cầu "chỉ trả một đối tượng JSON, mọi gợi ý phải kèm `citationId`" vào system prompt; (2) trích JSON khỏi code fence/lời dẫn rồi kiểm bằng `answerSchema`; (3) nếu sai thì thử lại đúng một lần kèm lượt sửa lỗi; (4) vẫn sai thì ném `PROVIDER_STRUCTURED_OUTPUT_INVALID` (từ chối an toàn). Test: `src/modules/ai/infrastructure/compatible-provider.test.ts`. Cấu hình: `AI_PROVIDER=compatible`, `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` đúng tên model của cổng.
+
+Đo thực tế ngày 21/11/2026 (12 câu hỏi, pipeline thật, dữ liệu staging; mẫu nhỏ, chỉ mang tính tham khảo): stali `gemini-3.8-flash` hoàn tất 10/12, thời gian trung vị ~14 giây, chậm nhất 45 giây (bị hủy do hết thời gian); Gemini gọi trực tiếp hoàn tất 11/12, trung vị ~2,3 giây, chậm nhất ~5,9 giây. Staging mặc định dùng Gemini trực tiếp.
+
+### 4.7. Staging nhanh trên máy cá nhân (Tailscale Funnel)
+
+Chỉ để thử nội bộ, **không phải môi trường production**. Scripts ở `scripts/staging/`:
+
+| Script | Việc làm |
+| :--- | :--- |
+| `start-staging.ps1` (shortcut Desktop "Chay VAB Staging") | Bật PostgreSQL 15432 nếu tắt, build nếu thiếu, chạy `staging-up.ps1 -Funnel`, in link, mở file mật khẩu |
+| `staging-up.ps1` | Tạo CSDL riêng `vab_staging`, migrate, seed, đặt **mật khẩu ngẫu nhiên từng tài khoản** (`.staging/credentials.txt`, gitignore), embedding thật; chạy bản standalone `NODE_ENV=production`, `CSP_ENFORCE=true`, `ENABLE_DEMO_AUTH=false`; `-Funnel` dùng Tailscale Funnel (link cố định), mặc định Cloudflare quick tunnel (link ngẫu nhiên); `-Stali` dùng stali thay Gemini |
+| `staging-down.ps1` / `stop-staging.ps1` | Dừng app và tunnel |
+
+Điều kiện: Tailscale đã đăng nhập và Funnel được bật cho tailnet (`tailscale funnel --bg 3000`); `GEMINI_API_KEY` (và `AI_API_KEY` nếu dùng `-Stali`) điền trong `.env.local`, script chỉ đọc đúng các tên này. `APP_URL` bắt buộc trùng URL công khai (kiểm tra nguồn gốc yêu cầu), nên script dựng URL trước khi chạy ứng dụng. Máy phải bật và không ngủ thì link mới hoạt động. Dữ liệu vẫn là dữ liệu mẫu; nội dung câu hỏi và đoạn tài liệu mẫu được gửi tới Google Gemini (hoặc stali).
 
 ## 5. Dọn dẹp, Rollback & Xử lý sự cố thường gặp
 

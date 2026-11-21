@@ -61,6 +61,27 @@ export function insufficient(english = false, warning?: string): Answer {
     conflictState: { detected: false, citationIds: [], reason: "" }
   };
 }
+/**
+ * A model that honestly says "the sources do not cover this" often adds a recommendation with no
+ * citation, which validateAnswer rejects as UNGROUNDED_CLAIM and the whole answer fails. Uncited
+ * recommendations are never shown as guidance: they are moved to missingInformation, which keeps
+ * the cited parts and marks the answer PARTIAL. Anything else is left for validateAnswer to judge.
+ */
+export function repairUncitedHandling(raw: unknown): unknown {
+  const parsed = answerSchema.safeParse(raw);
+  if (!parsed.success) return raw;
+  const answer = parsed.data;
+  const uncited = answer.recommendedHandling.filter((claim) => !claim.citationIds.length);
+  if (!uncited.length) return raw;
+  return {
+    ...answer,
+    recommendedHandling: answer.recommendedHandling.filter((claim) => claim.citationIds.length),
+    missingInformation: [
+      ...answer.missingInformation,
+      ...uncited.map((claim) => claim.text.slice(0, 500))
+    ].slice(0, 8)
+  };
+}
 export function validateAnswer(raw: unknown, sources: Source[]): Answer {
   const answer = answerSchema.parse(raw);
   const allowed = new Set(sources.map((source) => source.id));
