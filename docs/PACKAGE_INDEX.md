@@ -99,6 +99,7 @@ Mỗi tài liệu trong kho lưu trữ được gắn nhãn định danh trạng
 | **`PHASE7_CLEAN_INSTALL_AND_JOURNEYC_DRYRUN_01.md`**<br>[docs/reviews/PHASE7_CLEAN_INSTALL_AND_JOURNEYC_DRYRUN_01.md](reviews/PHASE7_CLEAN_INSTALL_AND_JOURNEYC_DRYRUN_01.md) | **`[CHUẨN HIỆN HÀNH]`** | Bản ghi chạy cài sạch theo `HANDOFF_TECHNICAL.md` và dry-run tự động Hành trình C (21/11/2026). |
 | **`PHASE7_JOURNEY_C_PRESENTER_RUNSHEET_01.md`**<br>[docs/reviews/PHASE7_JOURNEY_C_PRESENTER_RUNSHEET_01.md](reviews/PHASE7_JOURNEY_C_PRESENTER_RUNSHEET_01.md) | **`[CHUẨN HIỆN HÀNH]`** | Phiếu chạy cho người trình bày Hành trình C. |
 | **`PHASE7_CLOSING_RECORD_01.md`**<br>[docs/reviews/PHASE7_CLOSING_RECORD_01.md](reviews/PHASE7_CLOSING_RECORD_01.md) | **`[CHUẨN HIỆN HÀNH]`** | Biên bản chốt Phase 7: phạm vi, bằng chứng kiểm thử cuối, staging, đo AI, giới hạn. |
+| **`PHASE7_TESTER_INVITATION_01.md`**<br>[docs/reviews/PHASE7_TESTER_INVITATION_01.md](reviews/PHASE7_TESTER_INVITATION_01.md) | **`[CHUẨN HIỆN HÀNH]`** | Thư mời và phiếu phản hồi cho người thử bản staging nội bộ (không chứa mật khẩu). |
 
 ---
 
