@@ -26,7 +26,7 @@ if (-not (Test-Path "$repo\.next\standalone\server.js")) { Write-Host 'Chưa có
 Step 'Kiểm tra dữ liệu staging'
 $env:PGPASSWORD = 'SyntheticDevOnly!2026'
 $has = (& "$pgBin\psql.exe" -h 127.0.0.1 -p 15432 -U vab_test_runner -d postgres -tA -c "select 1 from pg_database where datname='vab_staging'" 2>$null | Out-String).Trim()
-$args2 = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSScriptRoot\staging-up.ps1`"", '-Stali', '-Funnel')
+$args2 = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSScriptRoot\staging-up.ps1`"", '-Funnel')
 if ($has -eq '1' -and (Test-Path "$state\credentials.txt")) { $args2 += '-SkipDbSetup'; Write-Host 'Dùng dữ liệu staging có sẵn.' } else { Write-Host 'Lần đầu: tạo database, seed, đặt mật khẩu, embedding (vài phút).' }
 
 Step 'Khởi động ứng dụng và đường hầm công khai'
