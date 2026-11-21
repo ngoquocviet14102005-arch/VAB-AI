@@ -1,7 +1,8 @@
-# Staging on this machine: production build + own database + random passwords + Cloudflare quick tunnel.
-# Prereqs: native PostgreSQL on 15432 running, .next/standalone built (npm run build), cloudflared installed,
-# AI_API_KEY / GEMINI_API_KEY filled in .env.local (read only for those two names).
-param([switch]$SkipDbSetup, [switch]$Stali, [int]$Port = 3000)
+# Staging on this machine: production build + own database + random passwords + public HTTPS URL.
+# URL: -Funnel = Tailscale Funnel (fixed address), otherwise Cloudflare quick tunnel (random address).
+# Prereqs: native PostgreSQL on 15432 running, .next/standalone built (npm run build),
+# GEMINI_API_KEY (and AI_API_KEY with -Stali) filled in .env.local (only those names are read).
+param([switch]$SkipDbSetup, [switch]$Stali, [switch]$Funnel, [int]$Port = 3000)
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 Set-Location $repo
@@ -19,18 +20,35 @@ if (-not $SkipDbSetup) {
   $env:DATABASE_URL = $dbUrl
   npm run db:migrate; if ($LASTEXITCODE) { throw 'step failed: npm run db:migrate' }
   npm run db:seed:all; if ($LASTEXITCODE) { throw 'step failed: npm run db:seed:all' }
-  node scripts/staging/rotate-passwords.mjs "$state\credentials.txt"; if ($LASTEXITCODE) { throw 'step failed: node scripts/staging/rotate-passwords.mjs "$state\credentials.txt"' }
+  node scripts/staging/rotate-passwords.mjs "$state\credentials.txt"; if ($LASTEXITCODE) { throw 'step failed: rotate-passwords' }
   $env:EMBEDDING_PROVIDER = 'gemini'; $env:EMBEDDING_MODEL = 'gemini-embedding-2'; $env:EMBEDDING_DIMENSION = '1536'
   $env:LIVE_AI_ENABLED = 'true'; $env:GEMINI_API_KEY = $secrets['GEMINI_API_KEY']
   npm run embed:backfill; if ($LASTEXITCODE) { throw 'step failed: npm run embed:backfill' }
 }
 
-# tunnel first: the public https URL must be APP_URL (origin check)
-$tlog = "$state\tunnel.log"; Remove-Item $tlog -EA 0
-$tun = Start-Process 'C:\Program Files (x86)\cloudflared\cloudflared.exe' -ArgumentList 'tunnel', '--no-autoupdate', '--url', "http://127.0.0.1:$Port" -WindowStyle Hidden -PassThru -RedirectStandardError $tlog -RedirectStandardOutput "$state\tunnel.out"
+# public URL first: it must be APP_URL (origin check)
+$tun = $null
 $url = $null
-for ($i = 0; $i -lt 30 -and -not $url; $i++) { Start-Sleep 2; if (Test-Path $tlog) { $m = Select-String -Path $tlog -Pattern 'https://[a-z0-9-]+\.trycloudflare\.com' | Select-Object -First 1; if ($m) { $url = $m.Matches[0].Value } } }
-if (-not $url) { taskkill /PID $tun.Id /T /F | Out-Null; throw 'tunnel URL not found' }
+if ($Funnel) {
+  # Tailscale Funnel: fixed URL (enable once with: tailscale funnel --bg 3000)
+  $ts = 'C:\Program Files\Tailscale\tailscale.exe'
+  Remove-Item "$state\funnel.txt" -EA 0
+  Start-Process cmd.exe -ArgumentList '/c', "`"`"$ts`" funnel --bg $Port > `"$state\funnel.txt`" 2>&1`"" -WindowStyle Hidden | Out-Null
+  for ($i = 0; $i -lt 20 -and -not $url; $i++) {
+    Start-Sleep 2
+    $m = Select-String -Path "$state\funnel.txt" -Pattern 'https://[a-z0-9.-]+\.ts\.net' -EA 0 | Select-Object -First 1
+    if ($m) { $url = $m.Matches[0].Value }
+  }
+  if (-not $url) { throw 'Tailscale Funnel URL not found (is Tailscale logged in and Funnel enabled?)' }
+} else {
+  $tlog = "$state\tunnel.log"; Remove-Item $tlog -EA 0
+  $tun = Start-Process 'C:\Program Files (x86)\cloudflared\cloudflared.exe' -ArgumentList 'tunnel', '--no-autoupdate', '--url', "http://127.0.0.1:$Port" -WindowStyle Hidden -PassThru -RedirectStandardError $tlog -RedirectStandardOutput "$state\tunnel.out"
+  for ($i = 0; $i -lt 30 -and -not $url; $i++) {
+    Start-Sleep 2
+    if (Test-Path $tlog) { $m = Select-String -Path $tlog -Pattern 'https://[a-z0-9-]+\.trycloudflare\.com' | Select-Object -First 1; if ($m) { $url = $m.Matches[0].Value } }
+  }
+  if (-not $url) { taskkill /PID $tun.Id /T /F | Out-Null; throw 'tunnel URL not found' }
+}
 
 $sa = "$repo\.next\standalone"
 Remove-Item "$sa\.next\static" -Recurse -Force -EA 0; Copy-Item "$repo\.next\static" "$sa\.next\static" -Recurse
@@ -44,6 +62,6 @@ if ($Stali) { $env:AI_PROVIDER = 'compatible'; $env:AI_MODEL = 'gemini-3.8-flash
 $env:EMBEDDING_PROVIDER = 'gemini'; $env:EMBEDDING_MODEL = 'gemini-embedding-2'; $env:EMBEDDING_DIMENSION = '1536'
 $env:LIVE_AI_ENABLED = 'true'; $env:GEMINI_API_KEY = $secrets['GEMINI_API_KEY']
 $srv = Start-Process node -ArgumentList 'server.js' -WorkingDirectory $sa -WindowStyle Hidden -PassThru -RedirectStandardOutput "$state\server.out.log" -RedirectStandardError "$state\server.err.log"
-"$($tun.Id),$($srv.Id)" | Set-Content "$state\pids.txt"
+"$(if ($tun) { $tun.Id }),$($srv.Id)" | Set-Content "$state\pids.txt"
 Write-Host "STAGING URL: $url"
 Write-Host "Credentials: $state\credentials.txt  (stop: scripts\staging\staging-down.ps1)"
