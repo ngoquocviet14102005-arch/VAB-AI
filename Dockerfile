@@ -10,6 +10,8 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
+# NOTE: this image has no Python, so the optional Presidio / Docling / reranker adapters (and a local ClamAV)
+# are not available inside it. Run them as separate services or extend this stage before relying on them.
 FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1

@@ -9,10 +9,11 @@ import type {
   OrgUnitType
 } from "@/modules/authorization/domain/types";
 import { cn } from "@/lib/utils";
+import { fromVnDateTimeLocal, toVnDateTimeLocal, VN_TIME_ZONE } from "@/lib/date-utils";
 
+/** Default values for the datetime-local inputs, always in Vietnam time (see toVnDateTimeLocal). */
 export function formatDateTimeLocal(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return toVnDateTimeLocal(date);
 }
 
 interface DelegationsViewProps {
@@ -203,8 +204,8 @@ export function DelegationsView({
           maximumClearance: formData.maximumClearance,
           accessScope: formData.accessScope
         },
-        validFrom: new Date(formData.validFrom).toISOString(),
-        validUntil: new Date(formData.validUntil).toISOString(),
+        validFrom: fromVnDateTimeLocal(formData.validFrom).toISOString(),
+        validUntil: fromVnDateTimeLocal(formData.validUntil).toISOString(),
         reason: formData.reason.trim()
       };
 
@@ -387,10 +388,10 @@ export function DelegationsView({
                 const scope: Partial<DelegationScope> = item.permissionScope || {};
                 const unit = orgUnits.find((u) => u.id === scope.orgUnitId);
                 const validFromStr = item.validFrom
-                  ? new Date(item.validFrom).toLocaleDateString("vi-VN")
+                  ? new Date(item.validFrom).toLocaleDateString("vi-VN", VN_TIME_ZONE)
                   : "";
                 const validUntilStr = item.validUntil
-                  ? new Date(item.validUntil).toLocaleDateString("vi-VN")
+                  ? new Date(item.validUntil).toLocaleDateString("vi-VN", VN_TIME_ZONE)
                   : "";
 
                 let statusBadgeClass = "admin-badge";
@@ -494,7 +495,7 @@ export function DelegationsView({
                 <dt>Bắt đầu</dt>
                 <dd>
                   {selectedDelegation.validFrom
-                    ? new Date(selectedDelegation.validFrom).toLocaleString("vi-VN")
+                    ? new Date(selectedDelegation.validFrom).toLocaleString("vi-VN", VN_TIME_ZONE)
                     : "-"}
                 </dd>
               </div>
@@ -502,7 +503,7 @@ export function DelegationsView({
                 <dt>Kết thúc</dt>
                 <dd>
                   {selectedDelegation.validUntil
-                    ? new Date(selectedDelegation.validUntil).toLocaleString("vi-VN")
+                    ? new Date(selectedDelegation.validUntil).toLocaleString("vi-VN", VN_TIME_ZONE)
                     : "-"}
                 </dd>
               </div>

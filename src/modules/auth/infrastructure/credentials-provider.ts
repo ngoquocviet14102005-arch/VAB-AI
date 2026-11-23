@@ -2,17 +2,12 @@ import "server-only";
 import { compare } from "bcryptjs";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/modules/database/client";
-import {
-  departments,
-  functionalRoles,
-  roles,
-  userDepartments,
-  userFunctionalRoleAssignments,
-  userRoles,
-  users
-} from "@/modules/database/schema";
+import { users } from "@/modules/database/schema";
 import type { AuthProvider, AuthenticatedUser } from "../domain/types";
-import { ROLE_CODES, type RoleCode } from "@/modules/roles/domain/permissions";
+import { loadUserGrants } from "../application/user-grants";
+
+// bcrypt (cost 12) of a throwaway string; compared against when no account matches, to equalize timing.
+const TIMING_DUMMY_HASH = "$2b$12$CYUfqAVn/I8v6FIZMbWVGOc1ZB7usSHSed1BDdFhz4iMTfGgm8G6y";
 
 const demoUsers: Record<string, AuthenticatedUser> = {
   "employee@demo.local": {
@@ -106,52 +101,21 @@ export const credentialsProvider: AuthProvider = {
       .from(users)
       .where(and(eq(users.email, email), eq(users.active, true)))
       .limit(1);
-    if (!record?.passwordHash || !(await compare(password, record.passwordHash))) return null;
-
-    const [assignedRoles, assignedFunctionalRoles, assignedDepartments] = await Promise.all([
-      db
-        .select({ code: roles.code })
-        .from(userRoles)
-        .innerJoin(roles, eq(userRoles.roleId, roles.id))
-        .where(eq(userRoles.userId, record.id)),
-      db
-        .select({ code: functionalRoles.code })
-        .from(userFunctionalRoleAssignments)
-        .innerJoin(
-          functionalRoles,
-          eq(userFunctionalRoleAssignments.functionalRoleId, functionalRoles.id)
-        )
-        .where(
-          and(eq(userFunctionalRoleAssignments.userId, record.id), eq(functionalRoles.active, true))
-        ),
-      db
-        .select({ id: departments.id, code: departments.code })
-        .from(userDepartments)
-        .innerJoin(departments, eq(userDepartments.departmentId, departments.id))
-        .where(eq(userDepartments.userId, record.id))
-    ]);
-
-    const validRoleCodes = new Set<string>(ROLE_CODES);
-    const combinedRoles = new Set<RoleCode>();
-    for (const r of assignedRoles) {
-      if (validRoleCodes.has(r.code)) {
-        combinedRoles.add(r.code as RoleCode);
-      }
+    if (!record?.passwordHash) {
+      // Spend the same bcrypt time as a real check so response timing does not reveal which emails exist.
+      await compare(password, TIMING_DUMMY_HASH);
+      return null;
     }
-    for (const r of assignedFunctionalRoles) {
-      if (validRoleCodes.has(r.code)) {
-        combinedRoles.add(r.code as RoleCode);
-      }
-    }
+    if (!(await compare(password, record.passwordHash))) return null;
+
+    const grants = await loadUserGrants(db, record.id);
 
     return {
       id: record.id,
       email: record.email,
       firstName: record.firstName,
       lastName: record.lastName,
-      roles: Array.from(combinedRoles),
-      departmentIds: assignedDepartments.map((d) => d.id),
-      departmentCodes: assignedDepartments.map((d) => d.code),
+      ...grants,
       sessionVersion: record.sessionVersion ?? 1
     };
   }

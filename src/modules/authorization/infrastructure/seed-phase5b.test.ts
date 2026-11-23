@@ -17,6 +17,10 @@ import {
 } from "@/modules/database/schema";
 import { KHDN_DEMO_USERS } from "./seed-data";
 
+// This test checks the state left by scripts/seed-phase5b.ts; it does not seed by itself.
+const SEED_HINT =
+  "Pilot users are not fully seeded in this database (passwords / roles missing). Run: npm run db:seed:phase5b";
+
 const databaseUrl = process.env.DATABASE_URL;
 const databaseDescribe = databaseUrl ? describe : describe.skip;
 
@@ -51,7 +55,7 @@ databaseDescribe("Phase 5B Seed & Pilot Password Verification (DB Integration)",
       expect(found).toBeDefined();
       expect(found?.email).toBe(expected.email);
       expect(found?.active).toBe(true);
-      expect(found?.passwordHash).toBeTruthy();
+      expect(found?.passwordHash, SEED_HINT).toBeTruthy();
 
       const validPassword = await compare("DemoOnly!2026", found!.passwordHash!);
       expect(validPassword).toBe(true);
@@ -77,7 +81,7 @@ databaseDescribe("Phase 5B Seed & Pilot Password Verification (DB Integration)",
       .from(userRoles)
       .where(inArray(userRoles.userId, nonAdminPilotIds));
 
-    expect(assigned).toHaveLength(nonAdminPilotIds.length);
+    expect(assigned, SEED_HINT).toHaveLength(nonAdminPilotIds.length);
     for (const row of assigned) {
       expect(row.roleId).toBe(employeeRole!.id);
     }

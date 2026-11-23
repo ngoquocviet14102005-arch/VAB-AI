@@ -23,6 +23,7 @@ import { PageHeader } from "@/components/page-header";
 import { ClassificationBadge, StatusBadge } from "@/components/badges";
 import type { DocumentListItem } from "@/modules/documents/application/document-repository";
 import type { DocumentStatus, SecurityClassification } from "@/modules/documents/domain/governance";
+import { VN_TIME_ZONE } from "@/lib/date-utils";
 
 type Directory = {
   departments: Array<{ id: string; name: string }>;
@@ -382,7 +383,7 @@ export function DocumentsWorkspace({
                       </td>
                       <td className="px-4 py-4 text-[#52647A]">
                         {item.effectiveAt
-                          ? new Date(item.effectiveAt).toLocaleDateString("vi-VN")
+                          ? new Date(item.effectiveAt).toLocaleDateString("vi-VN", VN_TIME_ZONE)
                           : "Chưa đặt"}
                       </td>
                       <td className="px-5 py-4 text-right">
@@ -1122,7 +1123,7 @@ function DetailDrawer({
                       <ProcessingBadge value={version.processingStatus} />
                     </div>
                     <span className="text-xs text-[#65758B]">
-                      {new Date(version.createdAt).toLocaleString("vi-VN")}
+                      {new Date(version.createdAt).toLocaleString("vi-VN", VN_TIME_ZONE)}
                     </span>
                   </div>
                   <p className="mt-2 text-xs text-[#65758B]">

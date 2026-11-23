@@ -1,22 +1,14 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { AuthenticatedUser } from "../domain/types";
-import type { RoleCode } from "@/modules/roles/domain/permissions";
-import { hasPermission, ROLE_CODES, type Permission } from "@/modules/roles/domain/permissions";
+import { hasPermission, type Permission } from "@/modules/roles/domain/permissions";
 import { auditService } from "@/modules/audit/application/audit-service";
 import { getDb } from "@/modules/database/client";
-import {
-  departments,
-  functionalRoles,
-  roles,
-  userDepartments,
-  userFunctionalRoleAssignments,
-  userRoles,
-  users
-} from "@/modules/database/schema";
+import { users } from "@/modules/database/schema";
 import { readSessionToken } from "./token";
+import { loadUserGrants } from "./user-grants";
 
 export { createSessionToken, readSessionToken } from "./token";
 
@@ -61,51 +53,11 @@ export async function validateSessionUser(
     }
 
     // Refresh roles and departments from database so role revocations/demotions apply immediately
-    const [assignedRoles, assignedFunctionalRoles, assignedDepartments] = await Promise.all([
-      db
-        .select({ code: roles.code })
-        .from(userRoles)
-        .innerJoin(roles, eq(userRoles.roleId, roles.id))
-        .where(eq(userRoles.userId, tokenUser.id)),
-      db
-        .select({ code: functionalRoles.code })
-        .from(userFunctionalRoleAssignments)
-        .innerJoin(
-          functionalRoles,
-          eq(userFunctionalRoleAssignments.functionalRoleId, functionalRoles.id)
-        )
-        .where(
-          and(
-            eq(userFunctionalRoleAssignments.userId, tokenUser.id),
-            eq(functionalRoles.active, true)
-          )
-        ),
-      db
-        .select({ id: departments.id, code: departments.code })
-        .from(userDepartments)
-        .innerJoin(departments, eq(userDepartments.departmentId, departments.id))
-        .where(eq(userDepartments.userId, tokenUser.id))
-    ]);
-
-    const validRoleCodes = new Set<string>(ROLE_CODES);
-    const combinedRoles = new Set<RoleCode>();
-
-    for (const r of assignedRoles) {
-      if (validRoleCodes.has(r.code)) {
-        combinedRoles.add(r.code as RoleCode);
-      }
-    }
-    for (const r of assignedFunctionalRoles) {
-      if (validRoleCodes.has(r.code)) {
-        combinedRoles.add(r.code as RoleCode);
-      }
-    }
+    const grants = await loadUserGrants(db, tokenUser.id);
 
     return {
       ...tokenUser,
-      roles: Array.from(combinedRoles),
-      departmentIds: assignedDepartments.map((d) => d.id),
-      departmentCodes: assignedDepartments.map((d) => d.code),
+      ...grants,
       sessionVersion: dbVersion
     };
   } catch (error) {

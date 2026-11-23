@@ -46,3 +46,13 @@ Thumbs.db
 
 # staging local state (credentials, logs)
 .staging
+
+# Local working folders, tooling state and logs (never part of the product)
+/scratch/
+/tmp/
+/work/
+/Prompt/
+/.vitest/
+/.artifact-runtime/
+/.claude/settings.local.json
+debug.log

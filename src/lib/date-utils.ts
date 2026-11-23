@@ -63,3 +63,21 @@ export function formatHistoryDateTime(dateInput?: string | Date | null): string 
     year: "numeric"
   }).format(date);
 }
+
+/**
+ * Pass to toLocale*String so server render (often UTC, e.g. in Docker) and the browser show the same
+ * Vietnam wall-clock time and do not cause hydration mismatches.
+ */
+export const VN_TIME_ZONE = { timeZone: "Asia/Ho_Chi_Minh" } as const;
+
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000; // Vietnam has no daylight saving time.
+
+/** Formats an instant as a `<input type="datetime-local">` value in Vietnam time (YYYY-MM-DDTHH:mm). */
+export function toVnDateTimeLocal(date: Date): string {
+  return new Date(date.getTime() + VN_OFFSET_MS).toISOString().slice(0, 16);
+}
+
+/** Reads a `datetime-local` value as Vietnam time, whatever timezone the browser is in. */
+export function fromVnDateTimeLocal(value: string): Date {
+  return new Date(`${value}:00+07:00`);
+}

@@ -6,6 +6,7 @@ import { loginRateLimiter } from "@/modules/security/application/contracts";
 import { auditService } from "@/modules/audit/application/audit-service";
 import { verifyRequestOrigin } from "@/modules/security/application/origin-guard";
 import { sanitizeReturnTo } from "@/modules/auth/application/return-to";
+import { clientIp } from "@/modules/security/application/client-ip";
 
 function loginAttemptLimit() {
   const requested = Number(process.env.E2E_LOGIN_RATE_LIMIT);
@@ -71,8 +72,11 @@ export async function POST(request: Request) {
     contentType.includes("application/x-www-form-urlencoded") ||
     contentType.includes("multipart/form-data");
 
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-  const limit = await loginRateLimiter.consume(`login:${ip}`, loginAttemptLimit(), 60_000);
+  const limit = await loginRateLimiter.consume(
+    `login:${clientIp(request)}`,
+    loginAttemptLimit(),
+    60_000
+  );
   if (!limit.allowed) {
     if (isFormSubmit) {
       return formRedirect("/login?error=rate_limited", request, originResult.origin);
@@ -112,6 +116,24 @@ export async function POST(request: Request) {
       return formRedirect("/login?error=invalid_input", request, originResult.origin);
     }
     return NextResponse.json({ error: "Enter a valid email and password." }, { status: 400 });
+  }
+
+  // Per-account limit as well: unlike the IP it cannot be rotated, so it caps password guessing on one account
+  // even from many addresses. 20 attempts / 15 minutes leaves room for typos.
+  const accountLimit = await loginRateLimiter.consume(
+    `login-account:${parsed.data.email.trim().toLowerCase()}`,
+    // The e2e suite logs in as the same few accounts many times; it already raises the IP limit above 8.
+    loginAttemptLimit() > 8 ? 1000 : 20,
+    15 * 60_000
+  );
+  if (!accountLimit.allowed) {
+    if (isFormSubmit) {
+      return formRedirect("/login?error=rate_limited", request, originResult.origin);
+    }
+    return NextResponse.json(
+      { error: "Too many attempts. Try again shortly." },
+      { status: 429, headers: { "Retry-After": String(accountLimit.retryAfterSeconds ?? 900) } }
+    );
   }
 
   try {

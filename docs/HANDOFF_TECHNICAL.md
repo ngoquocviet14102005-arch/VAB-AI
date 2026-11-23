@@ -391,6 +391,8 @@ node .next\standalone\server.js
 ```
 
 - **Production cấm provider giả** (`FAKE_PROVIDER_DISABLED_IN_PRODUCTION`), cấm `ENABLE_DEMO_AUTH`, cấm `DevFileScanner`; thiếu `LIVE_AI_ENABLED=true` thì chat từ chối an toàn (đã kiểm).
+- **`CSP_ENFORCE=true` là bắt buộc khi triển khai thật.** Nếu thiếu, CSP chỉ chạy ở chế độ `Report-Only` (trình duyệt báo cáo nhưng không chặn script lạ), tức là không có lớp chống XSS này.
+- **`TRUSTED_PROXY_HOPS`** (mặc định `1`): số proxy đứng trước app (Cloudflare tunnel, Tailscale Funnel, reverse proxy…). Giới hạn đăng nhập theo IP lấy phần tử thứ N tính từ phải của `X-Forwarded-For`, vì phần bên trái do client tự gửi và giả mạo được. Ngoài giới hạn theo IP còn có giới hạn theo tài khoản (20 lần / 15 phút). Bộ đếm nằm trong RAM của một tiến trình: chạy nhiều instance thì cần chuyển sang kho dùng chung (Redis…).
 - **`APP_URL` phải là HTTPS khi bật `CSP_ENFORCE=true`:** chỉ thị `upgrade-insecure-requests` chỉ được gửi khi cả hai đúng. Bật enforce trên HTTP thường vẫn chạy được nhưng không có chỉ thị này.
 - `next.config.ts` có `outputFileTracingExcludes` để bản standalone không chứa `work/`, `docs/`, `.data/`…; nếu bạn thêm thư mục lớn mới ở gốc repo, kiểm kích thước `.next/standalone` sau khi build (hiện ~41 MB).
 - Test `batch04-hardening.test.ts` đọc `.next/prerender-manifest.json`: cần có một bản `next build` trước khi chạy bộ vitest đầy đủ.

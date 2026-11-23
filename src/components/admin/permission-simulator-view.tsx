@@ -3,6 +3,7 @@
 import { useState, useRef } from "react";
 import type { SimulationResult } from "@/modules/admin/application/admin-service";
 import { cn } from "@/lib/utils";
+import { VN_TIME_ZONE } from "@/lib/date-utils";
 
 interface SimulatorUserOption {
   id: string;
@@ -213,7 +214,7 @@ export function PermissionSimulatorView({
                       {simulationResult.activeDelegations.map((del) => (
                         <div key={del.id} className="mt-0.5">
                           {del.reason ? `"${del.reason}"` : "Ủy quyền tạm thời"} (Hết hạn:{" "}
-                          {new Date(del.validUntil).toLocaleDateString("vi-VN")})
+                          {new Date(del.validUntil).toLocaleDateString("vi-VN", VN_TIME_ZONE)})
                         </div>
                       ))}
                     </div>

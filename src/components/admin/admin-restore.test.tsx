@@ -2,6 +2,7 @@ import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { DelegationsView, formatDateTimeLocal } from "./delegations-view";
+import { fromVnDateTimeLocal } from "@/lib/date-utils";
 import { PermissionSimulatorView } from "./permission-simulator-view";
 import { DocumentPoliciesView } from "./document-policies-view";
 import type { DocumentPolicyListItem } from "@/modules/admin/application/admin-service";
@@ -17,34 +18,24 @@ describe("Phase 7 Admin Restoration & Hardening Tests (Package A)", () => {
 
   // ─── 1. Timezone Bug Verification & formatDateTimeLocal ─────────────────────
   describe("Timezone formatting: formatDateTimeLocal", () => {
-    it("formats local datetime correctly as YYYY-MM-DDTHH:mm using local clock", () => {
-      // Create a fixed date: 2026-11-17 14:30:45 local time
-      const date = new Date(2026, 10, 17, 14, 30, 45); // Month is 0-indexed: 10 = November
-      const formatted = formatDateTimeLocal(date);
-      expect(formatted).toBe("2026-11-17T14:30");
+    it("formats as YYYY-MM-DDTHH:mm in Vietnam time, whatever the machine timezone", () => {
+      // 07:30 UTC is 14:30 in Asia/Ho_Chi_Minh (UTC+7).
+      expect(formatDateTimeLocal(new Date("2026-11-17T07:30:45Z"))).toBe("2026-11-17T14:30");
     });
 
-    it("prevents UTC drift when running under timezone offsets (reproduces UTC+7 issue)", () => {
-      // At UTC+7 (Asia/Ho_Chi_Minh), local 14:30 corresponds to UTC 07:30
-      const date = new Date(2026, 10, 17, 14, 30, 0);
-      const localResult = formatDateTimeLocal(date);
-
-      // Verify that formatDateTimeLocal matches date.getHours() and date.getMinutes()
-      const expectedHours = String(date.getHours()).padStart(2, "0");
-      const expectedMinutes = String(date.getMinutes()).padStart(2, "0");
-      expect(localResult.endsWith(`T${expectedHours}:${expectedMinutes}`)).toBe(true);
-
-      // If the environment has a non-zero timezone offset, toISOString().slice(0, 16) drifts
-      const offsetMinutes = date.getTimezoneOffset();
-      if (offsetMinutes !== 0) {
-        const utcSlice = date.toISOString().slice(0, 16);
-        expect(localResult).not.toBe(utcSlice);
-      }
+    it("rolls over the date when Vietnam time is already the next day", () => {
+      expect(formatDateTimeLocal(new Date("2026-11-17T20:15:00Z"))).toBe("2026-11-18T03:15");
     });
 
     it("pads single digit month, day, hour, and minute with leading zero", () => {
-      const date = new Date(2026, 0, 5, 8, 9, 0); // Jan 5, 2026 08:09
-      expect(formatDateTimeLocal(date)).toBe("2026-01-05T08:09");
+      expect(formatDateTimeLocal(new Date("2026-01-05T01:09:00Z"))).toBe("2026-01-05T08:09");
+    });
+
+    it("reads datetime-local input back as Vietnam time (round trip)", () => {
+      const instant = new Date("2026-11-17T07:30:00Z");
+      expect(fromVnDateTimeLocal(formatDateTimeLocal(instant)).toISOString()).toBe(
+        instant.toISOString()
+      );
     });
   });
 
@@ -85,7 +76,9 @@ describe("Phase 7 Admin Restoration & Hardening Tests (Package A)", () => {
       expect(screen.getByLabelText(/Mức độ mật tối đa/i)).toBeDefined();
       expect(screen.getByLabelText(/Phạm vi truy cập/i)).toBeDefined();
       expect(screen.getByText(/Vai trò chức năng ủy quyền/i)).toBeDefined();
-      expect(screen.getByLabelText(/Quản lý quan hệ khách hàng \(RELATIONSHIP_MANAGER\)/i)).toBeDefined();
+      expect(
+        screen.getByLabelText(/Quản lý quan hệ khách hàng \(RELATIONSHIP_MANAGER\)/i)
+      ).toBeDefined();
       expect(screen.getByLabelText(/Kiểm toán nội bộ \(AUDITOR\)/i)).toBeDefined();
     });
 
@@ -125,7 +118,9 @@ describe("Phase 7 Admin Restoration & Hardening Tests (Package A)", () => {
       });
 
       // Toggle functional role checkbox
-      const roleCheckbox = screen.getByLabelText(/Quản lý quan hệ khách hàng \(RELATIONSHIP_MANAGER\)/i);
+      const roleCheckbox = screen.getByLabelText(
+        /Quản lý quan hệ khách hàng \(RELATIONSHIP_MANAGER\)/i
+      );
       fireEvent.click(roleCheckbox);
 
       // Enter reason
@@ -276,10 +271,7 @@ describe("Phase 7 Admin Restoration & Hardening Tests (Package A)", () => {
       });
 
       render(
-        <PermissionSimulatorView
-          userOptions={mockUserOptions}
-          documentOptions={mockDocOptions}
-        />
+        <PermissionSimulatorView userOptions={mockUserOptions} documentOptions={mockDocOptions} />
       );
 
       fireEvent.click(screen.getByRole("button", { name: "Kiểm tra truy cập" }));
@@ -309,10 +301,7 @@ describe("Phase 7 Admin Restoration & Hardening Tests (Package A)", () => {
       });
 
       render(
-        <PermissionSimulatorView
-          userOptions={mockUserOptions}
-          documentOptions={mockDocOptions}
-        />
+        <PermissionSimulatorView userOptions={mockUserOptions} documentOptions={mockDocOptions} />
       );
 
       fireEvent.click(screen.getByRole("button", { name: "Kiểm tra truy cập" }));

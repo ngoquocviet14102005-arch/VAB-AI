@@ -18,6 +18,16 @@ test-results
 # Local storage and temporary files
 .data
 tmp
+
+# Staging state holds generated account passwords; never bake it into an image
+.staging
+
+# Local working folders and tooling state
+scratch
+work
+.claude
+.vitest
+e2e
 *.log
 .artifact-runtime
 

@@ -8,6 +8,7 @@ import {
   processDocumentVersion
 } from "@/modules/documents/application/ingestion-service";
 import { FileValidationError } from "@/modules/files/application/file-validation";
+import { rejectOversizedUpload } from "@/modules/files/application/request-size";
 import { verifyRequestOrigin } from "@/modules/security/application/origin-guard";
 
 export const runtime = "nodejs";
@@ -24,6 +25,8 @@ export async function POST(request: Request) {
 
   const authorization = await authorizeApi("admin:access");
   if ("response" in authorization) return authorization.response;
+  const oversized = rejectOversizedUpload(request);
+  if (oversized) return oversized;
   try {
     const form = await request.formData();
     const file = form.get("file");

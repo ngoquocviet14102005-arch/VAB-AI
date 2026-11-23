@@ -13,20 +13,39 @@ const ERROR_TITLE = "Không thể tải lịch sử hội thoại";
 const NOW = new Date().toISOString();
 const OLD = "2020-01-02T03:04:05.000Z";
 const LIST = [
-  { id: "c-1", title: "Quy trình mở tài khoản", status: "ACTIVE", updatedAt: NOW, messageCount: 4, preview: "Hướng dẫn KYC" },
-  { id: "c-2", title: "Phân tích hồ sơ vay", status: "ACTIVE", updatedAt: OLD, messageCount: 0, preview: null }
+  {
+    id: "c-1",
+    title: "Quy trình mở tài khoản",
+    status: "ACTIVE",
+    updatedAt: NOW,
+    messageCount: 4,
+    preview: "Hướng dẫn KYC"
+  },
+  {
+    id: "c-2",
+    title: "Phân tích hồ sơ vay",
+    status: "ACTIVE",
+    updatedAt: OLD,
+    messageCount: 0,
+    preview: null
+  }
 ];
 
 type FetchMock = ReturnType<typeof vi.fn>;
 let fetchMock: FetchMock;
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 function deferred<T>() {
   let resolve!: (v: T) => void;
   let reject!: (e: unknown) => void;
-  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
   return { promise, resolve, reject };
 }
-const conversationGets = () => fetchMock.mock.calls.filter(([url]) => String(url) === "/api/conversations");
+const conversationGets = () =>
+  fetchMock.mock.calls.filter(([url]) => String(url) === "/api/conversations");
 const searchBox = () => screen.getByRole("textbox", { name: "Tìm kiếm lịch sử hội thoại" });
 
 beforeEach(() => {
@@ -83,13 +102,23 @@ describe("HistoryWorkspace — list / empty / loading", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     await act(async () => d.resolve(json([])));
     expect(await screen.findByText(EMPTY_TITLE)).toBeInTheDocument();
-    expect(screen.queryByRole("status", { name: "Đang tải lịch sử hội thoại" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("status", { name: "Đang tải lịch sử hội thoại" })
+    ).not.toBeInTheDocument();
   });
 });
 
 describe("HistoryWorkspace — failures are errors, never empty", () => {
   it("HTTP 503 shows a safe Vietnamese error with Retry and does not leak the response", async () => {
-    fetchMock.mockResolvedValue(json({ error: "pg: password authentication failed for user vab_admin", stack: "at Db.connect (/srv/app.js:1)" }, 503));
+    fetchMock.mockResolvedValue(
+      json(
+        {
+          error: "pg: password authentication failed for user vab_admin",
+          stack: "at Db.connect (/srv/app.js:1)"
+        },
+        503
+      )
+    );
     render(<HistoryWorkspace />);
     const alert = await screen.findByRole("alert");
     expect(within(alert).getByText(ERROR_TITLE)).toBeInTheDocument();
@@ -111,23 +140,38 @@ describe("HistoryWorkspace — failures are errors, never empty", () => {
     ["null body", () => json(null)],
     ["array with a malformed item", () => json([{ id: 7, title: "x" }])],
     ["array with a null item", () => json([null])],
-    ["item with non-string preview (would crash search)", () => json([{ id: "a", title: "t", preview: 5 }])],
-    ["non-JSON body on a 200", () => new Response("<html>gateway</html>", { status: 200, headers: { "content-type": "text/html" } })]
-  ])("bad payload (%s) shows the error state, does not crash and is not empty", async (_name, makeResponse) => {
-    fetchMock.mockResolvedValue(makeResponse());
-    render(<HistoryWorkspace />);
-    expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TITLE);
-    expect(screen.queryByText(EMPTY_TITLE)).not.toBeInTheDocument();
-    fireEvent.change(searchBox(), { target: { value: "a" } }); // typing after a bad payload must not crash either
-    expect(screen.getByRole("alert")).toBeInTheDocument();
-  });
+    [
+      "item with non-string preview (would crash search)",
+      () => json([{ id: "a", title: "t", preview: 5 }])
+    ],
+    [
+      "non-JSON body on a 200",
+      () =>
+        new Response("<html>gateway</html>", {
+          status: 200,
+          headers: { "content-type": "text/html" }
+        })
+    ]
+  ])(
+    "bad payload (%s) shows the error state, does not crash and is not empty",
+    async (_name, makeResponse) => {
+      fetchMock.mockResolvedValue(makeResponse());
+      render(<HistoryWorkspace />);
+      expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TITLE);
+      expect(screen.queryByText(EMPTY_TITLE)).not.toBeInTheDocument();
+      fireEvent.change(searchBox(), { target: { value: "a" } }); // typing after a bad payload must not crash either
+      expect(screen.getByRole("alert")).toBeInTheDocument();
+    }
+  );
 });
 
 describe("HistoryWorkspace — retry", () => {
   it("Retry after a failure reloads and shows the list; it only issues GETs", async () => {
     fetchMock.mockResolvedValueOnce(json({}, 503)).mockResolvedValueOnce(json(LIST));
     render(<HistoryWorkspace />);
-    fireEvent.click(await within(await screen.findByRole("alert")).findByRole("button", { name: "Thử lại" }));
+    fireEvent.click(
+      await within(await screen.findByRole("alert")).findByRole("button", { name: "Thử lại" })
+    );
     expect(await screen.findByText("Quy trình mở tài khoản")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(conversationGets()).toHaveLength(2);
@@ -135,11 +179,18 @@ describe("HistoryWorkspace — retry", () => {
   });
 
   it("Retry that fails again stays in the error state with Retry available", async () => {
-    fetchMock.mockResolvedValueOnce(json({}, 503)).mockRejectedValueOnce(new TypeError("offline")).mockResolvedValueOnce(json([]));
+    fetchMock
+      .mockResolvedValueOnce(json({}, 503))
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockResolvedValueOnce(json([]));
     render(<HistoryWorkspace />);
-    fireEvent.click(await within(await screen.findByRole("alert")).findByRole("button", { name: "Thử lại" }));
+    fireEvent.click(
+      await within(await screen.findByRole("alert")).findByRole("button", { name: "Thử lại" })
+    );
     await waitFor(() => expect(conversationGets()).toHaveLength(2));
-    const again = await within(await screen.findByRole("alert")).findByRole("button", { name: "Thử lại" });
+    const again = await within(await screen.findByRole("alert")).findByRole("button", {
+      name: "Thử lại"
+    });
     expect(screen.queryByText(EMPTY_TITLE)).not.toBeInTheDocument();
     fireEvent.click(again); // still recoverable after repeated failure
     expect(await screen.findByText(EMPTY_TITLE)).toBeInTheDocument();
@@ -149,7 +200,9 @@ describe("HistoryWorkspace — retry", () => {
     const d = deferred<Response>();
     fetchMock.mockResolvedValueOnce(json({}, 503)).mockReturnValueOnce(d.promise);
     render(<HistoryWorkspace />);
-    const button = await within(await screen.findByRole("alert")).findByRole("button", { name: "Thử lại" });
+    const button = await within(await screen.findByRole("alert")).findByRole("button", {
+      name: "Thử lại"
+    });
     fireEvent.click(button);
     fireEvent.click(button); // double click on the (now detached/disabled) control
     expect(screen.queryByRole("button", { name: "Thử lại" })).not.toBeInTheDocument();
@@ -259,15 +312,26 @@ describe("HistoryWorkspace — search label and no-results vs empty", () => {
 });
 
 describe("HistoryWorkspace — a11y & keyboard navigation", () => {
-  it("allows keyboard navigation via Enter key on conversation row", async () => {
+  it("opens a conversation from a native, keyboard-operable button", async () => {
     fetchMock.mockResolvedValue(json(LIST));
     render(<HistoryWorkspace />);
-    const row = await screen.findByRole("button", { name: "Mở cuộc hội thoại: Quy trình mở tài khoản" });
-    expect(row).toBeInTheDocument();
-    expect(row).toHaveAttribute("tabindex", "0");
+    const row = await screen.findByRole("button", {
+      name: "Mở cuộc hội thoại: Quy trình mở tài khoản"
+    });
+    // A real <button> gets Enter/Space activation and focus from the browser itself.
+    expect(row.tagName).toBe("BUTTON");
 
-    fireEvent.keyDown(row, { key: "Enter" });
+    fireEvent.click(row);
     expect(push).toHaveBeenCalledWith("/app?conversation=c-1");
+  });
+
+  it("does not nest interactive controls inside the open button", async () => {
+    fetchMock.mockResolvedValue(json(LIST));
+    render(<HistoryWorkspace />);
+    const row = await screen.findByRole("button", {
+      name: "Mở cuộc hội thoại: Quy trình mở tài khoản"
+    });
+    expect(row.querySelector("button, a, [role='button'], [tabindex]")).toBeNull();
   });
 
   it("Enter/Space on the nested action menu button does not navigate the row", async () => {
@@ -289,7 +353,9 @@ describe("HistoryWorkspace — a11y & keyboard navigation", () => {
     render(<HistoryWorkspace />);
     await screen.findByText("Quy trình mở tài khoản");
 
-    const menuBtn = screen.getByRole("button", { name: "Thao tác hội thoại: Quy trình mở tài khoản" });
+    const menuBtn = screen.getByRole("button", {
+      name: "Thao tác hội thoại: Quy trình mở tài khoản"
+    });
     expect(menuBtn).toHaveAttribute("aria-haspopup", "menu");
     expect(menuBtn).toHaveAttribute("aria-expanded", "false");
 
@@ -302,4 +368,3 @@ describe("HistoryWorkspace — a11y & keyboard navigation", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 });
-

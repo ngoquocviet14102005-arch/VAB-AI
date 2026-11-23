@@ -47,6 +47,12 @@ export function HistoryWorkspace({
   initialConversations?: ConversationItem[];
 } = {}) {
   const router = useRouter();
+
+  const openConversation = (id: string) => {
+    router.push(`/app?conversation=${id}`);
+    // Lets an already-mounted chat workspace switch conversations without waiting for navigation.
+    window.dispatchEvent(new CustomEvent("app:open-conversation", { detail: id }));
+  };
   const [conversations, setConversations] = useState<ConversationItem[]>(initialConversations ?? []);
   const [status, setStatus] = useState<LoadStatus>(initialConversations ? "ready" : "loading");
   const [query, setQuery] = useState("");
@@ -264,34 +270,25 @@ export function HistoryWorkspace({
               </h2>
               <div className="workspace-list border border-[var(--line)] rounded-xl overflow-hidden bg-[var(--surface)] shadow-sm">
                 {group.items.map((c) => (
+                  // The row is a plain container: the open action is a real <button> and the overflow menu sits
+                  // beside it, so no interactive element is nested inside another (WCAG 4.1.2 / axe nested-interactive).
                   <div
                     key={c.id}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`Mở cuộc hội thoại: ${c.title}`}
-                    onClick={() => {
-                      router.push(`/app?conversation=${c.id}`);
-                      window.dispatchEvent(
-                        new CustomEvent("app:open-conversation", { detail: c.id })
-                      );
-                    }}
-                    onKeyDown={(e) => {
-                      // Ignore keys bubbling from the nested action menu / menu items.
-                      if (e.target !== e.currentTarget) return;
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        router.push(`/app?conversation=${c.id}`);
-                        window.dispatchEvent(
-                          new CustomEvent("app:open-conversation", { detail: c.id })
-                        );
-                      }
-                    }}
-                    className="workspace-row flex items-center justify-between gap-3.5 w-full min-w-0 text-left border-b border-[var(--line)] last:border-b-0 bg-transparent p-4 sm:p-[18px] text-[var(--ink)] hover:bg-[var(--surface-soft)] transition-colors cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-inset"
+                    onClick={() => openConversation(c.id)}
+                    className="workspace-row flex items-center justify-between gap-3.5 w-full min-w-0 text-left border-b border-[var(--line)] last:border-b-0 bg-transparent p-4 sm:p-[18px] text-[var(--ink)] hover:bg-[var(--surface-soft)] transition-colors cursor-pointer group focus-within:bg-[var(--surface-soft)]"
                   >
-                    <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                    <button
+                      type="button"
+                      aria-label={`Mở cuộc hội thoại: ${c.title}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openConversation(c.id);
+                      }}
+                      className="flex items-center gap-3.5 min-w-0 flex-1 text-left bg-transparent rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
+                    >
                       <SummaryIcon size={28} className="text-[var(--ink)] shrink-0" />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
+                      <span className="block min-w-0 flex-1">
+                        <span className="flex items-center gap-2">
                           <strong className="text-[13px] font-semibold text-[var(--ink)] truncate">
                             {c.title}
                           </strong>
@@ -300,12 +297,12 @@ export function HistoryWorkspace({
                               {c.messageCount} tin nhắn
                             </span>
                           )}
-                        </div>
+                        </span>
                         <small className="block text-[11px] text-[var(--muted)] mt-1 truncate">
                           {formatHistoryDateTime(c.updatedAt)} · {c.preview || "Nội dung cuộc hội thoại"}
                         </small>
-                      </div>
-                    </div>
+                      </span>
+                    </button>
 
                     {/* Right side: Timestamp & Overflow Menu & Arrow */}
                     <div

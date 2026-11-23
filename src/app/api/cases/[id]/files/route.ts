@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { authorizeApi } from "@/modules/auth/application/api-authorization";
 import { uploadCaseFile } from "@/modules/cases/application/files";
+import { rejectOversizedUpload } from "@/modules/files/application/request-size";
 import { verifyRequestOrigin } from "@/modules/security/application/origin-guard";
 
 export const runtime = "nodejs";
@@ -19,6 +20,8 @@ export async function POST(request: Request, context: Context) {
   const { id } = await context.params;
   if (!z.uuid().safeParse(id).success)
     return Response.json({ error: "NOT_FOUND" }, { status: 404 });
+  const oversized = rejectOversizedUpload(request);
+  if (oversized) return oversized;
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) return Response.json({ error: "INVALID_FILE" }, { status: 400 });
