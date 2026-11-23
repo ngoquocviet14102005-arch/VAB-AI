@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { eq, sql } from "drizzle-orm";
 import type { AuthenticatedUser } from "../domain/types";
-import { hasPermission, type Permission } from "@/modules/roles/domain/permissions";
+import { hasPermission, homePathFor, type Permission } from "@/modules/roles/domain/permissions";
 import { auditService } from "@/modules/audit/application/audit-service";
 import { getDb } from "@/modules/database/client";
 import { users } from "@/modules/database/schema";
@@ -122,5 +122,15 @@ export async function requirePermission(permission: Permission): Promise<Authent
     });
     redirect("/app/forbidden");
   }
+  return user;
+}
+
+/**
+ * Guard for a workspace area (page). A user whose role does not use that area is sent to their own home page
+ * instead of an error, e.g. a system administrator opening /app lands on /app/admin.
+ */
+export async function requireArea(permission: Permission): Promise<AuthenticatedUser> {
+  const user = await requireUser();
+  if (!hasPermission(user.roles, permission)) redirect(homePathFor(user.roles));
   return user;
 }

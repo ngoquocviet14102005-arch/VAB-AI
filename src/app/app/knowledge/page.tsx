@@ -1,13 +1,13 @@
 import { KnowledgeWorkspace } from "@/components/knowledge-workspace";
 import { EmptyState } from "@/components/states";
-import { requireUser } from "@/modules/auth/application/session";
+import { requireArea } from "@/modules/auth/application/session";
 import { getDb } from "@/modules/database/client";
 import { departments } from "@/modules/database/schema";
 import { inArray } from "drizzle-orm";
 import { hasPermission } from "@/modules/roles/domain/permissions";
 
 export default async function Page() {
-  const user = await requireUser();
+  const user = await requireArea("documents:read");
   let visibleDepartments: { id: string; name: string }[] = [];
   let departmentsAvailable = true;
 
@@ -55,7 +55,10 @@ export default async function Page() {
     <KnowledgeWorkspace
       departments={visibleDepartments}
       historicalAllowed={user.roles.some((role) => role === "MANAGER" || role === "ADMIN")}
-      canManageDocuments={hasPermission(user.roles, "documents:manage")}
+      canManageDocuments={
+        hasPermission(user.roles, "documents:manage") &&
+        (user.roles.includes("ADMIN") || user.departmentIds.length > 0)
+      }
     />
   );
 }

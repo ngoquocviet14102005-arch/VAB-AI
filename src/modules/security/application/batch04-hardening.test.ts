@@ -796,7 +796,8 @@ describe("Đợt 04 — Hardening Cục Bộ: CSP, Phiên/Mutation, Dependencies
         .mockReturnValueOnce(chain([{ id: syntheticUser.id, active: true, sessionVersion: 1 }]))
         .mockReturnValueOnce(chain([{ code: "EMPLOYEE" }]))
         .mockReturnValueOnce(chain([]))
-        .mockReturnValueOnce(chain([{ id: syntheticUser.departmentIds[0], code: "KHDN_SME" }]));
+        .mockReturnValueOnce(chain([{ id: syntheticUser.departmentIds[0], code: "KHDN_SME" }]))
+        .mockReturnValueOnce(chain([])); // no managerial position
 
       const demotedUser = await validateSessionUser({
         ...syntheticUser,

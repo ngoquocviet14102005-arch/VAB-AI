@@ -1,4 +1,5 @@
 import type { AuthenticatedUser } from "@/modules/auth/domain/types";
+import { hasPermission } from "@/modules/roles/domain/permissions";
 import { isWithinClassification, type SecurityClassification } from "./governance";
 
 export type DocumentAcl = {
@@ -42,4 +43,24 @@ export function canUserViewDocument(
     resource.ownerId === user.id ||
     Boolean(resource.ownerDepartmentId && user.departmentIds.includes(resource.ownerDepartmentId))
   );
+}
+
+/**
+ * Who may upload, edit, re-permission or change versions of a document owned by `ownerDepartmentId`.
+ * ADMIN manages every document. Other holders of `documents:manage` (MANAGER, including department heads)
+ * manage only documents owned by one of their own departments. Everyone else, SYSTEM_ADMIN included, manages none.
+ */
+export function canManageDocumentsOf(
+  user: AuthenticatedUser,
+  ownerDepartmentId: string | null | undefined
+): boolean {
+  if (user.roles.includes("ADMIN")) return true;
+  if (!hasPermission(user.roles, "documents:manage")) return false;
+  return Boolean(ownerDepartmentId && user.departmentIds.includes(ownerDepartmentId));
+}
+
+export class DocumentManagementDeniedError extends Error {
+  constructor() {
+    super("You can only manage documents owned by your department.");
+  }
 }

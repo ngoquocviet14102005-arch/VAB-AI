@@ -14,6 +14,11 @@ import { assertGovernanceTransition, planVersionActivation } from "../domain/gov
 import type { z } from "zod";
 import type { metadataUpdateSchema, permissionUpdateSchema } from "./schemas";
 import { getAuthorizedDocument } from "./document-repository";
+import { canManageDocumentsOf, DocumentManagementDeniedError } from "../domain/access-policy";
+
+function assertCanManage(user: AuthenticatedUser, ownerDepartmentId: string | null | undefined) {
+  if (!canManageDocumentsOf(user, ownerDepartmentId)) throw new DocumentManagementDeniedError();
+}
 
 export async function updateDocumentMetadata(
   user: AuthenticatedUser,
@@ -22,6 +27,9 @@ export async function updateDocumentMetadata(
 ) {
   const existing = await getAuthorizedDocument(user, documentId);
   if (!existing) throw new Error("Document not found");
+  // Both the current and the new owner department must be ones this user manages (no handing documents away).
+  assertCanManage(user, existing.document.ownerDepartmentId);
+  if (input.ownerDepartmentId !== undefined) assertCanManage(user, input.ownerDepartmentId);
   await getDb()
     .update(documents)
     .set({
@@ -56,6 +64,7 @@ export async function replaceDocumentPermissions(
 ) {
   const existing = await getAuthorizedDocument(user, documentId);
   if (!existing) throw new Error("Document not found");
+  assertCanManage(user, existing.document.ownerDepartmentId);
   await getDb().transaction(async (tx) => {
     await tx.delete(documentPermissions).where(eq(documentPermissions.documentId, documentId));
     if (input.permissions.length) {
@@ -91,6 +100,7 @@ export async function activateDocumentVersion(user: AuthenticatedUser, versionId
   if (!version) throw new Error("Document version not found");
   const access = await getAuthorizedDocument(user, version.documentId);
   if (!access) throw new Error("Document not found");
+  assertCanManage(user, access.document.ownerDepartmentId);
   planVersionActivation(access.versions, versionId);
   if (access.document.expiresAt && access.document.expiresAt <= new Date()) {
     throw new Error("An expired document cannot be activated");
@@ -161,8 +171,9 @@ export async function archiveDocumentVersion(user: AuthenticatedUser, versionId:
     .where(eq(documentVersions.id, versionId))
     .limit(1);
   if (!version) throw new Error("Document version not found");
-  if (!(await getAuthorizedDocument(user, version.documentId)))
-    throw new Error("Document not found");
+  const archiveAccess = await getAuthorizedDocument(user, version.documentId);
+  if (!archiveAccess) throw new Error("Document not found");
+  assertCanManage(user, archiveAccess.document.ownerDepartmentId);
   assertGovernanceTransition(version.status, "ARCHIVED");
   await db.transaction(async (tx) => {
     await tx
@@ -196,8 +207,9 @@ export async function queueDocumentReprocess(user: AuthenticatedUser, versionId:
     .from(documentVersions)
     .where(eq(documentVersions.id, versionId))
     .limit(1);
-  if (!version || !(await getAuthorizedDocument(user, version.documentId)))
-    throw new Error("Document not found");
+  const reprocessAccess = version ? await getAuthorizedDocument(user, version.documentId) : null;
+  if (!version || !reprocessAccess) throw new Error("Document not found");
+  assertCanManage(user, reprocessAccess.document.ownerDepartmentId);
   if (version.processingStatus === "ARCHIVED")
     throw new Error("Archived versions cannot be processed");
   await db.transaction(async (tx) => {

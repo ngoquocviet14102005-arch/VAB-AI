@@ -3,15 +3,11 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  MessageSquare,
-  X,
-  Plus
-} from "lucide-react";
+import { MessageSquare, X, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { AuthenticatedUser } from "@/modules/auth/domain/types";
 import type { RoleCode, Permission } from "@/modules/roles/domain/permissions";
-import { hasPermission } from "@/modules/roles/domain/permissions";
+import { hasPermission, homePathFor } from "@/modules/roles/domain/permissions";
 import { VabLogo } from "@/components/brand/vab-logo";
 import {
   AssistantIcon,
@@ -35,16 +31,36 @@ interface ConversationItem {
 interface NavItemDef {
   label: string;
   href: string;
-  icon: React.ComponentType<{ size?: number | string; className?: string; ariaLabel?: string; "aria-hidden"?: boolean | "true" | "false" }>;
+  icon: React.ComponentType<{
+    size?: number | string;
+    className?: string;
+    ariaLabel?: string;
+    "aria-hidden"?: boolean | "true" | "false";
+  }>;
   permission?: Permission;
 }
 
 const navItems: NavItemDef[] = [
-  { label: "Hỏi trợ lý", href: "/app", icon: AssistantIcon },
-  { label: "Tình huống", href: "/app/cases", icon: CaseAnalysisIcon },
-  { label: "Kho tri thức", href: "/app/knowledge", icon: ProcedureIcon },
-  { label: "Tài liệu", href: "/app/documents", icon: DocumentNavIcon },
-  { label: "Lịch sử", href: "/app/history", icon: HistoryNavIcon },
+  { label: "Hỏi trợ lý", href: "/app", icon: AssistantIcon, permission: "workspace:access" },
+  {
+    label: "Tình huống",
+    href: "/app/cases",
+    icon: CaseAnalysisIcon,
+    permission: "workspace:access"
+  },
+  {
+    label: "Kho tri thức",
+    href: "/app/knowledge",
+    icon: ProcedureIcon,
+    permission: "documents:read"
+  },
+  {
+    label: "Tài liệu",
+    href: "/app/documents",
+    icon: DocumentNavIcon,
+    permission: "documents:read"
+  },
+  { label: "Lịch sử", href: "/app/history", icon: HistoryNavIcon, permission: "workspace:access" },
   { label: "Quản trị", href: "/app/admin", icon: AdminNavIcon, permission: "admin:access" },
   { label: "Kiểm toán", href: "/app/audit", icon: AuditNavIcon, permission: "audit:read" }
 ];
@@ -84,6 +100,8 @@ export function AppSidebar({
   const sidebarRef = useRef<HTMLElement | null>(null);
   const mobileCloseButtonRef = useRef<HTMLButtonElement | null>(null);
 
+  const canUseWorkspace = hasPermission(roles, "workspace:access");
+
   const refreshConversations = () => {
     fetch("/api/conversations")
       .then((res) => (res.ok ? res.json() : []))
@@ -96,6 +114,8 @@ export function AppSidebar({
   };
 
   useEffect(() => {
+    // Roles without the business workspace (e.g. SYSTEM_ADMIN) have no conversations to list.
+    if (!canUseWorkspace) return;
     refreshConversations();
     window.addEventListener("app:conversations-updated", refreshConversations);
     window.addEventListener("app:new-conversation", refreshConversations);
@@ -103,7 +123,7 @@ export function AppSidebar({
       window.removeEventListener("app:conversations-updated", refreshConversations);
       window.removeEventListener("app:new-conversation", refreshConversations);
     };
-  }, [pathname]);
+  }, [pathname, canUseWorkspace]);
 
   const handleMobileClose = useCallback(() => {
     onMobileClose();
@@ -140,8 +160,7 @@ export function AppSidebar({
           )
         ).filter(
           (el) =>
-            getComputedStyle(el).display !== "none" &&
-            getComputedStyle(el).visibility !== "hidden"
+            getComputedStyle(el).display !== "none" && getComputedStyle(el).visibility !== "hidden"
         );
 
         if (focusable.length === 0) return;
@@ -149,12 +168,18 @@ export function AppSidebar({
         const last = focusable[focusable.length - 1];
 
         if (e.shiftKey) {
-          if (document.activeElement === first || !sidebarRef.current.contains(document.activeElement)) {
+          if (
+            document.activeElement === first ||
+            !sidebarRef.current.contains(document.activeElement)
+          ) {
             e.preventDefault();
             last.focus();
           }
         } else {
-          if (document.activeElement === last || !sidebarRef.current.contains(document.activeElement)) {
+          if (
+            document.activeElement === last ||
+            !sidebarRef.current.contains(document.activeElement)
+          ) {
             e.preventDefault();
             first.focus();
           }
@@ -199,12 +224,8 @@ export function AppSidebar({
   };
 
   const roleLabel = formatUserRole(roles);
-  const initials = user
-    ? `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`
-    : "AN";
-  const fullName = user
-    ? `${user.firstName} ${user.lastName}`
-    : "An Nguyễn";
+  const initials = user ? `${user.firstName.charAt(0)}${user.lastName.charAt(0)}` : "AN";
+  const fullName = user ? `${user.firstName} ${user.lastName}` : "An Nguyễn";
 
   const transitionDuration = isReducedMotion ? "0ms" : "320ms";
 
@@ -236,9 +257,14 @@ export function AppSidebar({
         }}
       >
         {/* Brand Header */}
-        <div className={cn("flex h-[69px] shrink-0 items-center justify-between border-b border-white/10 px-4", collapsed && "justify-center px-2")}>
+        <div
+          className={cn(
+            "flex h-[69px] shrink-0 items-center justify-between border-b border-white/10 px-4",
+            collapsed && "justify-center px-2"
+          )}
+        >
           <Link
-            href="/app"
+            href={homePathFor(roles)}
             className="flex items-center gap-2.5 overflow-hidden"
             onClick={handleMobileClose}
             aria-label="VAB Intelligence - Về trang chủ"
@@ -272,27 +298,29 @@ export function AppSidebar({
           </button>
         </div>
 
-        {/* Primary Action: New Chat */}
-        <div className="p-3 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              handleMobileClose();
-              router.push("/app");
-              window.dispatchEvent(new Event("app:new-conversation"));
-              router.refresh();
-            }}
-            title={collapsed ? "Cuộc hội thoại mới" : undefined}
-            aria-label="Cuộc hội thoại mới"
-            className={cn(
-              "flex h-[41px] w-full items-center justify-center gap-2 rounded-[9px] bg-[#1756A9] border border-white/15 text-xs font-medium text-white shadow-sm transition hover:bg-[#1a64c4] active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#38C6F4]",
-              collapsed ? "px-2" : "px-3"
-            )}
-          >
-            <Plus size={16} className="text-white/90 shrink-0" aria-hidden />
-            {!collapsed && <span>Cuộc hội thoại mới</span>}
-          </button>
-        </div>
+        {/* Primary Action: New Chat (business workspace roles only) */}
+        {canUseWorkspace && (
+          <div className="p-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                handleMobileClose();
+                router.push("/app");
+                window.dispatchEvent(new Event("app:new-conversation"));
+                router.refresh();
+              }}
+              title={collapsed ? "Cuộc hội thoại mới" : undefined}
+              aria-label="Cuộc hội thoại mới"
+              className={cn(
+                "flex h-[41px] w-full items-center justify-center gap-2 rounded-[9px] bg-[#1756A9] border border-white/15 text-xs font-medium text-white shadow-sm transition hover:bg-[#1a64c4] active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#38C6F4]",
+                collapsed ? "px-2" : "px-3"
+              )}
+            >
+              <Plus size={16} className="text-white/90 shrink-0" aria-hidden />
+              {!collapsed && <span>Cuộc hội thoại mới</span>}
+            </button>
+          </div>
+        )}
 
         {/* Navigation Items with Sliding Active Marker */}
         <nav className="relative space-y-1 px-3 py-1 shrink-0" aria-label="Điều hướng chính">
@@ -322,7 +350,9 @@ export function AppSidebar({
                 onClick={handleMobileClose}
                 className={cn(
                   "group relative z-10 flex h-[42px] items-center gap-3 rounded-[8px] px-2.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#38C6F4]",
-                  active ? "text-white font-semibold" : "text-slate-300 hover:bg-white/10 hover:text-white",
+                  active
+                    ? "text-white font-semibold"
+                    : "text-slate-300 hover:bg-white/10 hover:text-white",
                   collapsed && "justify-center px-0"
                 )}
               >
@@ -386,12 +416,7 @@ export function AppSidebar({
         )}
 
         {/* Progressive Enhancement: Native Logout Form when JS is disabled */}
-        <form
-          method="POST"
-          action="/api/auth/logout"
-          className="hidden"
-          id="native-sidebar-logout"
-        >
+        <form method="POST" action="/api/auth/logout" className="hidden" id="native-sidebar-logout">
           <button type="submit">Đăng xuất</button>
         </form>
         <noscript>
@@ -459,7 +484,9 @@ export function AppSidebar({
               aria-expanded={true}
               className="chat-collapse mt-2 hidden w-full items-center justify-center gap-2 min-h-[32px] rounded-[7px] border border-white/15 bg-transparent text-[10px] text-[#bbcee6] hover:bg-white/5 transition lg:flex focus:outline-none focus-visible:ring-1 focus-visible:ring-white"
             >
-              <span aria-hidden="true" className="text-sm">⇤</span>
+              <span aria-hidden="true" className="text-sm">
+                ⇤
+              </span>
               <span className="sidebar-label">Thu gọn menu</span>
             </button>
           ) : (

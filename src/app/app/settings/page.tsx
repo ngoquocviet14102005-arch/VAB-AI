@@ -12,9 +12,11 @@ export default async function SettingsPage() {
   const roleLabel =
     user.roles.includes("ADMIN") || user.roles.includes("SYSTEM_ADMIN")
       ? "Quản trị viên hệ thống"
-      : user.roles.includes("MANAGER")
-        ? "Quản lý nghiệp vụ"
-        : "Chuyên viên nghiệp vụ";
+      : user.roles.includes("AUDITOR")
+        ? "Kiểm toán viên"
+        : user.roles.includes("MANAGER")
+          ? "Quản lý nghiệp vụ"
+          : "Chuyên viên nghiệp vụ";
 
   const departmentLabel =
     user.departmentCodes && user.departmentCodes.length > 0

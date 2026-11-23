@@ -1,12 +1,12 @@
 import { CaseWorkspace } from "@/components/case-workspace";
 import { EmptyState } from "@/components/states";
-import { requireUser } from "@/modules/auth/application/session";
+import { requireArea } from "@/modules/auth/application/session";
 import { getDb } from "@/modules/database/client";
 import { departments } from "@/modules/database/schema";
 import { inArray } from "drizzle-orm";
 
 export default async function Page() {
-  const user = await requireUser();
+  const user = await requireArea("workspace:access");
   let visibleDepartments: { id: string; name: string }[] = [];
   let departmentsAvailable = true;
 

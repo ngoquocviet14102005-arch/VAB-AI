@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AuthenticatedUser } from "@/modules/auth/domain/types";
-import { canUserViewDocument } from "./access-policy";
+import { canManageDocumentsOf, canUserViewDocument } from "./access-policy";
 
 const employee: AuthenticatedUser = {
   id: "user-1",
@@ -49,5 +49,27 @@ describe("document access policy", () => {
         permissions: []
       })
     ).toBe(true);
+  });
+});
+
+describe("canManageDocumentsOf", () => {
+  const manager: AuthenticatedUser = { ...employee, roles: ["MANAGER"] };
+
+  it("lets ADMIN manage any department's documents", () => {
+    expect(canManageDocumentsOf({ ...employee, roles: ["ADMIN"] }, "credit")).toBe(true);
+  });
+
+  it("limits managers to their own departments", () => {
+    expect(canManageDocumentsOf(manager, "operations")).toBe(true);
+    expect(canManageDocumentsOf(manager, "credit")).toBe(false);
+    expect(canManageDocumentsOf(manager, null)).toBe(false);
+  });
+
+  it("denies employees, auditors and system admins", () => {
+    expect(canManageDocumentsOf(employee, "operations")).toBe(false);
+    expect(canManageDocumentsOf({ ...employee, roles: ["AUDITOR"] }, "operations")).toBe(false);
+    expect(canManageDocumentsOf({ ...employee, roles: ["SYSTEM_ADMIN"] }, "operations")).toBe(
+      false
+    );
   });
 });

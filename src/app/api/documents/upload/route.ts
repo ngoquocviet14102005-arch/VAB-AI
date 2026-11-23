@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { DocumentManagementDeniedError } from "@/modules/documents/domain/access-policy";
 import { authorizeApi } from "@/modules/auth/application/api-authorization";
 import { uploadMetadataSchema } from "@/modules/files/domain/allowed-files";
 import {
@@ -17,13 +18,10 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   const originResult = verifyRequestOrigin(request);
   if (!originResult.valid) {
-    return NextResponse.json(
-      { error: "Forbidden: Invalid request origin." },
-      { status: 403 }
-    );
+    return NextResponse.json({ error: "Forbidden: Invalid request origin." }, { status: 403 });
   }
 
-  const authorization = await authorizeApi("admin:access");
+  const authorization = await authorizeApi("documents:manage");
   if ("response" in authorization) return authorization.response;
   const oversized = rejectOversizedUpload(request);
   if (oversized) return oversized;
@@ -65,6 +63,8 @@ export async function POST(request: Request) {
       { status: 201 }
     );
   } catch (error) {
+    if (error instanceof DocumentManagementDeniedError)
+      return NextResponse.json({ error: error.message }, { status: 403 });
     if (error instanceof FileValidationError)
       return NextResponse.json({ error: error.message, code: error.code }, { status: 415 });
     if (error instanceof DuplicateDocumentError)

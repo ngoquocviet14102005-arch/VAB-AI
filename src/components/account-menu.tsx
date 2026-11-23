@@ -21,6 +21,9 @@ export function formatUserRole(roles: string[]): string {
   if (roles.includes("ADMIN") || roles.includes("SYSTEM_ADMIN")) {
     return "Quản trị viên";
   }
+  if (roles.includes("AUDITOR")) {
+    return "Kiểm toán viên";
+  }
   if (roles.includes("MANAGER")) {
     return "Quản lý";
   }
@@ -144,7 +147,8 @@ export function AccountMenu({
       let isRevoked = false;
       if (response.ok && response.url) {
         try {
-          const currentOrigin = typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
+          const currentOrigin =
+            typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
           const parsed = new URL(response.url, currentOrigin);
           const isSameOrigin = parsed.origin === currentOrigin;
           const isExactLoginPath = parsed.pathname === "/login" || parsed.pathname === "/login/";
@@ -240,7 +244,12 @@ export function AccountMenu({
         }}
         className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)] hover:text-[var(--blue)] focus-visible:bg-[var(--surface-soft)] focus-visible:text-[var(--blue)] focus:outline-none"
       >
-        <SettingsIcon size={16} ariaLabel="" aria-hidden="true" className="text-[var(--text-secondary)] shrink-0" />
+        <SettingsIcon
+          size={16}
+          ariaLabel=""
+          aria-hidden="true"
+          className="text-[var(--text-secondary)] shrink-0"
+        />
         <span>Cài đặt</span>
       </button>
 
@@ -255,7 +264,12 @@ export function AccountMenu({
         onClick={handleLogout}
         className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--error)] transition hover:bg-[var(--error-bg)] focus-visible:bg-[var(--error-bg)] focus:outline-none disabled:opacity-50"
       >
-        <LogoutIcon size={16} ariaLabel="" aria-hidden="true" className="text-[var(--error)] shrink-0" />
+        <LogoutIcon
+          size={16}
+          ariaLabel=""
+          aria-hidden="true"
+          className="text-[var(--error)] shrink-0"
+        />
         <span>{loggingOut ? "Đang đăng xuất…" : "Đăng xuất"}</span>
       </button>
     </div>

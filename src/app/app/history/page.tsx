@@ -1,4 +1,4 @@
-import { requireUser } from "@/modules/auth/application/session";
+import { requireArea } from "@/modules/auth/application/session";
 import { HistoryWorkspace } from "@/components/history-workspace";
 
 export const metadata = {
@@ -6,6 +6,6 @@ export const metadata = {
 };
 
 export default async function HistoryPage() {
-  await requireUser();
+  await requireArea("workspace:access");
   return <HistoryWorkspace />;
 }

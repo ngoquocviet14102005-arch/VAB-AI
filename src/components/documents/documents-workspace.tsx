@@ -116,11 +116,14 @@ function formatBytes(bytes: number) {
 export function DocumentsWorkspace({
   initial,
   canManage,
+  manageableDepartmentIds = "ALL",
   databaseAvailable,
   directory
 }: {
   initial: { items: DocumentListItem[]; total: number };
   canManage: boolean;
+  /** Departments whose documents this user may change; "ALL" for ADMIN. Mirrors canManageDocumentsOf. */
+  manageableDepartmentIds?: string[] | "ALL";
   databaseAvailable: boolean;
   directory: Directory;
 }) {
@@ -435,7 +438,12 @@ export function DocumentsWorkspace({
         <DetailDrawer
           detail={selected}
           loading={detailLoading}
-          canManage={canManage}
+          canManage={
+            canManage &&
+            (manageableDepartmentIds === "ALL" ||
+              (!!selected?.document.ownerDepartmentId &&
+                manageableDepartmentIds.includes(selected.document.ownerDepartmentId)))
+          }
           directory={directory}
           hasNestedModal={Boolean(uploadOpen || newVersionFor)}
           onClose={closeDetail}
@@ -741,7 +749,11 @@ function Modal({
   }, [onClose]);
 
   useEffect(() => {
-    if (!openerRef.current && typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {
+    if (
+      !openerRef.current &&
+      typeof document !== "undefined" &&
+      document.activeElement instanceof HTMLElement
+    ) {
       openerRef.current = document.activeElement;
     }
   }, []);
@@ -776,12 +788,18 @@ function Modal({
         const last = items[items.length - 1];
 
         if (event.shiftKey) {
-          if (document.activeElement === first || !modalRef.current.contains(document.activeElement)) {
+          if (
+            document.activeElement === first ||
+            !modalRef.current.contains(document.activeElement)
+          ) {
             event.preventDefault();
             last.focus();
           }
         } else {
-          if (document.activeElement === last || !modalRef.current.contains(document.activeElement)) {
+          if (
+            document.activeElement === last ||
+            !modalRef.current.contains(document.activeElement)
+          ) {
             event.preventDefault();
             first.focus();
           }
@@ -810,7 +828,9 @@ function Modal({
             <p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#2588E8]">
               Tiếp nhận có kiểm soát
             </p>
-            <h2 id="controlled-intake-dialog-title" className="text-xl font-black text-[#102D5C]">{title}</h2>
+            <h2 id="controlled-intake-dialog-title" className="text-xl font-black text-[#102D5C]">
+              {title}
+            </h2>
           </div>
           <button
             onClick={handleClose}
@@ -859,8 +879,15 @@ function DetailDrawer({
   }, [onClose]);
 
   useEffect(() => {
-    if (!openerRef.current && typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {
-      if (document.activeElement !== document.body && !drawerRef.current?.contains(document.activeElement)) {
+    if (
+      !openerRef.current &&
+      typeof document !== "undefined" &&
+      document.activeElement instanceof HTMLElement
+    ) {
+      if (
+        document.activeElement !== document.body &&
+        !drawerRef.current?.contains(document.activeElement)
+      ) {
         openerRef.current = document.activeElement;
       }
     }
@@ -901,12 +928,18 @@ function DetailDrawer({
         const last = items[items.length - 1];
 
         if (event.shiftKey) {
-          if (document.activeElement === first || !drawerRef.current.contains(document.activeElement)) {
+          if (
+            document.activeElement === first ||
+            !drawerRef.current.contains(document.activeElement)
+          ) {
             event.preventDefault();
             last.focus();
           }
         } else {
-          if (document.activeElement === last || !drawerRef.current.contains(document.activeElement)) {
+          if (
+            document.activeElement === last ||
+            !drawerRef.current.contains(document.activeElement)
+          ) {
             event.preventDefault();
             first.focus();
           }
@@ -935,7 +968,9 @@ function DetailDrawer({
           aria-label="Đang tải chi tiết tài liệu"
         >
           <div className="flex items-center justify-between pb-2 border-b border-[#E7EFF7]">
-            <span className="text-xs font-semibold text-[#65758B]">Đang tải chi tiết tài liệu...</span>
+            <span className="text-xs font-semibold text-[#65758B]">
+              Đang tải chi tiết tài liệu...
+            </span>
             <button
               type="button"
               onClick={handleClose}
@@ -1002,7 +1037,10 @@ function DetailDrawer({
                 <ClassificationBadge value={detail.document.classification} />
                 {latest && <ProcessingBadge value={latest.processingStatus} />}
               </div>
-              <h2 id="document-detail-drawer-title" className="text-2xl font-semibold tracking-tight text-[#102D5C]">
+              <h2
+                id="document-detail-drawer-title"
+                className="text-2xl font-semibold tracking-tight text-[#102D5C]"
+              >
                 {detail.document.title}
               </h2>
               <p className="mt-1 text-sm text-[#65758B]">

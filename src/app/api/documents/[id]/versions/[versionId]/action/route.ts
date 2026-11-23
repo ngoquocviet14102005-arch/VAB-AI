@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { DocumentManagementDeniedError } from "@/modules/documents/domain/access-policy";
 import { authorizeApi } from "@/modules/auth/application/api-authorization";
 import { lifecycleActionSchema } from "@/modules/documents/application/schemas";
 import {
@@ -21,7 +22,7 @@ export async function POST(
     );
   }
 
-  const authorization = await authorizeApi("admin:access");
+  const authorization = await authorizeApi("documents:manage");
   if ("response" in authorization) return authorization.response;
   const parsed = lifecycleActionSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success)
@@ -38,6 +39,8 @@ export async function POST(
     }
     return NextResponse.json({ ok: true });
   } catch (error) {
+    if (error instanceof DocumentManagementDeniedError)
+      return NextResponse.json({ error: error.message }, { status: 403 });
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "The lifecycle action failed." },
       { status: 409 }

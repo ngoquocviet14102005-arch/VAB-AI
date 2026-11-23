@@ -28,6 +28,7 @@ import type { z } from "zod";
 import type { uploadMetadataSchema } from "@/modules/files/domain/allowed-files";
 import { findAuthorizedDuplicate, getAuthorizedDocument } from "./document-repository";
 import { processingFailureStatus } from "../domain/processing-jobs";
+import { canManageDocumentsOf, DocumentManagementDeniedError } from "../domain/access-policy";
 
 type UploadMetadata = z.infer<typeof uploadMetadataSchema>;
 
@@ -148,6 +149,16 @@ export async function ingestDocument(
   metadata: UploadMetadata,
   dependencies: { storage?: ObjectStorage; scanner?: FileScanner } = {}
 ) {
+  // Uploads are department-scoped for non-ADMIN managers: the target department, and for a new version the
+  // existing document's department, must both be ones this user manages.
+  if (!canManageDocumentsOf(user, metadata.departmentId)) throw new DocumentManagementDeniedError();
+  if (metadata.documentId) {
+    const existing = await getAuthorizedDocument(user, metadata.documentId);
+    if (existing && !canManageDocumentsOf(user, existing.document.ownerDepartmentId)) {
+      throw new DocumentManagementDeniedError();
+    }
+  }
+
   const storage = dependencies.storage ?? objectStorage;
   const scanner = dependencies.scanner ?? getFileScanner(storage);
   const file = await validateUploadedFile(fileInput);

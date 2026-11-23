@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { DocumentManagementDeniedError } from "@/modules/documents/domain/access-policy";
 import { authorizeApi } from "@/modules/auth/application/api-authorization";
 import { getAuthorizedDocument } from "@/modules/documents/application/document-repository";
 import { metadataUpdateSchema } from "@/modules/documents/application/schemas";
@@ -43,7 +44,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     );
   }
 
-  const authorization = await authorizeApi("admin:access");
+  const authorization = await authorizeApi("documents:manage");
   if ("response" in authorization) return authorization.response;
   const parsed = metadataUpdateSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid metadata." }, { status: 400 });
@@ -51,7 +52,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const { id } = await context.params;
     await updateDocumentMetadata(authorization.user, id, parsed.data);
     return NextResponse.json({ ok: true });
-  } catch {
+  } catch (error) {
+    if (error instanceof DocumentManagementDeniedError)
+      return NextResponse.json({ error: error.message }, { status: 403 });
     return NextResponse.json({ error: "Document not found." }, { status: 404 });
   }
 }

@@ -11,7 +11,9 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@/modules/auth/application/session", () => ({
-  requireUser: state.requireUser
+  requireUser: state.requireUser,
+  // Pages use requireArea; for these tests it behaves like requireUser (role routing is tested elsewhere).
+  requireArea: () => state.requireUser()
 }));
 vi.mock("@/modules/database/client", () => ({ getDb: state.getDb }));
 vi.mock("@/components/case-workspace", () => ({

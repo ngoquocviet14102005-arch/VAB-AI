@@ -60,13 +60,38 @@ describe("authentication sessions", () => {
     expect(result).toBeNull();
   });
 
+  it("grants MANAGER to department heads and AUDITOR from the auditor functional role", async () => {
+    vi.stubEnv("DATABASE_URL", "postgresql://fake:fake@localhost:5432/fake");
+    state.select
+      .mockReturnValueOnce(chain([{ id: user.id, active: true, sessionVersion: 1 }]))
+      .mockReturnValueOnce(chain([{ code: "EMPLOYEE" }]))
+      .mockReturnValueOnce(chain([{ code: "AUDITOR" }, { code: "CREDIT_APPROVER" }]))
+      .mockReturnValueOnce(chain([]))
+      .mockReturnValueOnce(chain([{ code: "DEPARTMENT_HEAD" }]));
+    const result = await validateSessionUser(user);
+    expect(result?.roles).toEqual(["EMPLOYEE", "AUDITOR", "MANAGER"]);
+  });
+
+  it("does not grant MANAGER for non-managerial positions", async () => {
+    vi.stubEnv("DATABASE_URL", "postgresql://fake:fake@localhost:5432/fake");
+    state.select
+      .mockReturnValueOnce(chain([{ id: user.id, active: true, sessionVersion: 1 }]))
+      .mockReturnValueOnce(chain([{ code: "EMPLOYEE" }]))
+      .mockReturnValueOnce(chain([{ code: "RELATIONSHIP_MANAGER" }]))
+      .mockReturnValueOnce(chain([]))
+      .mockReturnValueOnce(chain([{ code: "SPECIALIST" }]));
+    const result = await validateSessionUser(user);
+    expect(result?.roles).toEqual(["EMPLOYEE"]);
+  });
+
   it("refreshes roles immediately when user is demoted in database", async () => {
     vi.stubEnv("DATABASE_URL", "postgresql://fake:fake@localhost:5432/fake");
     state.select
       .mockReturnValueOnce(chain([{ id: user.id, active: true, sessionVersion: 1 }]))
       .mockReturnValueOnce(chain([{ code: "EMPLOYEE" }]))
       .mockReturnValueOnce(chain([]))
-      .mockReturnValueOnce(chain([{ id: "ops", code: "OPERATIONS" }]));
+      .mockReturnValueOnce(chain([{ id: "ops", code: "OPERATIONS" }]))
+      .mockReturnValueOnce(chain([])); // no managerial position
     const adminUser = { ...user, roles: ["ADMIN" as const] };
     const result = await validateSessionUser(adminUser);
     expect(result).not.toBeNull();
@@ -81,7 +106,8 @@ describe("authentication sessions", () => {
       .mockReturnValueOnce(chain([{ id: "user-sysadmin", active: true, sessionVersion: 1 }]))
       .mockReturnValueOnce(chain([]))
       .mockReturnValueOnce(chain([{ code: "SYSTEM_ADMIN" }]))
-      .mockReturnValueOnce(chain([])); // userDepartments is empty for sysadmin
+      .mockReturnValueOnce(chain([])) // userDepartments is empty for sysadmin
+      .mockReturnValueOnce(chain([])); // no position
     const sysadminUser = {
       ...user,
       id: "user-sysadmin",
@@ -102,7 +128,8 @@ describe("authentication sessions", () => {
       .mockReturnValueOnce(chain([{ id: "user-v2-only", active: true, sessionVersion: 1 }]))
       .mockReturnValueOnce(chain([])) // userRoles
       .mockReturnValueOnce(chain([{ code: "RELATIONSHIP_MANAGER" }])) // userFunctionalRoleAssignments
-      .mockReturnValueOnce(chain([])); // userDepartments empty
+      .mockReturnValueOnce(chain([])) // userDepartments empty
+      .mockReturnValueOnce(chain([{ code: "SPECIALIST" }])); // V2 position, not managerial
     const v2User = {
       ...user,
       id: "user-v2-only",
