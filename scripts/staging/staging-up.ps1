@@ -39,8 +39,9 @@ if ($Funnel) {
     $m = Select-String -Path "$state\funnel.txt" -Pattern 'https://[a-z0-9.-]+\.ts\.net' -EA 0 | Select-Object -First 1
     if ($m) { $url = $m.Matches[0].Value }
   }
-  if (-not $url) { throw 'Tailscale Funnel URL not found (is Tailscale logged in and Funnel enabled?)' }
-} else {
+  if (-not $url) { Write-Host 'Tailscale Funnel khong khoi dong duoc (mang co the dang chan Tailscale). Chuyen sang Cloudflare quick tunnel: link se KHAC link co dinh.' }
+}
+if (-not $url) {
   $tlog = "$state\tunnel.log"; Remove-Item $tlog -EA 0
   $tun = Start-Process 'C:\Program Files (x86)\cloudflared\cloudflared.exe' -ArgumentList 'tunnel', '--no-autoupdate', '--url', "http://127.0.0.1:$Port" -WindowStyle Hidden -PassThru -RedirectStandardError $tlog -RedirectStandardOutput "$state\tunnel.out"
   for ($i = 0; $i -lt 30 -and -not $url; $i++) {

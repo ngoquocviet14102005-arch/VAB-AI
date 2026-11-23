@@ -44,6 +44,7 @@ Set-Clipboard $url
 Write-Host ''
 if ($ok) { Write-Host 'STAGING ĐÃ CHẠY' -ForegroundColor Green } else { Write-Host 'Đường hầm chưa phản hồi, thử mở lại link sau ít phút.' -ForegroundColor Yellow }
 Write-Host "Link (đã chép vào clipboard): $url" -ForegroundColor Green
+if ($url -notmatch '\.ts\.net') { Write-Host 'LƯU Ý: mạng hiện tại chặn Tailscale nên đây là link TẠM (đổi mỗi lần chạy), không phải link cố định maycuango.tail36a5b7.ts.net. Muốn dùng link cố định, kết nối mạng khác (ví dụ điện thoại phát Wi-Fi) rồi chạy lại.' -ForegroundColor Yellow }
 Write-Host "Mật khẩu từng tài khoản: $state\credentials.txt"
 Write-Host 'Để máy bật và ĐỪNG tắt tiến trình. Tắt staging bằng shortcut "Dừng VAB Staging".'
 Start-Process $url
