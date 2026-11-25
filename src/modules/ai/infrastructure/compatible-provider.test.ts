@@ -64,6 +64,7 @@ describe("CompatibleLlmProvider against a gateway that ignores response_format",
     process.env.AI_BASE_URL = "https://gateway.example.test/v1";
     process.env.AI_API_KEY = "synthetic-test-key";
     process.env.AI_STREAMING = "false";
+    process.env.AI_RETRY_DELAYS_MS = "0,0";
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -73,7 +74,8 @@ describe("CompatibleLlmProvider against a gateway that ignores response_format",
       "AI_MODEL",
       "AI_BASE_URL",
       "AI_API_KEY",
-      "AI_STREAMING"
+      "AI_STREAMING",
+      "AI_RETRY_DELAYS_MS"
     ])
       delete process.env[key];
   });
@@ -119,5 +121,57 @@ describe("CompatibleLlmProvider against a gateway that ignores response_format",
       new CompatibleLlmProvider().complete({ messages: [{ role: "user", content: "Q" }] })
     ).rejects.toThrow("PROVIDER_STRUCTURED_OUTPUT_INVALID");
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries a transient gateway outage on the same model", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(new Response(null, { status: 429 }))
+      .mockResolvedValueOnce(completion(JSON.stringify(valid)));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await new CompatibleLlmProvider().complete({
+      messages: [{ role: "user", content: "Q" }]
+    });
+    expect(JSON.parse(result.text)).toEqual(valid);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("gives up after the bounded retries during a sustained outage", async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => new Response(null, { status: 503 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      new CompatibleLlmProvider().complete({ messages: [{ role: "user", content: "Q" }] })
+    ).rejects.toThrow("PROVIDER_UNAVAILABLE");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not retry authentication failures", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 401 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      new CompatibleLlmProvider().complete({ messages: [{ role: "user", content: "Q" }] })
+    ).rejects.toThrow("PROVIDER_AUTH_FAILED");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries a dropped stream without streaming", async () => {
+    process.env.AI_STREAMING = "true";
+    const partial = { choices: [{ delta: { content: "{" } }] };
+    const dropped = new Response(`data: ${JSON.stringify(partial)}\n\n`, {
+      status: 200,
+      headers: { "content-type": "text/event-stream" }
+    });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(dropped)
+      .mockResolvedValueOnce(completion(JSON.stringify(valid)));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await new CompatibleLlmProvider().complete({
+      messages: [{ role: "user", content: "Q" }]
+    });
+    expect(JSON.parse(result.text)).toEqual(valid);
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1].body)).stream).toBe(true);
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1].body)).stream).toBeUndefined();
   });
 });

@@ -45,7 +45,7 @@ const followUpTransform =
 const attachmentAction =
   /\b(tom tat|summari[sz]e|giai thich|explain|trich xuat|extract|so sanh|compare|phan tich|analy[sz]e|dich|translate|viet lai|rewrite)\b/i;
 const internalGuidance =
-  /\b(quy trinh|quy dinh|chinh sach|noi bo|sop|policy|procedure|regulation|approved guidance|approved procedure|approved handling|internal guidance|identity evidence|xac minh danh tinh|tai lieu phe duyet|theo tai lieu|nhan vien (can|phai|nen)|what should staff|xu ly the nao|huong dan nghiep vu|kiem tra quy dinh)\b/i;
+  /\b(quy trinh|quy dinh|chinh sach|noi bo|sop|policy|procedure|regulation|approved guidance|approved procedure|approved handling|internal guidance|identity evidence|xac minh danh tinh|tai lieu phe duyet|theo tai lieu|nhan vien (can|phai|nen)|what should staff|xu ly the nao|huong dan nghiep vu|kiem tra quy dinh|cac buoc|buoc (xu ly|thuc hien)|thu tuc|dieu kien (de|mo|cap|vay|ap dung)|ho so (can|gom|mo|giai ngan|vay|de nghi)|bieu phi|muc phi|phi (dich vu|chuyen|thuong nien|giao dich)|han muc|thong tu|nghi dinh|quyet dinh|cong van|cam nang|huong dan (su dung|thuc hien|quy trinh)|vab direct|ibank|giai ngan|bao lanh|thu ho|chung chi tien gui|mau bieu|phu luc|dieu khoan)\b/i;
 const generalWork =
   /\b(viet lai|rewrite|dich|translate|tom tat|summari[sz]e|soan|draft|email|tin nhan|message|brainstorm|y tuong|cau truc|structure|ghi chu|notes|giai thich|explain|khai niem|concept|thuat ngu|terminology)\b/i;
 const caseDiscussion =

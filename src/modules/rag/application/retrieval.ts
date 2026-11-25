@@ -44,6 +44,8 @@ export class DeterministicReranker implements Reranker {
 export function minimumVectorSimilarity(providerName: string) {
   if (providerName === "fake") return 0.12;
   if (providerName === "gemini") return 0.7;
+  // multilingual-e5 cosine scores are compressed into roughly 0.7-0.9.
+  if (providerName === "local") return 0.8;
   return 0.35;
 }
 export function fuse(lexical: Source[], vector: Source[], k = 60): Source[] {
@@ -63,7 +65,8 @@ export function scopedChunks(user: AuthenticatedUser, external: boolean) {
     d.effective_at as "effectiveAt",
     c.page_number as "pageNumber",c.sheet_name as "sheetName",c.section,c.heading,
     d.tags,d.external_ai_processing_allowed as "externalAllowed",
-    c.embedding,c.embedding_status,c.embedding_model,c.embedding_provider,c.embedding_hash
+    c.embedding,c.embedding_status,c.embedding_model,c.embedding_provider,c.embedding_hash,
+    c.search_vector as "searchVector",d.title_vector as "titleVector"
     from documents d join document_versions v on v.document_id=d.id
     join document_chunks c on c.document_version_id=v.id and c.document_id=d.id
     left join departments dep on dep.id=d.owner_department_id
@@ -115,8 +118,8 @@ export async function retrieve(
         ? []
         : await getDb().execute<Source & Record<string, unknown>>(sql`
       with eligible as materialized (${base})
-      select *,ts_rank_cd(to_tsvector('simple',title || ' ' || content),to_tsquery('simple',${queryText})) as score
-      from eligible where to_tsvector('simple',title || ' ' || content) @@ to_tsquery('simple',${queryText})
+      select *,ts_rank_cd("searchVector" || "titleVector",to_tsquery('simple',vab_fold(${queryText}))) as score
+      from eligible where ("searchVector" || "titleVector") @@ to_tsquery('simple',vab_fold(${queryText}))
       order by score desc,id limit ${config.candidates}`);
 
     if (options.mode !== "lexical")
@@ -287,24 +290,25 @@ export async function revalidateSources(
   const { authorized } = await authorizeCandidates(candidateSources, user);
   const authorizedIds = new Set(authorized.map((a) => a.id));
 
-  return sources.every((s) =>
-    authorizedIds.has(s.id) &&
-    rows.some(
-      (row) =>
-        row.id === s.id &&
-        row.documentId === s.documentId &&
-        row.documentVersionId === s.documentVersionId &&
-        row.title === s.title &&
-        row.version === s.version &&
-        row.classification === s.classification &&
-        row.documentType === s.documentType &&
-        new Date(row.effectiveAt ?? 0).getTime() === new Date(s.effectiveAt ?? 0).getTime() &&
-        row.pageNumber === s.pageNumber &&
-        row.sheetName === s.sheetName &&
-        row.section === s.section &&
-        row.heading === s.heading &&
-        row.externalAllowed === s.externalAllowed &&
-        row.content.startsWith(s.content)
-    )
+  return sources.every(
+    (s) =>
+      authorizedIds.has(s.id) &&
+      rows.some(
+        (row) =>
+          row.id === s.id &&
+          row.documentId === s.documentId &&
+          row.documentVersionId === s.documentVersionId &&
+          row.title === s.title &&
+          row.version === s.version &&
+          row.classification === s.classification &&
+          row.documentType === s.documentType &&
+          new Date(row.effectiveAt ?? 0).getTime() === new Date(s.effectiveAt ?? 0).getTime() &&
+          row.pageNumber === s.pageNumber &&
+          row.sheetName === s.sheetName &&
+          row.section === s.section &&
+          row.heading === s.heading &&
+          row.externalAllowed === s.externalAllowed &&
+          row.content.startsWith(s.content)
+      )
   );
 }

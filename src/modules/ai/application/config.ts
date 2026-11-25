@@ -17,7 +17,9 @@ export function aiConfig() {
         .enum(["true", "false"])
         .default("false")
         .transform((v) => v === "true"),
-      embeddingProvider: z.enum(["fake", "compatible", "openai", "gemini"]).default("fake"),
+      embeddingProvider: z
+        .enum(["fake", "compatible", "openai", "gemini", "local"])
+        .default("fake"),
       model: z.string().default("deterministic-grounded-v1"),
       defaultModel: z.string().optional(),
       premiumModel: z.string().optional(),
@@ -36,7 +38,18 @@ export function aiConfig() {
       timeoutMs: z.coerce.number().int().min(1000).max(120000).default(45000),
       chatRate: z.coerce.number().int().min(1).max(1000).default(20),
       attachmentRate: z.coerce.number().int().min(1).max(100).default(10),
-      embeddingRate: z.coerce.number().int().min(1).max(1000).default(60)
+      embeddingRate: z.coerce.number().int().min(1).max(1000).default(60),
+      // Waits (ms) before each same-model retry of a transient provider failure (503, timeout, cut stream).
+      retryDelaysMs: z
+        .string()
+        .default("1000,3000")
+        .transform((v) =>
+          v
+            .split(",")
+            .map((part) => Number(part.trim()))
+            .filter((n) => Number.isInteger(n) && n >= 0 && n <= 30_000)
+            .slice(0, 4)
+        )
     })
     .parse({
       provider: process.env.AI_PROVIDER,
@@ -62,7 +75,8 @@ export function aiConfig() {
       timeoutMs: process.env.AI_TIMEOUT_MS,
       chatRate: process.env.AI_CHAT_RATE,
       attachmentRate: process.env.AI_ATTACHMENT_RATE,
-      embeddingRate: process.env.AI_EMBEDDING_RATE
+      embeddingRate: process.env.AI_EMBEDDING_RATE,
+      retryDelaysMs: process.env.AI_RETRY_DELAYS_MS
     });
   const tieredExplicit = Boolean(
     process.env.AI_DEFAULT_MODEL ||

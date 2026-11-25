@@ -47,7 +47,7 @@ describe("provider transport", () => {
 
   it("rejects an interrupted provider stream instead of trusting partial output", async () => {
     const response = streamResponse(['data: {"choices":[{"delta":{"content":"partial"}}]}\n\n']);
-    await expect(readCompletionStream(response)).rejects.toThrow("PROVIDER_INCOMPLETE_RESPONSE");
+    await expect(readCompletionStream(response)).rejects.toThrow("PROVIDER_STREAM_TRUNCATED");
   });
 
   it("assembles typed Responses API SSE events and captures usage", async () => {

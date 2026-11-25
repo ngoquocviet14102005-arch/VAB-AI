@@ -402,7 +402,9 @@ node .next\standalone\server.js
 
 Cổng như `api.stali.vn` chấp nhận tham số `response_format: json_schema` nhưng không thực thi, nên câu trả lời không khớp schema của ứng dụng và mọi câu hỏi bị từ chối an toàn. `CompatibleLlmProvider` (`src/modules/ai/infrastructure/providers.ts`) xử lý như sau: (1) thêm schema và yêu cầu "chỉ trả một đối tượng JSON, mọi gợi ý phải kèm `citationId`" vào system prompt; (2) trích JSON khỏi code fence/lời dẫn rồi kiểm bằng `answerSchema`; (3) nếu sai thì thử lại đúng một lần kèm lượt sửa lỗi; (4) vẫn sai thì ném `PROVIDER_STRUCTURED_OUTPUT_INVALID` (từ chối an toàn). Test: `src/modules/ai/infrastructure/compatible-provider.test.ts`. Cấu hình: `AI_PROVIDER=compatible`, `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` đúng tên model của cổng.
 
-Đo thực tế ngày 21/11/2026 (12 câu hỏi, pipeline thật, dữ liệu staging; mẫu nhỏ, chỉ mang tính tham khảo): stali `gemini-3.8-flash` hoàn tất 10/12, thời gian trung vị ~14 giây, chậm nhất 45 giây (bị hủy do hết thời gian); Gemini gọi trực tiếp hoàn tất 11/12, trung vị ~2,3 giây, chậm nhất ~5,9 giây. Staging mặc định dùng Gemini trực tiếp.
+Đo thực tế ngày 21/11/2026 (12 câu hỏi, pipeline thật, dữ liệu staging; mẫu nhỏ, chỉ mang tính tham khảo): stali `gemini-3.8-flash` hoàn tất 10/12, thời gian trung vị ~14 giây, chậm nhất 45 giây (bị hủy do hết thời gian); Gemini gọi trực tiếp hoàn tất 11/12, trung vị ~2,3 giây, chậm nhất ~5,9 giây.
+
+Từ ngày 23/11/2026 **staging mặc định dùng stali** cho chat (embedding vẫn gọi Gemini trực tiếp); thêm `-GeminiDirect` để gọi Gemini trực tiếp. Cả hai provider đều tự thử lại lỗi tạm thời (5xx, hết thời gian, luồng bị cắt; với stali thêm cả 429) trên cùng model, chờ theo `AI_RETRY_DELAYS_MS` (mặc định `1000,3000` ms); luồng bị cắt được thử lại không stream. Gemini trực tiếp sau đó còn chuyển sang model dự phòng; stali không có model dự phòng. Mã lỗi thật được ghi vào log server và nhật ký kiểm toán (`AI_PROVIDER_FAILURE`, trường `reason`).
 
 ### 4.7. Staging nhanh trên máy cá nhân (Tailscale Funnel)
 
@@ -411,10 +413,10 @@ Chỉ để thử nội bộ, **không phải môi trường production**. Scrip
 | Script | Việc làm |
 | :--- | :--- |
 | `start-staging.ps1` (shortcut Desktop "Chay VAB Staging") | Bật PostgreSQL 15432 nếu tắt, build nếu thiếu, chạy `staging-up.ps1 -Funnel`, in link, mở file mật khẩu |
-| `staging-up.ps1` | Tạo CSDL riêng `vab_staging`, migrate, seed, đặt **mật khẩu ngẫu nhiên từng tài khoản** (`.staging/credentials.txt`, gitignore), embedding thật; chạy bản standalone `NODE_ENV=production`, `CSP_ENFORCE=true`, `ENABLE_DEMO_AUTH=false`; `-Funnel` dùng Tailscale Funnel (link cố định), mặc định Cloudflare quick tunnel (link ngẫu nhiên); `-Stali` dùng stali thay Gemini |
+| `staging-up.ps1` | Tạo CSDL riêng `vab_staging`, migrate, seed, đặt **mật khẩu ngẫu nhiên từng tài khoản** (`.staging/credentials.txt`, gitignore), embedding thật; chạy bản standalone `NODE_ENV=production`, `CSP_ENFORCE=true`, `ENABLE_DEMO_AUTH=false`; `-Funnel` dùng Tailscale Funnel (link cố định), mặc định Cloudflare quick tunnel (link ngẫu nhiên); mặc định chat qua stali, `-GeminiDirect` gọi Gemini trực tiếp |
 | `staging-down.ps1` / `stop-staging.ps1` | Dừng app và tunnel |
 
-Điều kiện: Tailscale đã đăng nhập và Funnel được bật cho tailnet (`tailscale funnel --bg 3000`); `GEMINI_API_KEY` (và `AI_API_KEY` nếu dùng `-Stali`) điền trong `.env.local`, script chỉ đọc đúng các tên này. `APP_URL` bắt buộc trùng URL công khai (kiểm tra nguồn gốc yêu cầu), nên script dựng URL trước khi chạy ứng dụng. Máy phải bật và không ngủ thì link mới hoạt động. Dữ liệu vẫn là dữ liệu mẫu; nội dung câu hỏi và đoạn tài liệu mẫu được gửi tới Google Gemini (hoặc stali).
+Điều kiện: Tailscale đã đăng nhập và Funnel được bật cho tailnet (`tailscale funnel --bg 3000`); `GEMINI_API_KEY` và `AI_API_KEY` (khóa stali; không cần nếu dùng `-GeminiDirect`) điền trong `.env.local`, script chỉ đọc đúng các tên này. `APP_URL` bắt buộc trùng URL công khai (kiểm tra nguồn gốc yêu cầu), nên script dựng URL trước khi chạy ứng dụng. Máy phải bật và không ngủ thì link mới hoạt động. Dữ liệu vẫn là dữ liệu mẫu; nội dung câu hỏi và đoạn tài liệu mẫu được gửi tới Google Gemini (hoặc stali).
 
 ## 5. Dọn dẹp, Rollback & Xử lý sự cố thường gặp
 

@@ -36,7 +36,8 @@ function historicalScope(user: AuthenticatedUser) {
     v.processing_status as "processingStatus",d.owner_id as "ownerId",d.effective_at as "effectiveAt",
     c.page_number as "pageNumber",c.sheet_name as "sheetName",c.section,c.heading,
     d.owner_department_id as "departmentId",dep.name as department,d.tags,
-    d.external_ai_processing_allowed as "externalAllowed",c.embedding,c.embedding_status,c.embedding_model,c.embedding_provider,c.embedding_hash
+    d.external_ai_processing_allowed as "externalAllowed",c.embedding,c.embedding_status,c.embedding_model,c.embedding_provider,c.embedding_hash,
+    c.search_vector as "searchVector",d.title_vector as "titleVector"
     from documents d join document_versions v on v.document_id=d.id
     join document_chunks c on c.document_version_id=v.id and c.document_id=d.id
     left join departments dep on dep.id=d.owner_department_id
@@ -96,8 +97,8 @@ export async function searchKnowledge(
     input.mode === "vector"
       ? []
       : await getDb().execute<Row>(sql`with eligible as materialized (${base})
-        select *,ts_rank_cd(to_tsvector('simple',title || ' ' || content),to_tsquery('simple',${queryText})) as score
-        from eligible where to_tsvector('simple',title || ' ' || content) @@ to_tsquery('simple',${queryText})
+        select *,ts_rank_cd("searchVector" || "titleVector",to_tsquery('simple',vab_fold(${queryText}))) as score
+        from eligible where ("searchVector" || "titleVector") @@ to_tsquery('simple',vab_fold(${queryText}))
         order by score desc,id limit ${Math.max(config.candidates, input.page * input.pageSize)}`);
   let vector: Row[] = [];
   if (input.mode !== "lexical") {
@@ -140,7 +141,9 @@ export async function searchKnowledge(
   const ranked =
     input.mode === "hybrid"
       ? fuse(authorizedLexical, authorizedVector)
-      : new DeterministicReranker().rank(input.mode === "lexical" ? authorizedLexical : authorizedVector);
+      : new DeterministicReranker().rank(
+          input.mode === "lexical" ? authorizedLexical : authorizedVector
+        );
   const start = (input.page - 1) * input.pageSize;
   const page = ranked.slice(start, start + input.pageSize) as Row[];
   await auditService.record({

@@ -46,6 +46,8 @@ async function requestProvider(
       if (response.status === 408 || response.status === 504)
         throw new ProviderTransportError("PROVIDER_TIMEOUT");
       if (response.status === 429) throw new ProviderTransportError("PROVIDER_RATE_LIMITED");
+      // 402: the provider account is out of credit/quota (e.g. stali "balance_depleted"). Not retryable.
+      if (response.status === 402) throw new ProviderTransportError("PROVIDER_BALANCE_DEPLETED");
       if (response.status >= 500) throw new ProviderTransportError("PROVIDER_UNAVAILABLE");
       throw new ProviderTransportError("PROVIDER_REQUEST_FAILED");
     }
@@ -156,7 +158,13 @@ export async function readCompletionStream(
   }
   try {
     while (!done) {
-      const item = await reader.read();
+      let item: Awaited<ReturnType<typeof reader.read>>;
+      try {
+        item = await reader.read();
+      } catch (error) {
+        if (error instanceof Error && error.name === "AbortError") throw error;
+        throw new ProviderTransportError("PROVIDER_STREAM_TRUNCATED");
+      }
       if (item.done) break;
       bytes += item.value.byteLength;
       if (bytes > MAX_RESPONSE_BYTES) throw new Error("PROVIDER_RESPONSE_TOO_LARGE");
@@ -167,7 +175,9 @@ export async function readCompletionStream(
         buffer = buffer.slice(end + 2);
       }
     }
-    if (!done || !finished || !text) throw new Error("PROVIDER_INCOMPLETE_RESPONSE");
+    // Closed before a stop/[DONE]: a dropped connection rather than a model decision, so callers may retry.
+    if (!done || !finished) throw new ProviderTransportError("PROVIDER_STREAM_TRUNCATED");
+    if (!text) throw new Error("PROVIDER_INCOMPLETE_RESPONSE");
     return { text, usage };
   } finally {
     await reader.cancel();
@@ -298,7 +308,13 @@ export async function readGeminiStream(
   }
   try {
     while (!finished) {
-      const item = await reader.read();
+      let item: Awaited<ReturnType<typeof reader.read>>;
+      try {
+        item = await reader.read();
+      } catch (error) {
+        if (error instanceof Error && error.name === "AbortError") throw error;
+        throw new ProviderTransportError("PROVIDER_STREAM_TRUNCATED");
+      }
       if (item.done) break;
       bytes += item.value.byteLength;
       if (bytes > MAX_RESPONSE_BYTES) throw new Error("PROVIDER_RESPONSE_TOO_LARGE");
@@ -309,7 +325,10 @@ export async function readGeminiStream(
         buffer = buffer.slice(end + 2);
       }
     }
-    if (!finished || !text) throw new Error("PROVIDER_INCOMPLETE_RESPONSE");
+    // The connection closed before Gemini sent a finish reason: a dropped stream (seen under provider load),
+    // not a model decision, so callers may retry it.
+    if (!finished) throw new ProviderTransportError("PROVIDER_STREAM_TRUNCATED");
+    if (!text) throw new Error("PROVIDER_INCOMPLETE_RESPONSE");
     return { text, usage, modelVersion };
   } finally {
     await reader.cancel();

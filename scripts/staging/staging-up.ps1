@@ -1,8 +1,11 @@
 # Staging on this machine: production build + own database + random passwords + public HTTPS URL.
 # URL: -Funnel = Tailscale Funnel (fixed address), otherwise Cloudflare quick tunnel (random address).
 # Prereqs: native PostgreSQL on 15432 running, .next/standalone built (npm run build),
-# GEMINI_API_KEY (and AI_API_KEY with -Stali) filled in .env.local (only those names are read).
-param([switch]$SkipDbSetup, [switch]$Stali, [switch]$Funnel, [int]$Port = 3000)
+# Chat AI: stali (api.stali.vn, OpenAI-compatible) by default; -GeminiDirect calls Gemini directly instead.
+# Embeddings always use Gemini directly. Needs GEMINI_API_KEY and, for stali, AI_API_KEY in .env.local
+# (only those names are read). -Stali is still accepted and is now the default.
+param([switch]$SkipDbSetup, [switch]$Stali, [switch]$GeminiDirect, [switch]$Funnel, [int]$Port = 3000)
+$useStali = -not $GeminiDirect
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 Set-Location $repo
@@ -10,7 +13,7 @@ $state = Join-Path $repo '.staging'; New-Item -ItemType Directory -Force $state 
 $dbUrl = 'postgresql://vab_test_runner:SyntheticDevOnly!2026@127.0.0.1:15432/vab_staging'
 
 # secrets for AI come from .env.local, only these names
-$allowed = if ($Stali) { 'GEMINI_API_KEY', 'AI_API_KEY' } else { 'GEMINI_API_KEY' }
+$allowed = if ($useStali) { 'GEMINI_API_KEY', 'AI_API_KEY' } else { 'GEMINI_API_KEY' }
 $secrets = @{}
 foreach ($l in Get-Content "$repo\.env.local") { if ($l -match '^(GEMINI_API_KEY|AI_API_KEY)=(.+)$') { $secrets[$Matches[1]] = $Matches[2].Trim() } }
 foreach ($k in $allowed) { if (-not $secrets[$k]) { throw "$k is empty in .env.local (staging runs real AI)" } }
@@ -21,7 +24,8 @@ if (-not $SkipDbSetup) {
   npm run db:migrate; if ($LASTEXITCODE) { throw 'step failed: npm run db:migrate' }
   npm run db:seed:all; if ($LASTEXITCODE) { throw 'step failed: npm run db:seed:all' }
   node scripts/staging/rotate-passwords.mjs "$state\credentials.txt"; if ($LASTEXITCODE) { throw 'step failed: rotate-passwords' }
-  $env:EMBEDDING_PROVIDER = 'gemini'; $env:EMBEDDING_MODEL = 'gemini-embedding-2'; $env:EMBEDDING_DIMENSION = '1536'
+  $env:EMBEDDING_PROVIDER = 'local'; $env:EMBEDDING_MODEL = 'intfloat/multilingual-e5-small'; $env:EMBEDDING_DIMENSION = '1536'; $env:AI_EMBEDDING_RATE = '1000'
+$env:EMBEDDING_PYTHON_PATH = "$repo\.venv-docling\Scripts\python.exe"; $env:EMBEDDING_WORKER_SCRIPT = "$repo\scripts\embed\embed_worker.py"
   $env:LIVE_AI_ENABLED = 'true'; $env:GEMINI_API_KEY = $secrets['GEMINI_API_KEY']
   npm run embed:backfill; if ($LASTEXITCODE) { throw 'step failed: npm run embed:backfill' }
 }
@@ -59,8 +63,9 @@ $env:AUTH_SECRET = [Convert]::ToBase64String((1..32 | ForEach-Object { Get-Rando
 $env:STORAGE_SIGNING_SECRET = [Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 } | ForEach-Object { [byte]$_ }))
 $env:APP_URL = $url; $env:NEXT_PUBLIC_APP_URL = $url; $env:CSP_ENFORCE = 'true'; $env:ENABLE_DEMO_AUTH = 'false'
 $env:AUTH_COOKIE_NAME = 'vab_session'; $env:AUTH_SESSION_HOURS = '8'; $env:NEXT_TELEMETRY_DISABLED = '1'
-if ($Stali) { $env:AI_PROVIDER = 'compatible'; $env:AI_MODEL = 'gemini-3.8-flash'; $env:AI_BASE_URL = 'https://api.stali.vn/v1'; $env:AI_API_KEY = $secrets['AI_API_KEY'] } else { $env:AI_PROVIDER = 'gemini' }
-$env:EMBEDDING_PROVIDER = 'gemini'; $env:EMBEDDING_MODEL = 'gemini-embedding-2'; $env:EMBEDDING_DIMENSION = '1536'
+if ($useStali) { $env:AI_PROVIDER = 'compatible'; $env:AI_MODEL = 'gemini-3.8-flash'; $env:AI_BASE_URL = 'https://api.stali.vn/v1'; $env:AI_API_KEY = $secrets['AI_API_KEY'] } else { $env:AI_PROVIDER = 'gemini' }
+$env:EMBEDDING_PROVIDER = 'local'; $env:EMBEDDING_MODEL = 'intfloat/multilingual-e5-small'; $env:EMBEDDING_DIMENSION = '1536'; $env:AI_EMBEDDING_RATE = '1000'
+$env:EMBEDDING_PYTHON_PATH = "$repo\.venv-docling\Scripts\python.exe"; $env:EMBEDDING_WORKER_SCRIPT = "$repo\scripts\embed\embed_worker.py"
 $env:LIVE_AI_ENABLED = 'true'; $env:GEMINI_API_KEY = $secrets['GEMINI_API_KEY']
 $srv = Start-Process node -ArgumentList 'server.js' -WorkingDirectory $sa -WindowStyle Hidden -PassThru -RedirectStandardOutput "$state\server.out.log" -RedirectStandardError "$state\server.err.log"
 "$(if ($tun) { $tun.Id }),$($srv.Id)" | Set-Content "$state\pids.txt"

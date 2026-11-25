@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { LlmMessage, LlmProvider } from "../application/contracts";
 import type { EmbeddingProvider } from "@/modules/rag/application/contracts";
 import { aiConfig } from "../application/config";
+import { embedLocally } from "./local-embedding";
 import {
   geminiRequest,
   openAiRequest,
@@ -166,7 +167,8 @@ export function isGeminiFallbackEligible(error: unknown) {
       "PROVIDER_RATE_LIMITED",
       "PROVIDER_TIMEOUT",
       "PROVIDER_UNAVAILABLE",
-      "PROVIDER_NETWORK_FAILED"
+      "PROVIDER_NETWORK_FAILED",
+      "PROVIDER_STREAM_TRUNCATED"
     ].includes(error.code)
   );
 }
@@ -174,8 +176,52 @@ export function isGeminiFallbackEligible(error: unknown) {
 function isGeminiPrimaryRetryable(error: unknown) {
   return (
     error instanceof ProviderTransportError &&
-    ["PROVIDER_TIMEOUT", "PROVIDER_UNAVAILABLE", "PROVIDER_NETWORK_FAILED"].includes(error.code)
+    [
+      "PROVIDER_TIMEOUT",
+      "PROVIDER_UNAVAILABLE",
+      "PROVIDER_NETWORK_FAILED",
+      "PROVIDER_STREAM_TRUNCATED"
+    ].includes(error.code)
   );
+}
+
+/** Transient failures worth retrying behind an OpenAI-compatible gateway such as stali (no fallback model). */
+function isTransientGatewayError(error: unknown) {
+  return (
+    error instanceof ProviderTransportError &&
+    [
+      "PROVIDER_RATE_LIMITED",
+      "PROVIDER_TIMEOUT",
+      "PROVIDER_UNAVAILABLE",
+      "PROVIDER_NETWORK_FAILED",
+      "PROVIDER_STREAM_TRUNCATED"
+    ].includes(error.code)
+  );
+}
+
+/** Waits before a retry; rejects at once if the request is cancelled meanwhile. */
+function retryDelay(ms: number, signal?: AbortSignal) {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason);
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason);
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+function providerErrorCode(error: unknown) {
+  return error instanceof ProviderTransportError
+    ? error.code
+    : error instanceof Error
+      ? error.message.slice(0, 80)
+      : "UNKNOWN";
 }
 export class CompatibleEmbeddingProvider implements EmbeddingProvider {
   readonly name = "compatible";
@@ -229,6 +275,30 @@ export class OpenAiEmbeddingProvider implements EmbeddingProvider {
   }
 }
 
+export class LocalEmbeddingProvider implements EmbeddingProvider {
+  readonly name = "local";
+  readonly external = false;
+  async embed(
+    texts: string[],
+    signal?: AbortSignal,
+    options?: { purpose?: "query" | "document"; title?: string }
+  ) {
+    const model = aiConfig().embeddingModel;
+    // multilingual-e5 expects "query: " / "passage: " prefixes.
+    const prepared = texts.map((text) =>
+      options?.purpose === "document"
+        ? `passage: ${options.title ? `${options.title} | ` : ""}${text}`
+        : `query: ${text}`
+    );
+    const vectors: number[][] = [];
+    for (let index = 0; index < prepared.length; index += 16) {
+      signal?.throwIfAborted();
+      const batch = await embedLocally(model, prepared.slice(index, index + 16));
+      for (const vector of batch) vectors.push(validateVector(vector));
+    }
+    return { model, vectors };
+  }
+}
 export class GeminiEmbeddingProvider implements EmbeddingProvider {
   readonly name = "gemini";
   readonly external = true;
@@ -360,10 +430,40 @@ export function extractAnswerJson(text: string) {
 export class CompatibleLlmProvider implements LlmProvider {
   readonly name: string = "compatible";
   readonly external: boolean = true;
+  /**
+   * Sends one request, retrying transient gateway failures (5xx, timeouts, 429, dropped streams) on the same
+   * model with the configured waits. There is no second model behind a compatible gateway, so these retries
+   * are the only cushion against short provider spikes. A dropped stream is retried without streaming.
+   */
   private async request(
     messages: LlmMessage[],
     signal: AbortSignal | undefined,
     onProgress: ((characters: number) => void) | undefined
+  ) {
+    const delays = aiConfig().retryDelaysMs;
+    let allowStream = true;
+    let lastError: unknown;
+    for (let index = 0; index <= delays.length; index++) {
+      if (index > 0) await retryDelay(delays[index - 1], signal);
+      try {
+        return await this.requestOnce(messages, signal, onProgress, allowStream);
+      } catch (error) {
+        lastError = error;
+        console.warn(
+          `[AI] ${this.name} ${aiConfig().model} attempt ${index + 1} failed: ${providerErrorCode(error)}`
+        );
+        if (!isTransientGatewayError(error)) break;
+        if (providerErrorCode(error) === "PROVIDER_STREAM_TRUNCATED") allowStream = false;
+      }
+    }
+    throw lastError;
+  }
+
+  private async requestOnce(
+    messages: LlmMessage[],
+    signal: AbortSignal | undefined,
+    onProgress: ((characters: number) => void) | undefined,
+    allowStream: boolean
   ) {
     const config = aiConfig();
     const body = {
@@ -376,7 +476,7 @@ export class CompatibleLlmProvider implements LlmProvider {
         json_schema: { name: "grounded_answer", strict: true, schema: z.toJSONSchema(answerSchema) }
       }
     };
-    if (config.streaming) {
+    if (config.streaming && allowStream) {
       const response = await providerRequest(
         "AI",
         "/chat/completions",
@@ -663,10 +763,11 @@ export class GeminiLlmProvider implements LlmProvider {
   private async generateValidated(
     model: string,
     thinkingLevel: "low" | "medium" | "high",
-    input: Parameters<LlmProvider["complete"]>[0]
+    input: Parameters<LlmProvider["complete"]>[0],
+    allowStream = true
   ) {
     const config = aiConfig();
-    const first = await this.generate(model, thinkingLevel, input, config.streaming);
+    const first = await this.generate(model, thinkingLevel, input, config.streaming && allowStream);
     try {
       return { ...first, text: validatedAnswerText(first.text) };
     } catch {
@@ -720,8 +821,31 @@ export class GeminiLlmProvider implements LlmProvider {
         routingReason: decision.reason
       };
     }
+    // DEFAULT tier: transient failures (503 "high demand", timeouts, dropped streams) are retried on the same
+    // model with increasing waits, then the fallback model gets the same treatment. Gemini overload spikes are
+    // short, so back-to-back retries alone tend to hit the same spike. A dropped stream is retried without
+    // streaming. Anything else (auth, safety, invalid output) fails at once.
+    const delays = config.retryDelaysMs;
+    const attempt = async (model: string) => {
+      let lastError: unknown;
+      let allowStream = true;
+      for (let index = 0; index <= delays.length; index++) {
+        if (index > 0) await retryDelay(delays[index - 1], input.signal);
+        try {
+          return await this.generateValidated(model, thinkingLevel, input, allowStream);
+        } catch (error) {
+          lastError = error;
+          console.warn(
+            `[AI] Gemini ${model} attempt ${index + 1} failed: ${providerErrorCode(error)}`
+          );
+          if (!isGeminiPrimaryRetryable(error)) break;
+          if (providerErrorCode(error) === "PROVIDER_STREAM_TRUNCATED") allowStream = false;
+        }
+      }
+      throw lastError;
+    };
     try {
-      const result = await this.generateValidated(requestedModel, thinkingLevel, input);
+      const result = await attempt(requestedModel);
       return {
         ...result,
         fallbackUsed: false,
@@ -731,26 +855,9 @@ export class GeminiLlmProvider implements LlmProvider {
         requestedModel,
         routingReason: decision.reason
       };
-    } catch (error) {
-      let primaryError = error;
-      if (isGeminiPrimaryRetryable(error)) {
-        try {
-          const result = await this.generateValidated(requestedModel, thinkingLevel, input);
-          return {
-            ...result,
-            fallbackUsed: false,
-            thinkingLevel,
-            requestedTier: decision.requestedTier,
-            actualTier: "DEFAULT" as const,
-            requestedModel,
-            routingReason: decision.reason
-          };
-        } catch (retryError) {
-          primaryError = retryError;
-        }
-      }
+    } catch (primaryError) {
       if (!isGeminiFallbackEligible(primaryError)) throw primaryError;
-      const result = await this.generateValidated(config.fallbackModel, thinkingLevel, input);
+      const result = await attempt(config.fallbackModel);
       return {
         ...result,
         fallbackUsed: true,
@@ -967,6 +1074,8 @@ export function providers(): { llm: LlmProvider; embedding: EmbeddingProvider } 
           ? new OpenAiEmbeddingProvider()
           : config.embeddingProvider === "gemini"
             ? new GeminiEmbeddingProvider()
-            : new CompatibleEmbeddingProvider()
+            : config.embeddingProvider === "local"
+              ? new LocalEmbeddingProvider()
+              : new CompatibleEmbeddingProvider()
   };
 }

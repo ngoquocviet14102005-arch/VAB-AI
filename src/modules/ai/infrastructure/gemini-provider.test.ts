@@ -40,6 +40,7 @@ describe("Gemini providers", () => {
     process.env.AI_FALLBACK_MODEL = "gemini-3.7-flash";
     process.env.AI_THINKING_LEVEL = "high";
     process.env.AI_STREAMING = "false";
+    process.env.AI_RETRY_DELAYS_MS = "0,0";
     process.env.AI_VISION_ENABLED = "true";
     process.env.EMBEDDING_PROVIDER = "gemini";
     process.env.EMBEDDING_MODEL = "gemini-embedding-2";
@@ -60,6 +61,7 @@ describe("Gemini providers", () => {
       "AI_FALLBACK_MODEL",
       "AI_THINKING_LEVEL",
       "AI_STREAMING",
+      "AI_RETRY_DELAYS_MS",
       "AI_VISION_ENABLED",
       "EMBEDDING_PROVIDER",
       "EMBEDDING_MODEL",
@@ -292,5 +294,66 @@ describe("Gemini providers", () => {
     });
     expect(String(fetchMock.mock.calls[0][0])).toContain("gemini-3.5-flash-lite");
     expect(String(fetchMock.mock.calls[1][0])).toContain("gemini-3.1-flash-lite");
+  });
+
+  it("keeps retrying the DEFAULT model through a short overload spike before falling back", async () => {
+    process.env.AI_DEFAULT_MODEL = "gemini-3.5-flash-lite";
+    process.env.AI_DEFAULT_THINKING_LEVEL = "medium";
+    process.env.AI_PREMIUM_MODEL = "gemini-3.8-flash";
+    process.env.AI_PREMIUM_THINKING_LEVEL = "high";
+    process.env.AI_FALLBACK_MODEL = "gemini-3.1-flash-lite";
+    const answer = insufficient(true);
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(
+        jsonResponse(generation(JSON.stringify(answer), "gemini-3.5-flash-lite"))
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await new GeminiLlmProvider().complete({
+      messages: [{ role: "user", content: "Synthetic ordinary request" }]
+    });
+    expect(result).toMatchObject({ actualTier: "DEFAULT", fallbackUsed: false });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(
+      fetchMock.mock.calls.every(([url]) => String(url).includes("gemini-3.5-flash-lite"))
+    ).toBe(true);
+  });
+
+  it("retries a dropped stream without streaming", async () => {
+    process.env.AI_STREAMING = "true";
+    const answer = insufficient(true);
+    // SSE that sends a partial chunk and closes without a finish reason.
+    const partialChunk = { candidates: [{ content: { parts: [{ text: '{"issue' }] } }] };
+    const truncated = new Response(`data: ${JSON.stringify(partialChunk)}\n\n`, {
+      status: 200,
+      headers: { "content-type": "text/event-stream" }
+    });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(truncated)
+      .mockResolvedValueOnce(jsonResponse(generation(JSON.stringify(answer))));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await new GeminiLlmProvider().complete({
+      messages: [{ role: "user", content: "Synthetic question" }]
+    });
+    expect(result.fallbackUsed).toBe(false);
+    expect(String(fetchMock.mock.calls[0][0])).toContain(":streamGenerateContent");
+    expect(String(fetchMock.mock.calls[1][0])).toContain(":generateContent");
+    expect(String(fetchMock.mock.calls[1][0])).not.toContain("stream");
+  });
+
+  it("gives up after bounded retries on both models during a sustained outage", async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => new Response(null, { status: 503 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      new GeminiLlmProvider().complete({
+        messages: [{ role: "user", content: "Synthetic question" }]
+      })
+    ).rejects.toThrow("PROVIDER_UNAVAILABLE");
+    // 3 attempts on the primary model, then 3 on the fallback model.
+    expect(fetchMock).toHaveBeenCalledTimes(6);
+    expect(String(fetchMock.mock.calls[5][0])).toContain("gemini-3.7-flash");
   });
 });

@@ -863,27 +863,29 @@ export async function ask(
         }
 
         const providerCallStart = Date.now();
-        const result = await withCancellation(
-          knowledgeLlm.complete({
-            signal,
-            onProgress: () => options.emit?.("Generating answer"),
-            routing: providerName === "gemini" ? routing : undefined,
-            messages: [
-              { role: "system", content: SYSTEM_PROMPT },
-              {
-                role: "user",
-                content: JSON.stringify({
-                  query: outboundQuery,
-                  history: outboundHistory,
-                  attachments: outboundAttachments,
-                  caseContext: outboundCaseContext,
-                  sources: outboundSources
-                })
-              }
-            ]
-          }),
-          signal
-        );
+        const callModel = () =>
+          withCancellation(
+            knowledgeLlm.complete({
+              signal,
+              onProgress: () => options.emit?.("Generating answer"),
+              routing: providerName === "gemini" ? routing : undefined,
+              messages: [
+                { role: "system", content: SYSTEM_PROMPT },
+                {
+                  role: "user",
+                  content: JSON.stringify({
+                    query: outboundQuery,
+                    history: outboundHistory,
+                    attachments: outboundAttachments,
+                    caseContext: outboundCaseContext,
+                    sources: outboundSources
+                  })
+                }
+              ]
+            }),
+            signal
+          );
+        let result = await callModel();
         const providerCallLatency = Date.now() - providerCallStart;
         model = result.model;
         fallbackUsed = result.fallbackUsed ?? false;
@@ -913,13 +915,20 @@ export async function ask(
         try {
           answer = validateAnswer(repairUncitedHandling(JSON.parse(result.text)), sources);
         } catch {
-          await auditService.record({
-            actorId: user.id,
-            action: "CITATION_VALIDATION_FAILURE",
-            resourceId: assistant.id,
-            outcome: "FAILURE"
-          });
-          throw new Error("INVALID_ANSWER");
+          // The model occasionally returns malformed JSON or unknown citation ids; one fresh attempt usually fixes it.
+          try {
+            result = await callModel();
+            answer = validateAnswer(repairUncitedHandling(JSON.parse(result.text)), sources);
+          } catch (retryError) {
+            if (signal?.aborted) throw retryError;
+            await auditService.record({
+              actorId: user.id,
+              action: "CITATION_VALIDATION_FAILURE",
+              resourceId: assistant.id,
+              outcome: "FAILURE"
+            });
+            throw new Error("INVALID_ANSWER");
+          }
         }
         if (conflict.detected)
           answer = validateAnswer(
@@ -983,11 +992,19 @@ export async function ask(
           ? "I could not safely complete that request. Please try again."
           : "Tôi chưa thể hoàn tất yêu cầu này an toàn. Vui lòng thử lại."
       );
+    // Keep the real cause visible to operators (the user only sees the generic message above).
+    const failureCode = signal.aborted
+      ? "CANCELLED"
+      : err instanceof Error
+        ? ((err as { code?: string }).code ?? err.message).slice(0, 80)
+        : "UNKNOWN";
+    console.error(`[Chat] Assistant reply failed (${intent.mode}): ${failureCode}`);
     await auditService.record({
       actorId: user.id,
       action: "AI_PROVIDER_FAILURE",
       resourceId: assistant.id,
-      outcome: "FAILURE"
+      outcome: "FAILURE",
+      metadata: { reason: failureCode, mode: intent.mode }
     });
   }
   response ??= intent.requiresKnowledge

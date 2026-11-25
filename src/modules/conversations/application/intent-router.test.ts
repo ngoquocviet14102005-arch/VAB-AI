@@ -15,7 +15,15 @@ describe("conversation intent routing", () => {
     ["RAG là gì?", "PRODUCT_HELP", false],
     ["Viết lại email này giúp tôi", "GENERAL_WORK_ASSIST", false],
     ["Dịch đoạn này sang tiếng Anh", "GENERAL_WORK_ASSIST", false],
-    ["Quy trình khóa Smart Banking xử lý thế nào?", "INTERNAL_KNOWLEDGE", true]
+    ["Quy trình khóa Smart Banking xử lý thế nào?", "INTERNAL_KNOWLEDGE", true],
+    [
+      "Các bước xử lý hồ sơ giải ngân online trên kênh VAB Direct là gì?",
+      "INTERNAL_KNOWLEDGE",
+      true
+    ],
+    ["Biểu phí dịch vụ của khách hàng tổ chức?", "INTERNAL_KNOWLEDGE", true],
+    ["Điều kiện mở tài khoản thanh toán theo Thông tư 17", "INTERNAL_KNOWLEDGE", true],
+    ["Viết email cảm ơn khách hàng", "GENERAL_WORK_ASSIST", false]
   ] as const)("routes %s to %s", (query, mode, requiresKnowledge) => {
     expect(routeConversationIntent({ ...base, query })).toMatchObject({ mode, requiresKnowledge });
   });
