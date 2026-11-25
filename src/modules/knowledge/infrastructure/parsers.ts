@@ -85,8 +85,16 @@ export class DocxParser implements DocumentParser {
     return mimeType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
   }
   async parse(bytes: Uint8Array) {
-    const result = await mammoth.convertToMarkdown({ buffer: Buffer.from(bytes) });
-    const blocks = normalizeBlocks(textBlocks(result.value));
+    // By default mammoth inlines every embedded image as a base64 data URI. Screenshot-heavy manuals then turn
+    // into tens of millions of characters of noise that overflow chunking and storage. Keep only the alt text.
+    const result = await mammoth.convertToMarkdown(
+      { buffer: Buffer.from(bytes) },
+      { convertImage: mammoth.images.imgElement(async () => ({ src: "" })) }
+    );
+    const markdown = result.value.replace(/!\[([^\]]*)\]\(\s*\)/g, (_match, alt: string) =>
+      alt.trim() ? `[Hình: ${alt.trim()}]` : ""
+    );
+    const blocks = normalizeBlocks(textBlocks(markdown));
     return { blocks, plainText: blocks.map((block) => block.text).join("\n\n"), parser: this.name };
   }
 }

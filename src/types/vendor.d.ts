@@ -15,10 +15,19 @@ declare module "pdf-parse/lib/pdf-parse.js" {
 }
 
 declare module "mammoth" {
-  export function convertToMarkdown(input: { buffer: Buffer }): Promise<{
+  type ImageConverter = { readonly __mammothImageConverter: unique symbol };
+  export function convertToMarkdown(
+    input: { buffer: Buffer },
+    options?: { convertImage?: ImageConverter }
+  ): Promise<{
     value: string;
     messages: Array<{ type: string; message: string }>;
   }>;
-  const mammoth: { convertToMarkdown: typeof convertToMarkdown };
+  export const images: {
+    imgElement(
+      handler: (image: { contentType: string }) => Promise<{ src: string; alt?: string }>
+    ): ImageConverter;
+  };
+  const mammoth: { convertToMarkdown: typeof convertToMarkdown; images: typeof images };
   export default mammoth;
 }

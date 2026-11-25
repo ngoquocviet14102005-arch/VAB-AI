@@ -62,6 +62,12 @@ export function resolveDefaultPython(): string {
   return "python";
 }
 
+// Importing Docling (torch, OCR models) routinely takes 10-15 s on a normal machine, longer under load, so the
+// check needs a generous timeout. A positive answer is cached per interpreter/script for the process lifetime,
+// so later documents do not pay the import cost twice. Negative answers are not cached and are re-checked.
+const DOCLING_CHECK_TIMEOUT_MS = 90_000;
+const doclingAvailableCache = new Map<string, { available: true; version?: string }>();
+
 /**
  * Checks whether the Docling Python environment is installed and functional.
  */
@@ -71,11 +77,17 @@ export async function isDoclingAvailable(
 ): Promise<{ available: boolean; version?: string; reason?: string }> {
   const resolvedScript =
     scriptPath ?? path.resolve(process.cwd(), "scripts/docling/parse_document.py");
+  const cacheKey = `${pythonExec}\u0000${resolvedScript}`;
+  const cached = doclingAvailableCache.get(cacheKey);
+  if (cached) return cached;
   try {
     const { stdout } = await execFileAsync(pythonExec, [resolvedScript, "--check"], {
-      timeout: 10000
+      timeout: DOCLING_CHECK_TIMEOUT_MS
     });
     const parsed = JSON.parse(stdout);
+    if (parsed.available) {
+      doclingAvailableCache.set(cacheKey, { available: true, version: parsed.version });
+    }
     return {
       available: Boolean(parsed.available),
       version: parsed.version,

@@ -21,7 +21,7 @@ import { getFileScanner } from "@/modules/security/infrastructure/file-scanner-f
 import { extractDocument } from "@/modules/knowledge/application/extraction-orchestrator";
 import { createChunks } from "@/modules/knowledge/application/chunker";
 import { getParserRegistry } from "@/modules/knowledge/infrastructure/parsers";
-import { ocrProvider } from "@/modules/knowledge/infrastructure/dev-ocr-provider";
+import { selectOcrProvider } from "@/modules/knowledge/infrastructure/ocr-provider-factory";
 import type { OCRProvider } from "@/modules/knowledge/application/contracts";
 import type { ParserRegistry } from "@/modules/knowledge/application/parser";
 import type { z } from "zod";
@@ -276,7 +276,6 @@ export async function processDocumentVersion(
 ) {
   const storage = dependencies.storage ?? objectStorage;
   const parsers = dependencies.parsers ?? getParserRegistry();
-  const ocr = dependencies.ocr ?? ocrProvider;
   const db = getDb();
   const [version] = await db
     .select()
@@ -294,6 +293,14 @@ export async function processDocumentVersion(
     .from(documents)
     .where(eq(documents.id, version.documentId))
     .limit(1);
+  // Per document: external OCR (Gemini) only when this document allows external AI processing.
+  const ocr =
+    dependencies.ocr ??
+    selectOcrProvider({
+      storage,
+      aiProcessingAllowed: document?.aiProcessingAllowed ?? false,
+      externalAiProcessingAllowed: document?.externalAiProcessingAllowed ?? false
+    });
   const [job] = await db
     .select()
     .from(documentProcessingJobs)
