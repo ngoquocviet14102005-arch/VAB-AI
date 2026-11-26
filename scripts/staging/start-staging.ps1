@@ -25,9 +25,18 @@ if (-not (Test-Path "$repo\.next\standalone\server.js")) { Write-Host 'Chưa có
 
 Step 'Kiểm tra dữ liệu staging'
 $env:PGPASSWORD = 'SyntheticDevOnly!2026'
-$has = (& "$pgBin\psql.exe" -h 127.0.0.1 -p 15432 -U vab_test_runner -d postgres -tA -c "select 1 from pg_database where datname='vab_staging'" 2>$null | Out-String).Trim()
+# PostgreSQL may still be recovering after a crash; wait until it answers before deciding anything.
+$has = ''
+for ($i = 0; $i -lt 40 -and $has -ne '1'; $i++) {
+  $has = (& "$pgBin\psql.exe" -h 127.0.0.1 -p 15432 -U vab_test_runner -d postgres -tA -c "select 1 from pg_database where datname='vab_staging'" 2>$null | Out-String).Trim()
+  if ($has -ne '1') { Start-Sleep 3 }
+}
 $args2 = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSScriptRoot\staging-up.ps1`"", '-Funnel')
-if ($has -eq '1' -and (Test-Path "$state\credentials.txt")) { $args2 += '-SkipDbSetup'; Write-Host 'Dùng dữ liệu staging có sẵn.' } else { Write-Host 'Lần đầu: tạo database, seed, đặt mật khẩu, embedding (vài phút).' }
+if (Test-Path "$state\credentials.txt") {
+  # Existing staging: never re-seed or rotate passwords automatically (that would wipe imported documents).
+  if ($has -ne '1') { Write-Host 'Không đọc được database vab_staging. Xem .staging\pg.log rồi chạy lại.' -ForegroundColor Red; Read-Host 'Nhấn Enter để đóng'; exit 1 }
+  $args2 += '-SkipDbSetup'; Write-Host 'Dùng dữ liệu staging có sẵn.'
+} else { Write-Host 'Lần đầu: tạo database, seed, đặt mật khẩu, embedding (vài phút)...' }
 
 Step 'Khởi động ứng dụng và đường hầm công khai'
 Remove-Item "$state\up.out", "$state\up.err" -EA 0

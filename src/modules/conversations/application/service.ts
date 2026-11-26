@@ -569,6 +569,24 @@ export async function ask(
       };
     signal.throwIfAborted();
 
+    if (intent.probeKnowledge && !attachmentEvidence.length) {
+      // Retrieval-first: answer from approved sources whenever they cover a banking question the keyword
+      // router could not place; with no match the question stays general knowledge.
+      options.emit?.("Searching approved knowledge");
+      const probe = await (options.retriever ?? retrieve)(user, redacted.text, {
+        external: resolveLlm().external !== false,
+        signal
+      });
+      if (probe.sources.length)
+        intent = {
+          mode: "INTERNAL_KNOWLEDGE",
+          requiresKnowledge: true,
+          reusePriorAnswer: false,
+          generalKnowledgeNotice: false,
+          reason: "INTERNAL_GUIDANCE"
+        };
+    }
+
     if (intent.mode === "CONVERSATIONAL") {
       options.emit?.("Responding naturally");
       response = chatResponse(intent.mode, conversationalAnswer(redacted.text));

@@ -67,6 +67,7 @@ if ($useStali) { $env:AI_PROVIDER = 'compatible'; $env:AI_MODEL = 'gemini-3.8-fl
 $env:EMBEDDING_PROVIDER = 'local'; $env:EMBEDDING_MODEL = 'intfloat/multilingual-e5-small'; $env:EMBEDDING_DIMENSION = '1536'; $env:AI_EMBEDDING_RATE = '1000'
 $env:EMBEDDING_PYTHON_PATH = "$repo\.venv-docling\Scripts\python.exe"; $env:EMBEDDING_WORKER_SCRIPT = "$repo\scripts\embed\embed_worker.py"
 $env:LIVE_AI_ENABLED = 'true'; $env:GEMINI_API_KEY = $secrets['GEMINI_API_KEY']
+$env:RETRIEVAL_CONTEXT_CHUNKS = '10'; $env:RETRIEVAL_CONTEXT_CHARACTERS = '20000'
 $srv = Start-Process node -ArgumentList 'server.js' -WorkingDirectory $sa -WindowStyle Hidden -PassThru -RedirectStandardOutput "$state\server.out.log" -RedirectStandardError "$state\server.err.log"
 "$(if ($tun) { $tun.Id }),$($srv.Id)" | Set-Content "$state\pids.txt"
 Write-Host "STAGING URL: $url"

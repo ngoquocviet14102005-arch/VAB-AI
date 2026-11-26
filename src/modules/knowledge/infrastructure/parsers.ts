@@ -94,9 +94,21 @@ export class DocxParser implements DocumentParser {
     const markdown = result.value.replace(/!\[([^\]]*)\]\(\s*\)/g, (_match, alt: string) =>
       alt.trim() ? `[Hình: ${alt.trim()}]` : ""
     );
-    const blocks = normalizeBlocks(textBlocks(markdown));
+    const blocks = normalizeBlocks(textBlocks(cleanMarkdownNoise(markdown)));
     return { blocks, plainText: blocks.map((block) => block.text).join("\n\n"), parser: this.name };
   }
+}
+
+/**
+ * mammoth's Markdown escapes punctuation (\- \( \.), wraps bold as __text__ and leaves empty bookmark
+ * anchors. That noise hurts search, citations and readability, so it is removed. Escaped table-cell
+ * pipes (\|) are kept because they delimit Markdown table cells.
+ */
+export function cleanMarkdownNoise(text: string): string {
+  return text
+    .replace(/<a id="[^"]*"><\/a>/g, "")
+    .replace(/\\([\\`*_{}[\]()#+\-.!>~])/g, "$1")
+    .replace(/__([^_\n]+?)__/g, "$1");
 }
 
 function markdownTable(rows: unknown[][]): string {

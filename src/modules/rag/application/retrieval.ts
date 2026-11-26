@@ -103,6 +103,13 @@ export async function retrieve(
       embeddingTokens: undefined as number | undefined
     };
   const queryText = words.join(" | ");
+  // Adjacent query words ("phi <-> thuong", "thuong <-> nien") score chunks that contain the actual phrase
+  // above chunks that merely repeat single words, e.g. a document title on every chunk.
+  const phraseText =
+    words
+      .slice(1)
+      .map((word, index) => `${words[index]} <-> ${word}`)
+      .join(" | ") || queryText;
 
   let lexical: Source[] = [];
   let vector: Source[] = [];
@@ -118,7 +125,8 @@ export async function retrieve(
         ? []
         : await getDb().execute<Source & Record<string, unknown>>(sql`
       with eligible as materialized (${base})
-      select *,ts_rank_cd("searchVector" || "titleVector",to_tsquery('simple',vab_fold(${queryText}))) as score
+      select *,ts_rank_cd(setweight("searchVector",'A') || setweight("titleVector",'D'),to_tsquery('simple',vab_fold(${queryText})))
+        + 2 * ts_rank_cd(setweight("searchVector",'A'),to_tsquery('simple',vab_fold(${phraseText}))) as score
       from eligible where ("searchVector" || "titleVector") @@ to_tsquery('simple',vab_fold(${queryText}))
       order by score desc,id limit ${config.candidates}`);
 

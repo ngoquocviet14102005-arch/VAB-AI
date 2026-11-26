@@ -15,6 +15,11 @@ export type IntentDecision = {
   requiresKnowledge: boolean;
   reusePriorAnswer: boolean;
   generalKnowledgeNotice: boolean;
+  /**
+   * Banking question the keyword rules could not place: the service checks the knowledge base first and
+   * answers from approved sources when any match, otherwise it answers as general knowledge.
+   */
+  probeKnowledge?: boolean;
   reason:
     | "UNSAFE_OR_UNSUPPORTED"
     | "SOCIAL_TURN"
@@ -52,6 +57,9 @@ const caseDiscussion =
   /\b(case|ho so|vu viec|truong hop nay|khach nay|bang chung|evidence|tinh huong nay)\b/i;
 const generalBanking =
   /\b(ngan hang|banking|tin dung|credit|lai suat|interest|chuyen khoan|transfer|the tin dung|tai khoan|account|smart banking)\b/i;
+/** Question wording plus a banking/product word: worth checking the approved knowledge base first. */
+const bankingQuestion =
+  /(vab|khach hang|doanh nghiep|ca nhan|to chuc|chi nhanh|phong giao dich|the |phi|tien gui|vay|khoan vay|giao dich|thanh toan|nop|rut|mo |dong |khoa |ma pin|otp|ung dung|app|internet banking|mobile banking).*(gi|nao|the nao|ra sao|bao nhieu|bao lau|khi nao|o dau|co duoc|duoc khong|can gi|lam sao)|(gi|nao|the nao|ra sao|bao nhieu|bao lau|khi nao|o dau|co duoc|duoc khong|can gi|lam sao).*(vab|khach hang|doanh nghiep|the |phi|tien gui|vay|giao dich|thanh toan|tai khoan)/i;
 const unsupportedRequest =
   /\b(malware|phishing|hack an account|bypass security|illegal access|du doan ty so|sports score|cong thuc nau an|recipe|xem boi|boi toan)\b/i;
 
@@ -127,11 +135,13 @@ export function routeConversationIntent(input: {
       generalKnowledgeNotice: false,
       reason: "INTERNAL_GUIDANCE"
     };
+  const writingTask = generalWork.test(query);
   return {
     mode: "GENERAL_WORK_ASSIST",
     requiresKnowledge: false,
     reusePriorAnswer: false,
-    generalKnowledgeNotice: generalBanking.test(query) || !generalWork.test(query),
+    generalKnowledgeNotice: generalBanking.test(query) || !writingTask,
+    probeKnowledge: !writingTask && (generalBanking.test(query) || bankingQuestion.test(query)),
     reason: "GENERAL_WORK"
   };
 }

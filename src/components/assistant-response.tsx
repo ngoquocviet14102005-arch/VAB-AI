@@ -4,6 +4,8 @@ import type { Source } from "@/modules/rag/application/answer";
 import { formatMessageTime } from "@/lib/date-utils";
 import { AIOrb } from "./ai-orb";
 
+const SAMPLE_PREFIX = /^\[Mẫu VAB\]\s*/;
+
 export function AssistantResponseView({
   response,
   sources = [],
@@ -63,7 +65,10 @@ export function AssistantResponseView({
           <ul className="mt-2.5 space-y-1 text-xs text-amber-900 dark:text-amber-200">
             {response.warnings.map((warning, index) => (
               <li key={index} className="flex gap-2">
-                <CircleAlert size={14} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                <CircleAlert
+                  size={14}
+                  className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400"
+                />
                 <span>{warning}</span>
               </li>
             ))}
@@ -85,6 +90,12 @@ export function AssistantResponseView({
   }
 
   const compact = response.presentation === "COMPACT";
+  // One chip per document: several cited chunks of the same document read as noise.
+  const chips = sources.filter(
+    (source, index) =>
+      sources.findIndex((other) => other.documentVersionId === source.documentVersionId) === index
+  );
+  const notes = [...(response.missingInformation ?? []), ...(response.warnings ?? [])];
   const groundingLabel =
     response.groundingStatus === "STRONG" ? "Đã đối chiếu nguồn nội bộ" : "Đã đối chiếu một phần";
 
@@ -110,7 +121,10 @@ export function AssistantResponseView({
       {response.recommendedHandling && response.recommendedHandling.length > 0 && (
         <div className="mt-3 space-y-2">
           {response.recommendedHandling.map((item, index) => (
-            <div key={index} className="font-chat-reading text-[16px] leading-[1.6] text-[var(--ink)] break-words">
+            <div
+              key={index}
+              className="font-chat-reading text-[16px] leading-[1.6] text-[var(--ink)] break-words"
+            >
               <span className="font-semibold text-[var(--blue)]">{index + 1}. </span>
               <span className="whitespace-pre-wrap">{item.text}</span>
             </div>
@@ -129,12 +143,14 @@ export function AssistantResponseView({
       </div>
 
       {/* Citations Chips */}
-      {sources.length > 0 && (
+      {chips.length > 0 && (
         <div className="mt-3">
           <p className="mb-1.5 text-[11px] font-medium text-[var(--muted)]">Nguồn trích dẫn</p>
           <div className="flex flex-wrap gap-2">
-            {sources.map((source) => {
-              const fullTitle = source.label ?? source.title ?? "Nguồn tài liệu";
+            {chips.map((source) => {
+              const rawTitle = source.label ?? source.title ?? "Nguồn tài liệu";
+              const sample = SAMPLE_PREFIX.test(rawTitle);
+              const fullTitle = rawTitle.replace(SAMPLE_PREFIX, "");
               return (
                 <button
                   key={source.id}
@@ -148,6 +164,14 @@ export function AssistantResponseView({
                 >
                   <FileText size={14} className="shrink-0 text-[var(--blue)]" aria-hidden="true" />
                   <span className="truncate">{fullTitle}</span>
+                  {sample && (
+                    <span
+                      className="shrink-0 rounded bg-amber-100 px-1 py-px text-[10px] font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                      title="Tài liệu mẫu cho bản dùng thử, không phải quy định chính thức"
+                    >
+                      Mẫu
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -155,31 +179,19 @@ export function AssistantResponseView({
         </div>
       )}
 
-      {/* Warnings & Missing Info */}
-      {(
-        [
-          ["Thông tin còn thiếu", response.missingInformation],
-          ["Cảnh báo", response.warnings]
-        ] as const
-      ).map(
-        ([label, items]) =>
-          items &&
-          items.length > 0 && (
-            <div
-              key={label}
-              className="mt-3 rounded-lg border border-amber-200/80 bg-amber-50/70 p-3 dark:border-amber-900/60 dark:bg-amber-950/40"
-            >
-              <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-950 dark:text-amber-200">
-                <CircleAlert size={14} className="text-amber-600 dark:text-amber-400" />
-                {label}
-              </p>
-              <ul className="mt-1 space-y-0.5 text-xs text-amber-900 dark:text-amber-300">
-                {items.map((text, index) => (
-                  <li key={index}>• {text}</li>
-                ))}
-              </ul>
-            </div>
-          )
+      {/* Warnings & Missing Info: secondary, collapsed by default */}
+      {notes.length > 0 && (
+        <details className="group mt-3 rounded-lg border border-amber-200/80 bg-amber-50/70 px-3 py-2 dark:border-amber-900/60 dark:bg-amber-950/40">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs font-semibold text-amber-950 dark:text-amber-200">
+            <CircleAlert size={14} className="text-amber-600 dark:text-amber-400" />
+            Lưu ý ({notes.length})
+          </summary>
+          <ul className="mt-1 space-y-0.5 text-xs text-amber-900 dark:text-amber-300">
+            {notes.map((text, index) => (
+              <li key={index}>• {text}</li>
+            ))}
+          </ul>
+        </details>
       )}
 
       {/* Conflict State */}
