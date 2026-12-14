@@ -438,7 +438,7 @@ export class CompatibleLlmProvider implements LlmProvider {
   private async request(
     messages: LlmMessage[],
     signal: AbortSignal | undefined,
-    onProgress: ((characters: number) => void) | undefined
+    onProgress: ((characters: number, text?: string) => void) | undefined
   ) {
     const delays = aiConfig().retryDelaysMs;
     let allowStream = true;
@@ -462,7 +462,7 @@ export class CompatibleLlmProvider implements LlmProvider {
   private async requestOnce(
     messages: LlmMessage[],
     signal: AbortSignal | undefined,
-    onProgress: ((characters: number) => void) | undefined,
+    onProgress: ((characters: number, text?: string) => void) | undefined,
     allowStream: boolean
   ) {
     const config = aiConfig();

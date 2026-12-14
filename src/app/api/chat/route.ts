@@ -52,7 +52,8 @@ export async function POST(request: Request) {
           attachmentIds: parsed.data.attachmentIds,
           rateLimitReserved: true,
           signal: AbortSignal.any([request.signal, abort.signal]),
-          emit: (state) => send("state", state)
+          emit: (state) => send("state", state),
+          preview: (text) => send("preview", text)
         });
         send("complete", result);
       } catch {

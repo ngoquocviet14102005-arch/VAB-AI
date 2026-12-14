@@ -117,7 +117,7 @@ export async function readBounded(response: Response) {
 /** SSE tokens stay server-side; only counts cross the client stream before final validation. */
 export async function readCompletionStream(
   response: Response,
-  onProgress?: (characters: number) => void
+  onProgress?: (characters: number, text?: string) => void
 ) {
   if (!response.body) throw new Error("PROVIDER_EMPTY_RESPONSE");
   const reader = response.body.getReader();
@@ -153,7 +153,7 @@ export async function readCompletionStream(
       throw new Error("PROVIDER_INCOMPLETE_RESPONSE");
     if (typeof choice?.delta?.content === "string") {
       text += choice.delta.content;
-      onProgress?.(text.length);
+      onProgress?.(text.length, text);
     }
   }
   try {
@@ -187,7 +187,7 @@ export async function readCompletionStream(
 /** Responses API deltas stay server-side; only character counts cross the application stream. */
 export async function readResponsesStream(
   response: Response,
-  onProgress?: (characters: number) => void
+  onProgress?: (characters: number, text?: string) => void
 ) {
   if (!response.body) throw new Error("PROVIDER_EMPTY_RESPONSE");
   const reader = response.body.getReader();
@@ -211,7 +211,7 @@ export async function readResponsesStream(
     if (type === "response.output_text.delta") {
       if (typeof item.delta !== "string") throw new Error("PROVIDER_STREAM_ERROR");
       text += item.delta;
-      onProgress?.(text.length);
+      onProgress?.(text.length, text);
     }
     if (type === "response.completed") {
       const completedResponse = item.response as
@@ -256,7 +256,7 @@ export async function readResponsesStream(
 /** Gemini SSE deltas stay server-side until the complete JSON answer is locally validated. */
 export async function readGeminiStream(
   response: Response,
-  onProgress?: (characters: number) => void
+  onProgress?: (characters: number, text?: string) => void
 ) {
   if (!response.body) throw new Error("PROVIDER_EMPTY_RESPONSE");
   const reader = response.body.getReader();
@@ -303,7 +303,7 @@ export async function readGeminiStream(
       .join("");
     if (delta) {
       text += delta;
-      onProgress?.(text.length);
+      onProgress?.(text.length, text);
     }
   }
   try {

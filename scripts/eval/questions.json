@@ -1,0 +1,171 @@
+[
+  {
+    "id": "fee-visa-annual",
+    "q": "Thẻ tín dụng Visa doanh nghiệp có phí thường niên bao nhiêu?",
+    "docs": ["2305-2026"],
+    "answer": ["300.000", "1.000.000"]
+  },
+  {
+    "id": "credit-online-steps",
+    "q": "Các bước xử lý hồ sơ giải ngân online cho KHDN trên kênh VAB Direct là gì?",
+    "docs": [
+      "PHU LUC 01- QUY TRÌNH CẤP TÍN DỤNG ONLINE",
+      "Cong van huong dan ve quy trinh cap tin dung"
+    ]
+  },
+  {
+    "id": "credit-online-scope",
+    "q": "Tính năng tín dụng online trên VAB Direct đã thí điểm ở bao nhiêu chi nhánh?",
+    "docs": ["Cong van huong dan ve quy trinh cap tin dung"],
+    "answer": ["17"]
+  },
+  {
+    "id": "payment-account-conditions",
+    "q": "Điều kiện mở tài khoản thanh toán theo Thông tư 17",
+    "docs": ["Thông tư 17.2024", "Nghị định 52.2024"]
+  },
+  {
+    "id": "cd-issuance",
+    "q": "Quy định về phát hành chứng chỉ tiền gửi trong nước",
+    "docs": ["Thông tư 02.2025"]
+  },
+  {
+    "id": "cashless-decree",
+    "q": "Nghị định về thanh toán không dùng tiền mặt quy định mẫu chữ ký và mẫu dấu thế nào?",
+    "docs": ["Nghị định 52.2024"]
+  },
+  {
+    "id": "vflex-package",
+    "q": "Gói tài khoản V-Flex dành cho đối tượng khách hàng nào?",
+    "docs": ["5293-2024", "5566-2025"],
+    "answer": ["tổ chức"]
+  },
+  {
+    "id": "vanity-account",
+    "q": "Phí tài khoản số đẹp lục quý cho khách hàng tổ chức là bao nhiêu?",
+    "docs": ["1787-2023"]
+  },
+  {
+    "id": "collection-virtual-account",
+    "q": "Quy trình đăng ký dịch vụ thu hộ qua tài khoản định danh cho KHTC",
+    "docs": ["3295-2025"]
+  },
+  {
+    "id": "tax-collection",
+    "q": "Dịch vụ thu ngân sách nhà nước cho cơ quan thuế bằng phương thức điện tử được sửa đổi những gì?",
+    "docs": ["3628-2025", "3899-QD-TGD-15"]
+  },
+  {
+    "id": "tax-form-change",
+    "q": "Mẫu giấy đề nghị thay đổi tài khoản nộp thuế điện tử qua website Tổng cục Thuế",
+    "docs": ["3899-QD-TGD-15"]
+  },
+  {
+    "id": "nhs-hard-token",
+    "q": "Ngân hàng số KHDN bổ sung hình thức xác thực nào?",
+    "docs": ["5220-2024", "1088-2022"],
+    "answer": ["Hard token"]
+  },
+  {
+    "id": "online-banking-dvkd",
+    "q": "Trách nhiệm của ĐVKD đối với dịch vụ Online Banking dành cho KHTC",
+    "docs": ["2942-2026"]
+  },
+  {
+    "id": "face-to-face-exemption",
+    "q": "Tiêu chí để KHTC được miễn gặp mặt trực tiếp người đại diện khi mở TKTT",
+    "docs": ["5314-2025"],
+    "answer": ["500"]
+  },
+  {
+    "id": "salary-promo",
+    "q": "Chương trình ưu đãi dịch vụ chi lương qua tài khoản thanh toán",
+    "docs": ["162-2026"]
+  },
+  {
+    "id": "term-deposit-early",
+    "q": "KHTC muốn tất toán trước hạn hợp đồng tiền gửi ngay trong ngày mở thì xử lý thế nào?",
+    "docs": ["5519-2025", "1833-2023"]
+  },
+  {
+    "id": "card-contact-center",
+    "q": "Khi người đại diện KHTC gọi Contact Center hỗ trợ dịch vụ thẻ cần xác minh thông tin gì?",
+    "docs": ["370086456", "4948-2026"]
+  },
+  {
+    "id": "card-risk",
+    "q": "Các dấu hiệu rủi ro khi chủ thẻ tín dụng sử dụng thẻ sai mục đích",
+    "docs": ["4948-2026"]
+  },
+  {
+    "id": "cms-lock-product",
+    "q": "Trên CMS làm sao khóa một nhóm sản phẩm dịch vụ?",
+    "docs": ["HDSD_Quan_tri_CMS_VAB"]
+  },
+  {
+    "id": "cms-fee-config",
+    "q": "Cách thêm cấu hình phí trên hệ thống quản trị CMS",
+    "docs": ["HDSD_Quan_tri_CMS_VAB"]
+  },
+  {
+    "id": "backend-user-id",
+    "q": "Khi tạo user trên Backend KHDN mà số giấy tờ tùy thân đã tồn tại thì hệ thống báo gì?",
+    "docs": ["VIETABANK_HDSD_Backend KHDN"]
+  },
+  {
+    "id": "app-approve",
+    "q": "User checker duyệt nhiều giao dịch chuyển tiền trên app thế nào?",
+    "docs": ["HDSD App v1"]
+  },
+  {
+    "id": "migration-locked",
+    "q": "User bị khóa sau khi chuyển đổi dữ liệu không kích hoạt được Omni KHDN thì xử lý ra sao?",
+    "docs": ["Slide đào tạo Migration", "Sổ tay xử lý lỗi Migate"]
+  },
+  {
+    "id": "migrate-errors",
+    "q": "Hướng dẫn kiểm tra lỗi Migrate KHDN từ file BDA cung cấp",
+    "docs": ["Sổ tay xử lý lỗi Migate"]
+  },
+  {
+    "id": "hr-leave",
+    "q": "Quy trình đăng ký phiếu nghỉ phép online trên HR Portal",
+    "docs": ["HR Portal"]
+  },
+  {
+    "id": "loan-refinance",
+    "q": "Cho vay để tất toán khoản vay tại tổ chức tín dụng khác cần điều kiện gì?",
+    "docs": ["VAB_QD_CHOVAY146", "BM 01 02 03"]
+  },
+  {
+    "id": "digital-products-review",
+    "q": "Đánh giá tổng quan sản phẩm số hóa của khối KHDN",
+    "docs": ["Báo cáo rà soát danh mục sản phẩm"]
+  },
+  {
+    "id": "ewallet-unlink",
+    "q": "Khách hàng hủy liên kết ví điện tử như thế nào?",
+    "docs": ["Cam nang 7185"]
+  },
+  {
+    "id": "paygate-steps",
+    "q": "Các bước triển khai dịch vụ kết nối thường xuyên cho Paygate",
+    "docs": ["Paygate", "Cam nang ban hang dich vu ket noi"]
+  },
+  {
+    "id": "password-reissue",
+    "q": "Đề nghị cấp lại mật khẩu lần đầu khi khách hàng không nhận được mật khẩu",
+    "docs": ["BM07-DE NGHI CAP LAI MAT KHAU"]
+  },
+  {
+    "id": "napas-sponsor",
+    "q": "Ban KHDN gửi thông báo cho NAPAS trước bao lâu khi triển khai dịch vụ ngân hàng bảo trợ?",
+    "docs": ["CV thay thế 6001"],
+    "answer": ["2 ngày"]
+  },
+  {
+    "id": "accounting-law",
+    "q": "Luật số 56/2024/QH15 sửa đổi những luật nào?",
+    "docs": ["Luật Kế toán 2015"]
+  }
+]

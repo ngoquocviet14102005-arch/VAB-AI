@@ -9,6 +9,7 @@ import { aiConfig } from "@/modules/ai/application/config";
 import { piiRedactor } from "@/modules/security/application/pii";
 import type { EmbeddingProvider } from "./contracts";
 import { embeddingFingerprint } from "./embeddings";
+import { expandQuery } from "./glossary";
 import {
   authorizeCandidates,
   type AuthorizeCandidatesOptions
@@ -95,7 +96,9 @@ export async function retrieve(
       embeddingTokens: undefined as number | undefined
     };
   const safe = (await piiRedactor.redact(query)).text;
-  const words = analyzeQuery(safe).terms;
+  // Search both forms of banking abbreviations (KHDN <-> khach hang doanh nghiep).
+  const expanded = expandQuery(safe);
+  const words = analyzeQuery(expanded).terms;
   if (!words.length)
     return {
       sources: [] as Source[],
@@ -125,15 +128,15 @@ export async function retrieve(
         ? []
         : await getDb().execute<Source & Record<string, unknown>>(sql`
       with eligible as materialized (${base})
-      select *,ts_rank_cd(setweight("searchVector",'A') || setweight("titleVector",'D'),to_tsquery('simple',vab_fold(${queryText})))
-        + 2 * ts_rank_cd(setweight("searchVector",'A'),to_tsquery('simple',vab_fold(${phraseText}))) as score
+      select *,ts_rank_cd(setweight("searchVector",'A') || setweight("titleVector",'D'),to_tsquery('simple',vab_fold(${queryText})),1)
+        + 2 * ts_rank_cd(setweight("searchVector",'A'),to_tsquery('simple',vab_fold(${phraseText})),1) as score
       from eligible where ("searchVector" || "titleVector") @@ to_tsquery('simple',vab_fold(${queryText}))
       order by score desc,id limit ${config.candidates}`);
 
     if (options.mode !== "lexical")
       try {
         const provider: EmbeddingProvider = options.provider ?? providers().embedding;
-        const result = await provider.embed([safe], options.signal, { purpose: "query" });
+        const result = await provider.embed([expanded], options.signal, { purpose: "query" });
         embeddingTokens = result.tokens;
         const values = validateVector(result.vectors[0]);
         const providerName = provider.name ?? "custom";
@@ -200,7 +203,9 @@ export async function retrieve(
     (source) => lexicalIds.has(source.id) && vectorIds.has(source.id)
   );
   const contextRanked = hasCrossChannelEvidence
-    ? ranked.filter((source) => source.score >= ranked[0].score * 0.75)
+    ? // Keep clearly weaker results out, but not every single-channel hit: an RRF score from one channel is
+      // about half of a two-channel score, so a 0.75 cut-off used to leave only one or two sources.
+      ranked.filter((source) => source.score >= ranked[0].score * 0.4)
     : ranked;
   let remaining = config.contextCharacters;
   const sources: Source[] = [];

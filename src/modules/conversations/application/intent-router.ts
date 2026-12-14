@@ -59,7 +59,7 @@ const generalBanking =
   /\b(ngan hang|banking|tin dung|credit|lai suat|interest|chuyen khoan|transfer|the tin dung|tai khoan|account|smart banking)\b/i;
 /** Question wording plus a banking/product word: worth checking the approved knowledge base first. */
 const bankingQuestion =
-  /(vab|khach hang|doanh nghiep|ca nhan|to chuc|chi nhanh|phong giao dich|the |phi|tien gui|vay|khoan vay|giao dich|thanh toan|nop|rut|mo |dong |khoa |ma pin|otp|ung dung|app|internet banking|mobile banking).*(gi|nao|the nao|ra sao|bao nhieu|bao lau|khi nao|o dau|co duoc|duoc khong|can gi|lam sao)|(gi|nao|the nao|ra sao|bao nhieu|bao lau|khi nao|o dau|co duoc|duoc khong|can gi|lam sao).*(vab|khach hang|doanh nghiep|the |phi|tien gui|vay|giao dich|thanh toan|tai khoan)/i;
+  /\b(vab|khach hang|doanh nghiep|ca nhan|to chuc|chi nhanh|phong giao dich|the |phi|tien gui|vay|khoan vay|giao dich|thanh toan|nop|rut|mo |dong |khoa |ma pin|otp|ung dung|app|internet banking|mobile banking)\b.*\b(gi|nao|the nao|ra sao|bao nhieu|bao lau|khi nao|o dau|co duoc|duoc khong|can gi|lam sao)\b|\b(gi|nao|the nao|ra sao|bao nhieu|bao lau|khi nao|o dau|co duoc|duoc khong|can gi|lam sao)\b.*\b(vab|khach hang|doanh nghiep|the |phi|tien gui|vay|giao dich|thanh toan|tai khoan)\b/i;
 const unsupportedRequest =
   /\b(malware|phishing|hack an account|bypass security|illegal access|du doan ty so|sports score|cong thuc nau an|recipe|xem boi|boi toan)\b/i;
 

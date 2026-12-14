@@ -90,3 +90,14 @@ export async function embedLocally(model: string, texts: string[]): Promise<numb
     current.child.stdin.write(JSON.stringify({ id, texts }) + "\n");
   });
 }
+
+/**
+ * Starts the worker and loads the model in the background so the first chat question does not pay the
+ * ~20-40 s model load (which, added to a slow LLM call, used to exceed the request budget).
+ */
+export function warmLocalEmbedding(model: string) {
+  if (worker) return;
+  void startWorker(model).ready.catch(() => {
+    // A failed warm-up is retried lazily by the first real request.
+  });
+}

@@ -56,3 +56,13 @@ Thumbs.db
 /.artifact-runtime/
 /.claude/settings.local.json
 debug.log
+
+.env.*
+!.env.example
+
+.env.*
+!.env.example
+
+/scan_signatures/
+
+/scan_signatures/

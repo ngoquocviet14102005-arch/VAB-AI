@@ -36,6 +36,7 @@ import {
   validateAnswer,
   repairUncitedHandling,
   SYSTEM_PROMPT,
+  extractAnswerPreview,
   PROMPT_VERSION,
   type Answer,
   type Source
@@ -288,6 +289,8 @@ export async function ask(
   options: {
     signal?: AbortSignal;
     emit?: (state: string) => void;
+    /** Unvalidated draft of the answer text while the model is still writing; the UI shows it as a draft. */
+    preview?: (text: string) => void;
     llm?: LlmProvider;
     attachmentIds?: string[];
     rateLimitReserved?: boolean;
@@ -447,6 +450,13 @@ export async function ask(
   const attachmentWarnings: string[] = [];
   try {
     let llm: LlmProvider | undefined;
+    let lastPreviewLength = 0;
+    const sendPreview = (text: string) => {
+      // Throttle: one preview per ~40 new characters keeps the stream light.
+      if (!options.preview || text.length < lastPreviewLength + 40) return;
+      lastPreviewLength = text.length;
+      options.preview(text.slice(0, 4000));
+    };
     const resolveLlm = () => {
       llm ??= options.llm ?? providers().llm;
       providerName = llm.name ?? "custom";
@@ -661,7 +671,10 @@ export async function ask(
       const result = await withCancellation(
         generalLlm.complete({
           signal,
-          onProgress: () => options.emit?.("Generating answer"),
+          onProgress: (_characters, text) => {
+            options.emit?.("Generating answer");
+            if (text) sendPreview(text);
+          },
           routing: providerName === "gemini" ? routing : undefined,
           messages: [
             { role: "system", content: GENERAL_ASSISTANT_PROMPT },
@@ -885,7 +898,10 @@ export async function ask(
           withCancellation(
             knowledgeLlm.complete({
               signal,
-              onProgress: () => options.emit?.("Generating answer"),
+              onProgress: (_characters, text) => {
+                options.emit?.("Generating answer");
+                if (text) sendPreview(extractAnswerPreview(text));
+              },
               routing: providerName === "gemini" ? routing : undefined,
               messages: [
                 { role: "system", content: SYSTEM_PROMPT },

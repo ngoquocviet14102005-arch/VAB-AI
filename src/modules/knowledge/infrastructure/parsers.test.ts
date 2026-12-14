@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import ExcelJS from "exceljs";
-import { TxtParser, XlsxParser } from "./parsers";
+import { TxtParser, XlsxParser, isHeadingLine } from "./parsers";
 
 describe("document parsers", () => {
   it("preserves plain-text headings and paragraph order", async () => {
@@ -24,5 +24,14 @@ describe("document parsers", () => {
     expect(table).toMatchObject({ sheet: "Checklist", heading: "Checklist" });
     expect(table?.text).toContain("| Field | Rule |");
     expect(table?.text).toContain("| Identity | Required |");
+  });
+
+  it("only treats structural or all-caps lines as headings", () => {
+    expect(isHeadingLine("Điều 5. Phạm vi điều chỉnh")).toBe(true);
+    expect(isHeadingLine("PHỤ LỤC 01")).toBe(true);
+    expect(isHeadingLine("3.2. Đối tượng áp dụng")).toBe(true);
+    expect(isHeadingLine("## Bảng cập nhật")).toBe(true);
+    expect(isHeadingLine("Bản giấy có đóng dấu của VAB")).toBe(false);
+    expect(isHeadingLine("Ngày thay đổi")).toBe(false);
   });
 });

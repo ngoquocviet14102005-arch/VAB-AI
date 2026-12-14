@@ -117,6 +117,7 @@ export function ChatWorkspace({
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [phase, setPhase] = useState("");
+  const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
   const [source, setSource] = useState<SourceReference>();
   const [caseDraft, setCaseDraft] = useState<{
@@ -319,12 +320,18 @@ export function ChatWorkspace({
           const first = focusable[0];
           const last = focusable[focusable.length - 1];
           if (e.shiftKey) {
-            if (document.activeElement === first || !caseModalRef.current.contains(document.activeElement)) {
+            if (
+              document.activeElement === first ||
+              !caseModalRef.current.contains(document.activeElement)
+            ) {
               e.preventDefault();
               last.focus();
             }
           } else {
-            if (document.activeElement === last || !caseModalRef.current.contains(document.activeElement)) {
+            if (
+              document.activeElement === last ||
+              !caseModalRef.current.contains(document.activeElement)
+            ) {
               e.preventDefault();
               first.focus();
             }
@@ -414,7 +421,9 @@ export function ChatWorkspace({
           if (!line) continue;
           const ev = JSON.parse(line);
           if (ev.type === "state") setPhase(ev.data);
+          if (ev.type === "preview") setDraft(ev.data);
           if (ev.type === "complete") {
+            setDraft("");
             setMessages((rows) => [...rows, ev.data]);
             setAttachments([]);
           }
@@ -431,6 +440,7 @@ export function ChatWorkspace({
     } finally {
       setBusy(false);
       setPhase("");
+      setDraft("");
     }
   }
 
@@ -504,7 +514,6 @@ export function ChatWorkspace({
       data-chat-empty={isEmpty ? "true" : undefined}
       data-reduced-motion={isReducedMotion ? "true" : undefined}
     >
-
       {/* Main Conversation Canvas: 760px Aligned Reading Column */}
       <div
         ref={scrollContainerRef}
@@ -727,6 +736,20 @@ export function ChatWorkspace({
                 </div>
               );
             })}
+            {busy && draft && (
+              <div
+                data-testid="answer-draft"
+                aria-live="polite"
+                className="w-full rounded-xl border border-dashed border-[var(--line)] px-4 py-3"
+              >
+                <p className="mb-1 text-[11px] font-medium text-[var(--muted)]">
+                  Bản nháp · đang đối chiếu nguồn, nội dung có thể thay đổi
+                </p>
+                <p className="whitespace-pre-wrap font-chat-reading text-[16px] leading-[1.6] text-[var(--muted)] break-words">
+                  {draft}
+                </p>
+              </div>
+            )}
             <div ref={messagesEndRef} className="h-1 scroll-mb-4" />
           </div>
         )}
@@ -739,127 +762,127 @@ export function ChatWorkspace({
           data-testid="chat-composer"
           className="chat-composer mx-auto w-full max-w-[var(--reading-width,760px)] rounded-[14px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 shadow-[0_4px_18px_rgba(16,45,92,0.06)] transition-[border-color,box-shadow] focus-within:border-[var(--blue)] focus-within:ring-2 focus-within:ring-[var(--blue)]/20"
         >
-            {/* Processing / Streaming indicator */}
-            {busy && (
-              <div
-                role="status"
-                className="mb-1.5 flex items-center justify-between px-1 text-[11px] text-[var(--blue)]"
+          {/* Processing / Streaming indicator */}
+          {busy && (
+            <div
+              role="status"
+              className="mb-1.5 flex items-center justify-between px-1 text-[11px] text-[var(--blue)]"
+            >
+              <div className="flex items-center gap-2 font-medium">
+                <AIOrb
+                  state={processingInfo[phase]?.state ?? "thinking"}
+                  size="sm"
+                  className="h-5 w-5 shadow-none"
+                />
+                <span>{processingInfo[phase]?.label ?? "Đang xử lý…"}</span>
+              </div>
+              <button
+                type="button"
+                className="text-xs font-semibold text-[var(--brand-red)] hover:underline"
+                onClick={() => abort.current?.abort()}
               >
-                <div className="flex items-center gap-2 font-medium">
-                  <AIOrb
-                    state={processingInfo[phase]?.state ?? "thinking"}
-                    size="sm"
-                    className="h-5 w-5 shadow-none"
-                  />
-                  <span>{processingInfo[phase]?.label ?? "Đang xử lý…"}</span>
-                </div>
-                <button
-                  type="button"
-                  className="text-xs font-semibold text-[var(--brand-red)] hover:underline"
-                  onClick={() => abort.current?.abort()}
-                >
-                  Hủy
-                </button>
-              </div>
-            )}
-
-            {error && (
-              <p role="alert" className="mb-2 text-xs font-semibold text-[var(--error)]">
-                {error}
-              </p>
-            )}
-
-            {attachments.map((a) => (
-              <div
-                key={a.id}
-                className="mb-2 inline-flex items-center gap-1.5 rounded-md bg-[var(--surface-soft)] px-2.5 py-1 text-xs text-[var(--ink)]"
-              >
-                <Paperclip size={12} className="text-[var(--blue)]" />
-                <span className="font-medium">{a.fileName}</span>
-                <span className="text-[10px] text-[var(--muted)]">({a.extractionStatus})</span>
-              </div>
-            ))}
-
-            {/* Prompt textarea: Be Vietnam Pro 16px, 400, line-height 1.6 */}
-            <textarea
-              ref={composerRef}
-              aria-label="Câu hỏi"
-              name="question"
-              autoComplete="off"
-              value={query}
-              onChange={handleTextareaInput}
-              onKeyDown={(e) => {
-                if (e.nativeEvent.isComposing || e.isPropagationStopped()) return;
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  if (!busy && query.trim()) {
-                    void submit(e);
-                  }
-                }
-              }}
-              maxLength={6000}
-              rows={1}
-              placeholder="Hỏi Trợ lý VAB…"
-              className="font-chat-reading min-h-[36px] max-h-40 w-full resize-none overflow-hidden border-0 bg-transparent px-1 py-1 text-[16px] leading-[1.6] text-[var(--ink)] focus:outline-none focus:ring-0 placeholder:text-[var(--muted)]"
-            />
-
-            {/* Action toolbar */}
-            <div className="mt-1 flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <label
-                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink)] transition-colors focus-within:ring-2 focus-within:ring-[var(--focus)] focus-within:outline-none"
-                  title="Đính kèm tài liệu"
-                >
-                  <Paperclip size={16} />
-                  <input
-                    type="file"
-                    className="sr-only"
-                    aria-label="Đính kèm"
-                    disabled={busy || attachments.length >= 4}
-                    accept=".pdf,.docx,.xlsx,.txt,.png,.jpg,.jpeg,.webp"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) void upload(file);
-                      e.target.value = "";
-                    }}
-                  />
-                </label>
-
-                <button
-                  type="button"
-                  disabled
-                  aria-disabled="true"
-                  title="Nghiên cứu sâu (Chưa khả dụng)"
-                  aria-label="Nghiên cứu sâu: Chưa khả dụng"
-                  className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-[var(--muted)] opacity-50 cursor-not-allowed hover:bg-transparent"
-                >
-                  <Sparkles size={14} className="text-[var(--muted)]" />
-                  <span className="hidden sm:inline">Nghiên cứu sâu</span>
-                </button>
-              </div>
-
-              {busy ? (
-                <button
-                  type="button"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-[10px] bg-[var(--surface-soft)] text-[var(--ink)] border border-[var(--border)] hover:bg-[var(--border)] transition active:scale-95"
-                  onClick={() => abort.current?.abort()}
-                  aria-label="Dừng câu trả lời"
-                >
-                  <Square size={13} fill="currentColor" />
-                </button>
-              ) : (
-                <button
-                  type="submit"
-                  disabled={!query.trim()}
-                  className="chat-send inline-flex h-10 w-10 items-center justify-center rounded-[10px] bg-[var(--blue)] text-[var(--on-blue)] shadow-sm transition hover:bg-[var(--blue-hover)] active:scale-95 disabled:opacity-40"
-                  aria-label="Gửi câu hỏi"
-                >
-                  <ArrowUp size={18} />
-                </button>
-              )}
+                Hủy
+              </button>
             </div>
-          </form>
-        </div>
+          )}
+
+          {error && (
+            <p role="alert" className="mb-2 text-xs font-semibold text-[var(--error)]">
+              {error}
+            </p>
+          )}
+
+          {attachments.map((a) => (
+            <div
+              key={a.id}
+              className="mb-2 inline-flex items-center gap-1.5 rounded-md bg-[var(--surface-soft)] px-2.5 py-1 text-xs text-[var(--ink)]"
+            >
+              <Paperclip size={12} className="text-[var(--blue)]" />
+              <span className="font-medium">{a.fileName}</span>
+              <span className="text-[10px] text-[var(--muted)]">({a.extractionStatus})</span>
+            </div>
+          ))}
+
+          {/* Prompt textarea: Be Vietnam Pro 16px, 400, line-height 1.6 */}
+          <textarea
+            ref={composerRef}
+            aria-label="Câu hỏi"
+            name="question"
+            autoComplete="off"
+            value={query}
+            onChange={handleTextareaInput}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || e.isPropagationStopped()) return;
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                if (!busy && query.trim()) {
+                  void submit(e);
+                }
+              }
+            }}
+            maxLength={6000}
+            rows={1}
+            placeholder="Hỏi Trợ lý VAB…"
+            className="font-chat-reading min-h-[36px] max-h-40 w-full resize-none overflow-hidden border-0 bg-transparent px-1 py-1 text-[16px] leading-[1.6] text-[var(--ink)] focus:outline-none focus:ring-0 placeholder:text-[var(--muted)]"
+          />
+
+          {/* Action toolbar */}
+          <div className="mt-1 flex items-center justify-between">
+            <div className="flex items-center gap-1.5">
+              <label
+                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink)] transition-colors focus-within:ring-2 focus-within:ring-[var(--focus)] focus-within:outline-none"
+                title="Đính kèm tài liệu"
+              >
+                <Paperclip size={16} />
+                <input
+                  type="file"
+                  className="sr-only"
+                  aria-label="Đính kèm"
+                  disabled={busy || attachments.length >= 4}
+                  accept=".pdf,.docx,.xlsx,.txt,.png,.jpg,.jpeg,.webp"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void upload(file);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+
+              <button
+                type="button"
+                disabled
+                aria-disabled="true"
+                title="Nghiên cứu sâu (Chưa khả dụng)"
+                aria-label="Nghiên cứu sâu: Chưa khả dụng"
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-[var(--muted)] opacity-50 cursor-not-allowed hover:bg-transparent"
+              >
+                <Sparkles size={14} className="text-[var(--muted)]" />
+                <span className="hidden sm:inline">Nghiên cứu sâu</span>
+              </button>
+            </div>
+
+            {busy ? (
+              <button
+                type="button"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-[10px] bg-[var(--surface-soft)] text-[var(--ink)] border border-[var(--border)] hover:bg-[var(--border)] transition active:scale-95"
+                onClick={() => abort.current?.abort()}
+                aria-label="Dừng câu trả lời"
+              >
+                <Square size={13} fill="currentColor" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={!query.trim()}
+                className="chat-send inline-flex h-10 w-10 items-center justify-center rounded-[10px] bg-[var(--blue)] text-[var(--on-blue)] shadow-sm transition hover:bg-[var(--blue-hover)] active:scale-95 disabled:opacity-40"
+                aria-label="Gửi câu hỏi"
+              >
+                <ArrowUp size={18} />
+              </button>
+            )}
+          </div>
+        </form>
+      </div>
 
       {/* Case Creation Modal Dialog */}
       {caseDraft && current && (

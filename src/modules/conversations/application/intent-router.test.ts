@@ -102,4 +102,11 @@ describe("conversation intent routing", () => {
         .mode
     ).toBe("OUT_OF_SCOPE");
   });
+
+  it("asks the service to check the knowledge base first for unplaced banking questions", () => {
+    const probe = (query: string) => routeConversationIntent({ ...base, query }).probeKnowledge;
+    expect(probe("Tiêu chí để KHTC được miễn gặp mặt khi mở TKTT là gì?")).toBe(true);
+    expect(probe("Lãi suất tiền gửi là bao nhiêu?")).toBe(true);
+    expect(probe("Viết email cảm ơn khách hàng")).toBe(false);
+  });
 });

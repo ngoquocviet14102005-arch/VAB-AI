@@ -6,7 +6,7 @@ export interface LlmProvider {
   complete(input: {
     messages: LlmMessage[];
     signal?: AbortSignal;
-    onProgress?: (characters: number) => void;
+    onProgress?: (characters: number, text?: string) => void;
     routing?: ModelRoutingDecision;
   }): Promise<{
     text: string;

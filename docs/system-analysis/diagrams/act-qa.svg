@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1358" height="580" viewBox="0 0 1358 580" font-family="Arial, Helvetica, sans-serif">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1E293B"/></marker></defs>
+<rect width="1358" height="580" fill="#FFFFFF"/>
+<rect x="1" y="14" width="1356" height="138" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1"/>
+<rect x="1" y="14" width="110" height="138" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1"/>
+<text x="55.0" y="88.0" text-anchor="middle" font-size="14.5" font-weight="700" fill="#0F172A">Người dùng</text>
+<rect x="1" y="152" width="1356" height="138" fill="#EFF6FF" stroke="#94A3B8" stroke-width="1"/>
+<rect x="1" y="152" width="110" height="138" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1"/>
+<text x="55.0" y="217.0" text-anchor="middle" font-size="14.5" font-weight="700" fill="#0F172A">Hệ thống</text>
+<text x="55.0" y="235.0" text-anchor="middle" font-size="14.5" font-weight="700" fill="#0F172A">(điều phối)</text>
+<rect x="1" y="290" width="1356" height="138" fill="#F0FDF4" stroke="#94A3B8" stroke-width="1"/>
+<rect x="1" y="290" width="110" height="138" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1"/>
+<text x="55.0" y="355.0" text-anchor="middle" font-size="14.5" font-weight="700" fill="#0F172A">Phân quyền</text>
+<text x="55.0" y="373.0" text-anchor="middle" font-size="14.5" font-weight="700" fill="#0F172A">và tra cứu</text>
+<rect x="1" y="428" width="1356" height="138" fill="#FAF5FF" stroke="#94A3B8" stroke-width="1"/>
+<rect x="1" y="428" width="110" height="138" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1"/>
+<text x="55.0" y="502.0" text-anchor="middle" font-size="14.5" font-weight="700" fill="#0F172A">Mô hình AI</text>
+<path d="M220.5,123.0 L220.5,181.0" fill="none" stroke="#1E293B" stroke-width="1.8" marker-end="url(#ar)"/>
+<path d="M300.5,221.0 L341.5,221.0" fill="none" stroke="#1E293B" stroke-width="1.8" marker-end="url(#ar)"/>
+<path d="M509.5,221.0 L550.5,221.0" fill="none" stroke="#1E293B" stroke-width="1.8" marker-end="url(#ar)"/>
+<rect x="485.6" y="194.0" width="60.8" height="19" rx="4" fill="#FFFFFF" stroke="#CBD5E1"/>
+<text x="516.0" y="208.0" text-anchor="middle" font-size="13" font-style="italic" fill="#0F172A">Chào hỏi</text>
+<path d="M425.5,271.0 L425.5,359.0 L550.5,359.0" fill="none" stroke="#1E293B" stroke-width="1.8" marker-end="url(#ar)"/>
+<rect x="451.0" y="333.0" width="74.0" height="19" rx="4" fill="#FFFFFF" stroke="#CBD5E1"/>
+<text x="488.0" y="347.0" text-anchor="middle" font-size="13" font-style="italic" fill="#0F172A">Chính sách</text>
+<path d="M425.5,271.0 L425.5,497.0 L755.5,497.0" fill="none" stroke="#1E293B" stroke-width="1.8" marker-end="url(#ar)"/>
+<rect x="563.4" y="471.0" width="87.2" height="19" rx="4" fill="#FFFFFF" stroke="#CBD5E1"/>
+<text x="607.0" y="485.0" text-anchor="middle" font-size="13" font-style="italic" fill="#0F172A">Tác vụ chung</text>
+<path d="M710.5,359.0 L751.5,359.0" fill="none" stroke="#1E293B" stroke-width="1.8" marker-end="url(#ar)"/>
+<path d="M835.5,409.0 L835.5,457.0" fill="none" stroke="#1E293B" stroke-width="1.8" marker-end="url(#ar)"/>
+<rect x="846.9" y="423.0" width="21.2" height="19" rx="4" fill="#FFFFFF" stroke="#CBD5E1"/>
+<text x="857.5" y="437.0" text-anchor="middle" font-size="13" font-style="italic" fill="#0F172A">Có</text>
+<path d="M919.5,359.0 L960.5,359.0" fill="none" stroke="#1E293B" stroke-width="1.8" marker-end="url(#ar)"/>
+<rect x="905.5" y="332.0" width="41.0" height="19" rx="4" fill="#FFFFFF" stroke="#CBD5E1"/>
+<text x="926.0" y="346.0" text-anchor="middle" font-size="13" font-style="italic" fill="#0F172A">Không</text>
+<path d="M710.5,221.0 L1165.5,221.0" fill="none" stroke="#1E293B" stroke-width="1.8" marker-end="url(#ar)"/>
+<path d="M915.5,497.0 L1245.5,497.0 L1245.5,261.0" fill="none" stroke="#1E293B" stroke-width="1.8" marker-end="url(#ar)"/>
+<path d="M1120.5,359.0 L1245.5,359.0 L1245.5,261.0" fill="none" stroke="#1E293B" stroke-width="1.8" marker-end="url(#ar)"/>
+<path d="M1245.5,181.0 L1245.5,123.0" fill="none" stroke="#1E293B" stroke-width="1.8" marker-end="url(#ar)"/>
+<rect x="140.5" y="43.0" width="160" height="80" rx="22" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="2"/>
+<text x="220.5" y="70.0" text-anchor="middle" font-size="14" fill="#0F172A">Bắt đầu: đặt</text>
+<text x="220.5" y="88.0" text-anchor="middle" font-size="14" fill="#0F172A">câu hỏi, đính kèm</text>
+<text x="220.5" y="106.0" text-anchor="middle" font-size="14" fill="#0F172A">tệp (nếu có)</text>
+<rect x="140.5" y="181.0" width="160" height="80" rx="9" fill="#FFFFFF" stroke="#334155" stroke-width="2"/>
+<text x="220.5" y="208.0" text-anchor="middle" font-size="14" fill="#0F172A">Kiểm tra phiên,</text>
+<text x="220.5" y="226.0" text-anchor="middle" font-size="14" fill="#0F172A">quyền, giới hạn;</text>
+<text x="220.5" y="244.0" text-anchor="middle" font-size="14" fill="#0F172A">che dữ liệu cá nhân</text>
+<polygon points="425.5,171.0 509.5,221.0 425.5,271.0 341.5,221.0" fill="#FEF3C7" stroke="#B45309" stroke-width="2"/>
+<text x="425.5" y="217.0" text-anchor="middle" font-size="14" fill="#0F172A">Loại</text>
+<text x="425.5" y="235.0" text-anchor="middle" font-size="14" fill="#0F172A">câu hỏi?</text>
+<rect x="550.5" y="181.0" width="160" height="80" rx="9" fill="#FFFFFF" stroke="#334155" stroke-width="2"/>
+<text x="630.5" y="217.0" text-anchor="middle" font-size="14" fill="#0F172A">Trả lời cục bộ</text>
+<text x="630.5" y="235.0" text-anchor="middle" font-size="14" fill="#0F172A">(không tra tài liệu)</text>
+<rect x="550.5" y="319.0" width="160" height="80" rx="9" fill="#FFFFFF" stroke="#334155" stroke-width="2"/>
+<text x="630.5" y="346.0" text-anchor="middle" font-size="14" fill="#0F172A">Lọc tài liệu theo</text>
+<text x="630.5" y="364.0" text-anchor="middle" font-size="14" fill="#0F172A">quyền (10 bước),</text>
+<text x="630.5" y="382.0" text-anchor="middle" font-size="14" fill="#0F172A">tìm lexical + vector</text>
+<polygon points="835.5,309.0 919.5,359.0 835.5,409.0 751.5,359.0" fill="#FEF3C7" stroke="#B45309" stroke-width="2"/>
+<text x="835.5" y="355.0" text-anchor="middle" font-size="14" fill="#0F172A">Có nguồn</text>
+<text x="835.5" y="373.0" text-anchor="middle" font-size="14" fill="#0F172A">được phép?</text>
+<rect x="960.5" y="319.0" width="160" height="80" rx="9" fill="#FEE2E2" stroke="#B91C1C" stroke-width="2"/>
+<text x="1040.5" y="355.0" text-anchor="middle" font-size="14" fill="#0F172A">Trả lời: chưa</text>
+<text x="1040.5" y="373.0" text-anchor="middle" font-size="14" fill="#0F172A">đủ căn cứ</text>
+<rect x="755.5" y="457.0" width="160" height="80" rx="9" fill="#F3E8FF" stroke="#7E22CE" stroke-width="2"/>
+<text x="835.5" y="484.0" text-anchor="middle" font-size="14" fill="#0F172A">Sinh câu trả lời;</text>
+<text x="835.5" y="502.0" text-anchor="middle" font-size="14" fill="#0F172A">câu hỏi tài liệu:</text>
+<text x="835.5" y="520.0" text-anchor="middle" font-size="14" fill="#0F172A">kiểm tra trích dẫn</text>
+<rect x="1165.5" y="181.0" width="160" height="80" rx="9" fill="#FFFFFF" stroke="#334155" stroke-width="2"/>
+<text x="1245.5" y="208.0" text-anchor="middle" font-size="14" fill="#0F172A">Lưu tin nhắn,</text>
+<text x="1245.5" y="226.0" text-anchor="middle" font-size="14" fill="#0F172A">trích dẫn, nhật ký</text>
+<text x="1245.5" y="244.0" text-anchor="middle" font-size="14" fill="#0F172A">kiểm toán</text>
+<rect x="1165.5" y="43.0" width="160" height="80" rx="22" fill="#DCFCE7" stroke="#15803D" stroke-width="2"/>
+<text x="1245.5" y="70.0" text-anchor="middle" font-size="14" fill="#0F172A">Kết thúc: đọc</text>
+<text x="1245.5" y="88.0" text-anchor="middle" font-size="14" fill="#0F172A">trả lời, xem nguồn,</text>
+<text x="1245.5" y="106.0" text-anchor="middle" font-size="14" fill="#0F172A">đánh giá</text>
+</svg>

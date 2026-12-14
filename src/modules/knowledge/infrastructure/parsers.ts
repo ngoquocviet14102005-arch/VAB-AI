@@ -5,15 +5,30 @@ import { ParserRegistry, normalizeBlocks, type DocumentParser } from "../applica
 import type { StructuredTextBlock } from "../domain/structured-text";
 import { DoclingParser } from "./docling-parser";
 
-function textBlocks(
+/**
+ * A line is a heading when it is a Markdown heading, a numbered/structural label ("Điều 5.", "Chương II",
+ * "PHỤ LỤC 01", "3.2. Phạm vi") or a short all-caps title. Ordinary short sentences are not headings: treating
+ * every capitalised short line as one used to split documents into thousands of one-line fragments.
+ */
+export function isHeadingLine(value: string): boolean {
+  if (/^#{1,6}\s+/.test(value)) return true;
+  if (value.length > 120 || value.includes("\n") || /[.;,:]$/.test(value)) return false;
+  const structural =
+    /^(chương|điều|mục|phần|phụ lục|bước)\s+[\dIVXLC]+\b/i.test(value) ||
+    /^([IVXLC]+|\d+(\.\d+)*)[.)]\s+\S/.test(value);
+  const letters = value.replace(/[^\p{L}]/gu, "");
+  const allCaps = letters.length >= 4 && letters === letters.toLocaleUpperCase("vi");
+  return structural || allCaps;
+}
+
+export function textBlocks(
   text: string,
   metadata: Partial<StructuredTextBlock> = {}
 ): StructuredTextBlock[] {
   let heading: string | undefined;
   return text.split(/\n{2,}/).map((part, order) => {
     const value = part.trim();
-    const looksLikeHeading =
-      /^#{1,6}\s+/.test(value) || (value.length < 100 && /^[A-ZÀ-Ỹ\d][^.!?]+$/.test(value));
+    const looksLikeHeading = isHeadingLine(value);
     if (looksLikeHeading) heading = value.replace(/^#{1,6}\s+/, "");
     return {
       kind: looksLikeHeading ? "heading" : "paragraph",
